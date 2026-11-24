@@ -125,6 +125,7 @@ include("reduction/MatrixReductionEngine.jl")
 include("reduction/policies/PChunk.jl")
 include("reduction/policies/VarByVar.jl")
 include("reduction/policies/DepthFirstPolicy.jl")
+include("reduction/policies/SupportCone.jl")
 include("reduction/policies/DepthFirst.jl")
 include("reduction/policies/AKR.jl")
 include("reduction/ControlledReduction.jl")
@@ -192,6 +193,7 @@ public fermat_hypersurface,
     dense_reduce,
     PrecomputedDenseReduction,
     AKRNaiveDenseReduction,
-    AKRLevelByLevelDenseReduction
+    AKRLevelByLevelDenseReduction,
+    SupportConePlanner
 
 end
