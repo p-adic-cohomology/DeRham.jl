@@ -13,6 +13,7 @@ records = [
     "bigints__dim_1_deg_3_random_8",
     "pchunk__dim_1_deg_3_fermat_1",
     "supportcone__dim_1_deg_3_fermat_1",
+    "supportcone__dim_1_deg_3_transformed_fermat_1",
     "sqrt_depthfirst__dim_1_deg_3_fermat_1",
     "sqrt_pchunk__dim_1_deg_3_fermat_1",
     "sqrt_bigints_depthfirst__dim_1_deg_3_fermat_1",
