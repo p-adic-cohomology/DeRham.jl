@@ -188,12 +188,13 @@ public fermat_hypersurface,
     normalized_tate_twist,
     ibm_lattice_correction,
     pregen_default_context,
+    SupportConePlanner,
+    SupportConePolicy,
     sqrt_linear_recurrence!,
     AbstractDenseReduction,
     dense_reduce,
     PrecomputedDenseReduction,
     AKRNaiveDenseReduction,
-    AKRLevelByLevelDenseReduction,
-    SupportConePlanner
+    AKRLevelByLevelDenseReduction
 
 end
