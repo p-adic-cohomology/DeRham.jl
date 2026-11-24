@@ -40,11 +40,6 @@ function _default_reduction_selection(f, P, S)
     return _default_reduction_selection(fe, S)
 end
 
-function _supportcone_default_S(_fe, _f, P, S, _algorithm)
-    S == [-1] || return S
-    return collect(0:P.n)
-end
-
 function _resolve_controlled_selection(S, n, d)
     S == [-1] && (S = collect(0:n))
     _validate_controlled_selection(n, S)
@@ -119,6 +114,8 @@ Keyword arguments:
   selectors `:akr`, `:akr_naive`, and `:akr_levelbylevel` (see
   [AKR pole reduction](@ref)). Double covers default to `:depthfirst` and also
   support explicit CPU execution with `:varbyvar` and `S=[n]`, or `:pchunk`.
+  Projective hypersurfaces also support the experimental CPU-only
+  `:supportcone` policy.
 - `relative_precision`, `series_precision`, and `algorithm_precision`: precision
   inputs for non-hypersurface frontends. Hypersurface frontends reject these
   keywords. ``DoubleCover`` selects precision automatically over the prime field
@@ -263,7 +260,6 @@ function zeta_coefficients(
     q = p
     n = P.n
     d = P.d
-    S = _supportcone_default_S(fe, f, P, S, algorithm)
     reduction_options = (;
         use_gpu,
         use_threads,

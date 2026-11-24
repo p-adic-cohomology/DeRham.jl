@@ -135,8 +135,8 @@ recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
-or `akr_levelbylevel`. The two handoff options apply to projective
-hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
+`akr_levelbylevel`, or `supportcone`. The two handoff options and `supportcone`
+apply to projective hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
 `akr_levelbylevel`. `handoff_pole_order` must be an integer between the quotient's
 terminal pole order and the maximum generated Frobenius source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
