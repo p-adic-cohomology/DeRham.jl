@@ -40,6 +40,14 @@ function _default_reduction_selection(f, P, S)
     return _default_reduction_selection(fe, S)
 end
 
+function _supportcone_default_S(fe, f, P, S, algorithm)
+    S == [-1] || return S
+    if algorithm == :supportcone && fe isa ProjectiveHypersurface && is_Ssmooth(f, P, Int[])
+        return Int[]
+    end
+    return collect(0:P.n)
+end
+
 function _resolve_controlled_selection(S, n, d)
     S == [-1] && (S = collect(0:n))
     _validate_controlled_selection(n, S)
@@ -258,6 +266,7 @@ function zeta_coefficients(
     q = p
     n = P.n
     d = P.d
+    S = _supportcone_default_S(fe, f, P, S, algorithm)
     reduction_options = (;
         use_gpu,
         use_threads,
