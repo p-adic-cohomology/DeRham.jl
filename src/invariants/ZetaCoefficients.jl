@@ -40,22 +40,6 @@ function _default_reduction_selection(f, P, S)
     return _default_reduction_selection(fe, S)
 end
 
-function _dense_reduction_strategy(method::Symbol)
-    method === :akr_naive && return AKRNaiveDenseReduction()
-    method === :akr_levelbylevel && return AKRLevelByLevelDenseReduction()
-    throw(ArgumentError("unsupported dense reduction method $method"))
-end
-
-function _split_frobenius_at_handoff(FT, handoff_order)
-    controlled = similar(FT)
-    preserved = similar(FT)
-    for i in eachindex(FT)
-        controlled[i] = [term for term in FT[i] if Int(term[2]) > handoff_order]
-        preserved[i] = [term for term in FT[i] if Int(term[2]) <= handoff_order]
-    end
-    return controlled, preserved
-end
-
 function _maximum_frobenius_source_order(fe, Basis, N_m, P)
     maximum_order = terminal_pole_order(P)
     for basis_entry in Basis
@@ -70,47 +54,6 @@ function _maximum_frobenius_source_order(fe, Basis, N_m, P)
         )
     end
     return maximum_order
-end
-
-function _reduce_handoff_terms!(
-    reductions,
-    method::Symbol,
-    handoff_order,
-    f,
-    P,
-    pseudoInverseMat,
-    p,
-    cache,
-    params,
-)
-    terminal_order = terminal_pole_order(P)
-    n = P.n
-    d = P.d
-    dense_S = collect(0:n)
-    picache = _build_akr_picache(
-        handoff_order,
-        n,
-        d,
-        dense_S,
-        f,
-        pseudoInverseMat,
-        cache,
-        params,
-        p;
-        target_order = terminal_order,
-    )
-    dense_strategy = _dense_reduction_strategy(method)
-    reduction_context = (; S = dense_S, f, p, picache, params, terminal_order)
-    for i in eachindex(reductions)
-        reductions[i] = dense_reduce(
-            dense_strategy,
-            reductions[i],
-            handoff_order,
-            terminal_order,
-            reduction_context,
-        )
-    end
-    return reductions
 end
 
 """
@@ -424,77 +367,22 @@ function zeta_coefficients(
         FBasis = applyFrobeniusToBasis(Basis, fe, N_m, p, params)
     end
 
-    if (0 < verbose)
-        println("Computing T matrix...")
-        @time final_reduction = _precomputed_dense_reduction(fe, basis, M, params, cache)
-    else
-        final_reduction = _precomputed_dense_reduction(fe, basis, M, params, cache)
-    end
-    T = final_reduction.matrix
-    (9 < verbose) && println("T matrix is $T")
-
-    controlled_input = FBasis
-    preserved_terms = nothing
-    if dense_method !== nothing && handoff_order !== nothing
-        max_source_order = maximum(
-            (Int(term[2]) for column in FBasis for term in column);
-            init = terminal_pole_order(P),
-        )
-        handoff_order <= max_source_order || throw(
-            ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
-        )
-        if !(algorithm in (:akr, :akr_naive, :akr_levelbylevel))
-            controlled_input, preserved_terms =
-                _split_frobenius_at_handoff(FBasis, handoff_order)
-        end
-    end
-
-    (0 < verbose) && println("\nStarting controlled reduction...")
-    Reductions = reducetransform(
-        controlled_input,
+    (0 < verbose) && println("\nStarting pole reduction...")
+    Reductions = _reduce_frobenius_transform(
+        FBasis,
         N_m,
-        S,
         fLift,
-        P,
         fe,
         right_inverse,
         p,
         params,
         cache,
         context,
-        setup = configuration,
+        configuration,
     )
-    if preserved_terms !== nothing
-        for i in eachindex(Reductions)
-            append!(Reductions[i], preserved_terms[i])
-        end
-    end
-    if dense_method !== nothing && handoff_order !== nothing
-        Reductions = _reduce_handoff_terms!(
-            Reductions,
-            dense_method,
-            handoff_order,
-            fLift,
-            P,
-            right_inverse,
-            p,
-            cache,
-            params,
-        )
-    end
     (2 < verbose) && println(Reductions)
 
-    FM = compute_frobenius_matrix(
-        fe,
-        p,
-        N_m,
-        Reductions,
-        final_reduction,
-        Basis,
-        params,
-        cache;
-        basis_by_order = basis,
-    )
+    FM = compute_frobenius_matrix(fe, p, N_m, Reductions, Basis, basis, M, params, cache)
     (9 < verbose) && println("The Frobenius matrix is $FM")
 
     if givefrobmat

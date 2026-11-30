@@ -19,13 +19,17 @@ The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
 `terminal_order`. The cache supplies AKR relations for each reduction step
 above `m_tgt`. The result groups numerators by ascending pole order.
 Input at or below the target contributes to the numerator at its own order.
+The input and output use the same common prescale. In the Frobenius pipeline,
+each input numerator includes the ratio of the prescale at the last original
+source pole to the prescale at its own pole. Preserve that normalization
+when continuing reduction from an intermediate order.
 
 For `PrecomputedDenseReduction`, use the map's exact source order, target
 `:basis`, and the corresponding numerator (optionally paired with its order).
-The named tuple contains `fe`, `p`, `e` (the basis pole before Frobenius),
-`precision` (the series length), and `cache` (the exponent cache). Optional
-`output_ring` and `final_scale` override the output residue ring and common
-Frobenius scaling exponent. The result is a scaled cohomology column matrix.
+The named tuple contains `fe` (the frontend) and `cache` (its exponent cache).
+The result is a prescaled cohomology column in the map's working ring.
+For a Frobenius column, add the projections of all pole orders in that ring
+before removing the common source-column prescale.
 """
 function dense_reduce end
 
@@ -63,6 +67,11 @@ function _normalize_dense_reduction_method(method)
     throw(ArgumentError("dense_reduction must be :akr, :akr_naive, or :akr_levelbylevel"))
 end
 
+function _akr_preset_dense_method(algorithm)
+    algorithm in (:akr, :akr_naive, :akr_levelbylevel) || return nothing
+    return _normalize_dense_reduction_method(algorithm)
+end
+
 function _resolve_dense_reduction_options(
     fe,
     algorithm,
@@ -72,13 +81,7 @@ function _resolve_dense_reduction_options(
     context = nothing,
 )
     method = _normalize_dense_reduction_method(dense_reduction)
-    preset = if algorithm in (:akr, :akr_naive)
-        :akr_naive
-    elseif algorithm === :akr_levelbylevel
-        :akr_levelbylevel
-    else
-        nothing
-    end
+    preset = _akr_preset_dense_method(algorithm)
     if preset !== nothing
         method !== nothing &&
             method !== preset &&
@@ -271,7 +274,7 @@ function _validate_reduction_execution_setup(configuration, fe, params)
         throw(ArgumentError("the algorithm does not match the reduction setup"))
     implicit_dense_preset =
         params.dense_reduction === nothing &&
-        configuration.policy in (:akr, :akr_naive, :akr_levelbylevel)
+        _akr_preset_dense_method(configuration.policy) !== nothing
     (params.dense_reduction == configuration.dense_reduction || implicit_dense_preset) ||
         throw(
             ArgumentError("the dense-reduction method does not match the reduction setup"),

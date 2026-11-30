@@ -20,6 +20,7 @@ function computeT(
     params,
     cache;
     source_order = terminal_pole_order(cohomology_quotient(fe)),
+    basis_inverses = nothing,
 )
     f = polynomial(fe)
     P = cohomology_quotient(fe)
@@ -65,8 +66,13 @@ function computeT(
                     cache,
                 )
                 len_domain = length(monomials_domain)
-                change_basis, change_basis_inverse =
-                    monomial_change_basis_inverse_lifted(f, l, basis, M, params, cache)
+                build_inverse =
+                    () -> last(
+                        monomial_change_basis_inverse_lifted(f, l, basis, M, params, cache),
+                    )
+                change_basis_inverse =
+                    basis_inverses === nothing ? build_inverse() :
+                    get!(build_inverse, basis_inverses, m)
                 tmp = zero_matrix(precisionring, len_basis, len)
 
                 for j = 1:len # indexing over monomials
@@ -128,8 +134,9 @@ function _precomputed_dense_reduction(
     params,
     cache;
     source_order = terminal_pole_order(cohomology_quotient(fe)),
+    basis_inverses = nothing,
 )
-    T = computeT(fe, Basis, M, params, cache; source_order = source_order)
+    T = computeT(fe, Basis, M, params, cache; source_order, basis_inverses)
     return PrecomputedDenseReduction(T, source_order)
 end
 
@@ -152,33 +159,13 @@ function _check_projection_order(reduction::PrecomputedDenseReduction, source_or
     return nothing
 end
 
-function _project_pole_column(
-    reduction::PrecomputedDenseReduction,
-    numerator,
-    order,
-    fe,
-    cache,
-)
-    _check_projection_order(reduction, order)
-    ev = cache[numerator_degree(cohomology_quotient(fe), order)]
-    R = _projection_ring(reduction)
-    space = matrix_space(R, length(ev), 1)
-    return _project_numerator(
-        reduction.matrix,
-        numerator,
-        ev,
-        R,
-        space,
-        cache.vars_reversed,
-    )
-end
-
 """
     _rescale_frobenius_column(fe, p, e, N, projected, output_ring; final_scale=nothing)
 
 Remove the source-column prescale from the sum of the pole-order projections.
 Applying the common p-adic division after summation preserves cancellation
-between contributions. Frobenius on the form includes the power `p^weight(fe)`.
+between contributions. The common exponent is `weight(fe)` minus the p-adic
+valuation of the prescale at the last original Frobenius pole order.
 """
 function _rescale_frobenius_column(
     fe,
@@ -263,19 +250,27 @@ function dense_reduce(
         _check_projection_order(reduction, order)
         poly
     end
-    output_ring = get(context, :output_ring, _projection_ring(reduction))
-    context.precision == 0 &&
-        return zero_matrix(output_ring, _projection_rows(reduction), 1)
-    projected =
-        _project_pole_column(reduction, numerator, source_order, context.fe, context.cache)
-    return _rescale_frobenius_column(
-        context.fe,
-        context.p,
-        context.e,
-        context.precision,
-        projected,
-        output_ring;
-        final_scale = get(context, :final_scale, nothing),
+    P = cohomology_quotient(context.fe)
+    cache = context.cache
+    cache.n == P.n + 1 || throw(
+        ArgumentError("the projection cache must match the frontend's variable count"),
+    )
+    numerator isa MPolyRingElem && nvars(parent(numerator)) == cache.n || throw(
+        ArgumentError("the projection numerator must match the cache's variable count"),
+    )
+    source_order in pole_orders(P) ||
+        throw(ArgumentError("source pole order is outside the cohomology quotient"))
+    ev = cache[numerator_degree(P, source_order)]
+    ncols(reduction.matrix) == length(ev) ||
+        throw(ArgumentError("the projection matrix must match the source graded piece"))
+    R = _projection_ring(reduction)
+    return _project_numerator(
+        reduction.matrix,
+        numerator,
+        ev,
+        R,
+        matrix_space(R, length(ev), 1),
+        cache.vars_reversed,
     )
 end
 
@@ -318,6 +313,57 @@ _frobenius_matrix_base_ring(FM::AbstractMatrix) = parent(FM[1, 1])
 _as_frobenius_matrix(FM::MatElem) = FM
 _as_frobenius_matrix(FM::AbstractMatrix) = matrix(_frobenius_matrix_base_ring(FM), FM)
 
+function compute_frobenius_matrix(
+    fe::ZetaFrontend,
+    p,
+    N_m,
+    Reductions,
+    Basis,
+    basis_by_order,
+    M,
+    params,
+    cache,
+)
+    terminal_order = terminal_pole_order(cohomology_quotient(fe))
+    has_lower_terms = any(Reductions) do column
+        any(term -> term[2] < terminal_order && !iszero(term[1]), column)
+    end
+    basis_inverses = has_lower_terms ? Dict{Int,MatElem}() : nothing
+    if 0 < params.verbose
+        println("Computing T matrix...")
+        @time reduction = _precomputed_dense_reduction(
+            fe,
+            basis_by_order,
+            M,
+            params,
+            cache;
+            basis_inverses,
+        )
+    else
+        reduction = _precomputed_dense_reduction(
+            fe,
+            basis_by_order,
+            M,
+            params,
+            cache;
+            basis_inverses,
+        )
+    end
+    (9 < params.verbose) && println("T matrix is $(reduction.matrix)")
+    return compute_frobenius_matrix(
+        fe,
+        p,
+        N_m,
+        Reductions,
+        reduction,
+        Basis,
+        params,
+        cache;
+        basis_by_order,
+        basis_inverses,
+    )
+end
+
 """
     compute_frobenius_matrix(fe, p, N_m, Reductions, reduction, Basis, params, cache;
                              basis_by_order=nothing)
@@ -336,6 +382,7 @@ function compute_frobenius_matrix(
     params,
     cache;
     basis_by_order = nothing,
+    basis_inverses = nothing,
 )
     (9 < params.verbose) && println("Terms after pole reduction: $Reductions")
     R = _projection_ring(reduction)
@@ -344,6 +391,7 @@ function compute_frobenius_matrix(
     output_ring = _frobenius_output_ring(p, modulus(R), maximum(scale_exponents))
     frob_mat = zero_matrix(output_ring, rows, length(Reductions))
     projections = Dict(reduction.source_order => reduction)
+    projection_context = (; fe, cache)
     for i in eachindex(Reductions)
         e = Basis[i][2]
         N = N_m[e]
@@ -357,16 +405,24 @@ function compute_frobenius_matrix(
                     ArgumentError("missing precomputed map for pole order $order"),
                 )
                 M = valuation(modulus(R), p)
-                _precomputed_dense_reduction(
+                lower_projection = _precomputed_dense_reduction(
                     fe,
                     basis_by_order,
                     M,
                     params,
                     cache;
                     source_order = order,
+                    basis_inverses,
+                )
+                _projection_ring(lower_projection) === R && return lower_projection
+                entries = map_entries(entry -> lift(ZZ, entry), lower_projection.matrix)
+                return PrecomputedDenseReduction(
+                    matrix(R, entries),
+                    lower_projection.source_order,
                 )
             end
-            contribution = _project_pole_column(projection, numerator, order, fe, cache)
+            contribution =
+                dense_reduce(projection, numerator, order, :basis, projection_context)
             projected = projected === nothing ? contribution : projected + contribution
         end
         projected === nothing && continue

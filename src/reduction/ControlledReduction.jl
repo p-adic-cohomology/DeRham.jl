@@ -1,4 +1,117 @@
 
+function _split_frobenius_at_handoff(FT, handoff_order)
+    controlled = similar(FT)
+    preserved = similar(FT)
+    for i in eachindex(FT)
+        controlled[i] = [term for term in FT[i] if Int(term[2]) > handoff_order]
+        preserved[i] = [term for term in FT[i] if Int(term[2]) <= handoff_order]
+    end
+    return controlled, preserved
+end
+
+function _reduce_handoff_terms!(
+    reductions,
+    method::Symbol,
+    handoff_order,
+    f,
+    P,
+    pseudoInverseMat,
+    p,
+    cache,
+    params,
+)
+    terminal_order = terminal_pole_order(P)
+    n = P.n
+    d = P.d
+    dense_S = collect(0:n)
+    picache = _build_akr_picache(
+        handoff_order,
+        n,
+        d,
+        dense_S,
+        f,
+        pseudoInverseMat,
+        cache,
+        params,
+        p;
+        target_order = terminal_order,
+    )
+    dense_strategy = _dense_reduction_strategy(method)
+    reduction_context = (; S = dense_S, f, p, picache, params, terminal_order)
+    for i in eachindex(reductions)
+        reductions[i] = dense_reduce(
+            dense_strategy,
+            reductions[i],
+            handoff_order,
+            terminal_order,
+            reduction_context,
+        )
+    end
+    return reductions
+end
+
+function _reduce_frobenius_transform(
+    FT,
+    N_m,
+    f,
+    fe,
+    right_inverse,
+    p,
+    params,
+    cache,
+    context,
+    setup::ReductionSetup,
+)
+    P = cohomology_quotient(fe)
+    handoff_order = setup.handoff_pole_order
+    preserved = nothing
+    if handoff_order !== nothing
+        max_source_order = _highest_akr_pole_order(FT, terminal_pole_order(P))
+        handoff_order <= max_source_order || throw(
+            ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
+        )
+        if _akr_preset_dense_method(setup.policy) === nothing
+            FT, preserved = _split_frobenius_at_handoff(FT, handoff_order)
+        end
+    end
+
+    if preserved !== nothing && all(isempty, FT)
+        reductions = preserved
+    else
+        reductions = reducetransform(
+            FT,
+            N_m,
+            setup.S,
+            f,
+            P,
+            fe,
+            right_inverse,
+            p,
+            params,
+            cache,
+            context;
+            setup,
+        )
+        if preserved !== nothing
+            for i in eachindex(reductions)
+                append!(reductions[i], preserved[i])
+            end
+        end
+    end
+    handoff_order === nothing && return reductions
+    return _reduce_handoff_terms!(
+        reductions,
+        setup.dense_reduction,
+        handoff_order,
+        f,
+        P,
+        right_inverse,
+        p,
+        cache,
+        params,
+    )
+end
+
 function reducetransform(
     FT,
     N_m,
@@ -27,6 +140,7 @@ function reducetransform(
             handoff_pole_order = params.handoff_pole_order,
         )
     )
+    preset = _akr_preset_dense_method(setup.policy)
     if setup.policy == :pchunk
         reducetransform_pchunk(
             FT,
@@ -72,22 +186,10 @@ function reducetransform(
             fe,
             setup,
         )
-    elseif setup.policy == :akr || setup.policy == :akr_naive
-        reducetransform_akr_naive(
+    elseif preset !== nothing
+        _reducetransform_akr(
+            _dense_reduction_strategy(preset),
             FT,
-            N_m,
-            S,
-            f,
-            pseudoInverseMat,
-            p,
-            cache,
-            params;
-            target_order = something(setup.handoff_pole_order, terminal_pole_order(P)),
-        )
-    elseif setup.policy == :akr_levelbylevel
-        reducetransform_akr_levelbylevel(
-            FT,
-            N_m,
             S,
             f,
             pseudoInverseMat,

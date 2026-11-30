@@ -49,8 +49,8 @@ function random_change_of_variables(f)
 end
 
 """
-    find_Ssmooth_model(f, P, M, S_target, params, changef, cache; target_order=terminal_pole_order(P))
-Find a change of variable that makes f S_target-smooth for the requested pole order.
+    find_Ssmooth_model(f, P, M, S_target, params, changef, cache)
+Find a change of variable that makes f S_target-smooth for controlled reduction.
 
 Inputs:
 * "f" -- Oscar polynomial (should be homogeneous)
@@ -60,20 +60,10 @@ Inputs:
 * "params" -- the ControlledReductionParamaters
 * "changef" -- bool
 * "cache" -- the GradedExpCache used for this controlled reduction
-* "target_order" -- pole order used to choose the reduction degree; defaults to the terminal pole order
 """
-function find_Ssmooth_model(
-    f,
-    P,
-    M,
-    S_target,
-    params,
-    changef,
-    cache;
-    target_order = terminal_pole_order(P),
-)
+function find_Ssmooth_model(f, P, M, S_target, params, changef, cache)
     _validate_controlled_selection(P.n, S_target)
-    l = numerator_degree(P, target_order) + 1 + total_degree(f) - length(S_target)
+    l = _reduction_g_degree(P) + total_degree(f) - length(S_target)
     return _find_Ssmooth_model(f, params, changef) do model
         pseudo_inverse_controlled_lifted(model, S_target, l, M, params, cache)
     end
@@ -114,28 +104,11 @@ function _find_Ssmooth_model(build_setup, f, params, changef)
 
 end
 
-function find_Ssmooth_model(
-    f,
-    M,
-    S_target,
-    params,
-    changef,
-    cache;
-    target_order = nvars(parent(f)) - 1,
-)
+function find_Ssmooth_model(f, M, S_target, params, changef, cache)
     n = nvars(parent(f)) - 1
     d = total_degree(f)
     P = HypersurfaceQuotient(n, d)
-    return find_Ssmooth_model(
-        f,
-        P,
-        M,
-        S_target,
-        params,
-        changef,
-        cache;
-        target_order = target_order,
-    )
+    return find_Ssmooth_model(f, P, M, S_target, params, changef, cache)
 end
 
 function _find_reduction_model(f, P, p, M, S, params, changef, cache, precision_poly)

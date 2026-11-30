@@ -14,6 +14,12 @@ applying the next AKR reduction step.
 """
 struct AKRLevelByLevelDenseReduction <: AbstractDenseReduction end
 
+function _dense_reduction_strategy(method::Symbol)
+    method === :akr_naive && return AKRNaiveDenseReduction()
+    method === :akr_levelbylevel && return AKRLevelByLevelDenseReduction()
+    throw(ArgumentError("unsupported dense reduction method $method"))
+end
+
 struct _AKRReductionMap{T<:Integer}
     cofactor_length::Int
     reduced_length::Int
@@ -528,6 +534,7 @@ function _build_akr_picache(
 )
     target_order >= n ||
         throw(ArgumentError("target order is below the terminal pole order"))
+    highm <= target_order && return nothing
     return _AKRRelationTable(inverse, params.always_use_bigints)
 end
 
@@ -545,6 +552,7 @@ function _build_akr_picache(
 )
     target_order >= n ||
         throw(ArgumentError("target order is below the terminal pole order"))
+    highm <= target_order && return nothing
     M = factor(modulus(base_ring(parent(f))))[p]
     if _akr_cutoff_eligible(n, d, S, p)
         return _build_akr_relation_table(
@@ -578,9 +586,9 @@ function _highest_akr_pole_order(FT, target_order)
     return maximum((Int(term[2]) for column in FT for term in column); init = target_order)
 end
 
-function reducetransform_akr_naive(
+function _reducetransform_akr(
+    reduction,
     FT,
-    N_m,
     S,
     f,
     pseudoInverseMat,
@@ -620,7 +628,6 @@ function reducetransform_akr_naive(
             target_order = target_order,
         )
     end
-    reduction = AKRNaiveDenseReduction()
     context = (; S, f, p, picache, params, terminal_order = n)
 
     result = similar(FT)
@@ -731,75 +738,18 @@ function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_orde
     return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
-function reducetransform_akr_levelbylevel(
-    FT,
-    N_m,
-    S,
-    f,
-    pseudoInverseMat,
-    p,
-    cache,
-    params;
-    target_order = nvars(parent(f)) - 1,
-)
-    d = total_degree(f)
-    n = nvars(parent(f)) - 1
-    highm = _highest_akr_pole_order(FT, target_order)
-    if 0 < params.verbose
-        println("Building AKR relation table/cache")
-        @time picache = _build_akr_picache(
-            highm,
-            n,
-            d,
-            S,
-            f,
-            pseudoInverseMat,
-            cache,
-            params,
-            p;
-            target_order = target_order,
-        )
-    else
-        picache = _build_akr_picache(
-            highm,
-            n,
-            d,
-            S,
-            f,
-            pseudoInverseMat,
-            cache,
-            params,
-            p;
-            target_order = target_order,
-        )
-    end
-    reduction = AKRLevelByLevelDenseReduction()
-    context = (; S, f, p, picache, params, terminal_order = n)
-
-    result = similar(FT)
-    reduction_loop_start = time_ns()
-    for i = 1:length(FT)
-        pol = FT[i]
-        if 0 < params.verbose
-            println("Reducing vector $i")
-            @time reduced = dense_reduce(reduction, pol, highm, target_order, context)
-        else
-            reduced = dense_reduce(reduction, pol, highm, target_order, context)
-        end
-        result[i] = reduced
-    end
-    0 < params.verbose &&
-        println("AKR reduction loop: ", (time_ns() - reduction_loop_start) / 1e9, " s")
-
-    return result
-end
-
 function _validate_akr_dense_reduction(pol, m_src, m_tgt, context)
     m_tgt >= context.terminal_order ||
         throw(ArgumentError("target order is below the terminal pole order"))
     m_src >= m_tgt || throw(ArgumentError("source order must be at least the target order"))
-    all(term -> Int(term[2]) <= m_src, pol) ||
-        throw(ArgumentError("input contains a term above the source pole order"))
+    PR = parent(context.f)
+    for (numerator, order) in pol
+        numerator isa MPolyRingElem && parent(numerator) === PR || throw(
+            ArgumentError("AKR input numerators must use the working polynomial ring"),
+        )
+        Int(order) <= m_src ||
+            throw(ArgumentError("input contains a term above the source pole order"))
+    end
     return nothing
 end
 

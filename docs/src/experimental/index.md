@@ -43,8 +43,9 @@ and join its output before the selected AKR method reduces to the terminal
 pole order. This dense stage uses all projective variables, regardless of
 the `S` used earlier, so it can use the cutoff path when the characteristic
 is coprime to the degree. The final stage projects each numerator to
-cohomology at its actual pole order, then rescales the combined Frobenius
-column. The handoff order must be at least the terminal pole order
+cohomology at its actual pole order and adds the prescaled projections in
+the working ring. It then removes the common prescale from the combined
+Frobenius column. The handoff order must be at least the terminal pole order
 and no greater than the maximum pole order among the generated Frobenius source
 terms.
 

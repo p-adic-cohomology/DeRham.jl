@@ -33,6 +33,17 @@ end
         BigInt(lift(levelbylevel_lex_matrix[i, j])) for
         i in axes(levelbylevel_lex_matrix, 1), j in axes(levelbylevel_lex_matrix, 2)
     ] == expected_lex_matrix
+    handoff_matrix = DeRham.frobenius_matrix_with_precision(
+        curve_p2,
+        1;
+        S = Int[],
+        algorithm = :depthfirst,
+        dense_reduction = :akr,
+        handoff_pole_order = 3,
+        termorder = :lex,
+        changef = false,
+    )
+    @test mod(BigInt(lift(handoff_matrix[2, 1])), 4) == expected_lex_matrix[2, 1]
 end
 
 @testset "AKR quartic K3 limited-precision matrices" begin
@@ -106,8 +117,36 @@ end
             @test middle == expected_handoff
             @test direct == expected_terminal
             @test split == expected_terminal
+            @test_throws r"working polynomial ring" DeRham.dense_reduce(
+                reduction,
+                [[x^9, 4]],
+                4,
+                n,
+                context,
+            )
         end
     end
+
+    fe = DeRham.ProjectiveHypersurface(f)
+    setup = DeRham.reduction_setup(
+        fe,
+        S,
+        :depthfirst;
+        dense_reduction = :akr_levelbylevel,
+        handoff_pole_order = 4,
+    )
+    @test DeRham._reduce_frobenius_transform(
+        [input],
+        [1, 1],
+        f_lift,
+        fe,
+        nothing,
+        5,
+        params,
+        cache,
+        nothing,
+        setup,
+    ) == [expected_terminal]
 end
 
 @testset "dense-reduction setup options" begin
@@ -312,27 +351,56 @@ end
         cache,
         params,
     ) == input
-    projection = DeRham._precomputed_dense_reduction(fe, basis_by_order, 3, params, cache)
     output = DeRham.compute_frobenius_matrix(
         fe,
         2,
         [2],
         input,
+        basis[1:1],
+        basis_by_order,
+        3,
+        params,
+        cache,
+    )
+
+    lower_row = findfirst(entry -> entry[2] == 2, basis)
+    expected = zeros(BigInt, length(basis))
+    expected[lower_row] = 6
+    expected[findfirst(entry -> entry[2] == 3, basis)] = 12
+    @test [BigInt(lift(ZZ, output[i, 1])) for i in axes(output, 1)] == expected
+
+    terminal_exponents = cache[DeRham.numerator_degree(quotient, 3)]
+    terminal_column = findfirst(==(exponent_vector(terminal, 1)), terminal_exponents)
+    overlapping_map = zero_matrix(ring, length(basis), length(terminal_exponents))
+    overlapping_map[lower_row, terminal_column] = ring(1)
+    projection = DeRham.PrecomputedDenseReduction(overlapping_map, 3)
+    divided = DeRham.compute_frobenius_matrix(
+        fe,
+        2,
+        [3],
+        input,
         projection,
         basis[1:1],
         params,
         cache;
-        basis_by_order = basis_by_order,
+        basis_by_order,
     )
-
     expected = zeros(BigInt, length(basis))
-    expected[findfirst(entry -> entry[2] == 2, basis)] = 6
-    expected[findfirst(entry -> entry[2] == 3, basis)] = 12
-    @test [BigInt(lift(ZZ, output[i, 1])) for i in axes(output, 1)] == expected
-    context = (; fe, p = 2, e = 1, precision = 2, cache)
+    expected[lower_row] = 3
+    @test [BigInt(lift(ZZ, divided[i, 1])) for i in axes(divided, 1)] == expected
+
+    context = (; fe, cache)
     @test_throws r"starts at 3" DeRham.dense_reduce(
         projection,
         [lower, 2],
+        3,
+        :basis,
+        context,
+    )
+    _, (u, _, _) = polynomial_ring(ring, ["x", "y", "z"])
+    @test_throws r"numerator must match the cache's variable count" DeRham.dense_reduce(
+        projection,
+        u^8,
         3,
         :basis,
         context,
