@@ -28,7 +28,7 @@ function _reducepoly_depthfirst!(
     policy,
     directions,
 )
-    keys_by_order = reduction_input_keys(fe, pol, S, params)
+    keys_by_order = reduction_input_keys(fe, pol, S)
     terminal_polynomial = Ref(PR())
     on_terminal =
         chain -> begin

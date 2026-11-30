@@ -72,7 +72,7 @@ function _maximum_frobenius_source_order(fe, Basis, N_m, P)
     return maximum_order
 end
 
-function _reduce_handoff_terms_to_terminal(
+function _reduce_handoff_terms!(
     reductions,
     method::Symbol,
     handoff_order,
@@ -101,22 +101,14 @@ function _reduce_handoff_terms_to_terminal(
     )
     dense_strategy = _dense_reduction_strategy(method)
     reduction_context = (; S = dense_S, f, p, picache, params, terminal_order)
-    PR = parent(f)
     for i in eachindex(reductions)
-        terms = dense_reduce(
+        reductions[i] = dense_reduce(
             dense_strategy,
             reductions[i],
             handoff_order,
             terminal_order,
             reduction_context,
         )
-        result = PR()
-        for (poly, order) in terms
-            order <= terminal_order ||
-                throw(ArgumentError("dense reduction left a term above the terminal order"))
-            result += poly * f^(terminal_order - order)
-        end
-        reductions[i] = [[result, terminal_order]]
     end
     return reductions
 end
@@ -159,16 +151,18 @@ Keyword arguments:
   values are not accepted for any explicit precision keyword.
 - `use_gpu=false`: enables GPU execution for supported operations.
 - `use_threads=false`: enables threaded execution for supported operations.
-- `dense_reduction=nothing`: experimental AKR method to apply after the
-  controlled-reduction handoff; accepts `:akr`, `:akr_naive`, or
-  `:akr_levelbylevel` (`:akr` aliases `:akr_naive`).
+- `dense_reduction=nothing` selects an experimental AKR method for
+  projective hypersurfaces. It accepts `:akr`, `:akr_naive`, or
+  `:akr_levelbylevel` (`:akr` aliases `:akr_naive`). An explicit method must
+  match the AKR preset selected by `algorithm`.
 - `handoff_pole_order=nothing` specifies the experimental intermediate pole
   order. A controlled policy requires this order when `dense_reduction` is
   specified and hands off to the dense method there. An AKR `algorithm` preset
   selects its dense method implicitly and can use this order as its first target
   before continuing to the terminal pole order. The order must lie between the
   quotient's terminal pole order and the maximum generated Frobenius pole order,
-  inclusive.
+  inclusive. A preconfigured `context` permits only the terminal handoff order.
+  See [Dense reduction handoff](@ref) for the stage inputs.
 - `linear_recurrence_algorithm=:finitediff` selects finite differences or the
   experimental square-root method (`:sqrt`) for linear recurrence evaluation
   in CPU DepthFirst and PChunk reductions with `fastevaluation=true`.
@@ -318,26 +312,7 @@ function zeta_coefficients(
         handoff_order,
     )
 
-    basis_cache_params = if handoff_order === nothing
-        params
-    else
-        ZetaFunctionParams(
-            params.verbose,
-            params.givefrobmat,
-            params.algorithm,
-            params.termorder,
-            params.vars_reversed,
-            params.fastevaluation,
-            params.always_use_bigints,
-            params.use_gpu,
-            params.use_threads,
-            params.linear_recurrence_algorithm,
-            params.sqrt_linear_recurrence_min_length,
-            params.dense_reduction,
-            nothing,
-        )
-    end
-    cache = controlled_reduction_cache(n, d, S, basis_cache_params, P)
+    cache = controlled_reduction_cache(n, d, S, params, P)
 
     (0 < verbose) && println("p = $p")
     (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
@@ -369,7 +344,6 @@ function zeta_coefficients(
         handoff_order <= max_source_order_bound || throw(
             ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
         )
-        cache = extend_controlled_reduction_cache!(cache, n, d, S, params, P)
     end
 
     (1 < verbose) && println("N_m=$N_m")
@@ -496,7 +470,7 @@ function zeta_coefficients(
         end
     end
     if dense_method !== nothing && handoff_order !== nothing
-        Reductions = _reduce_handoff_terms_to_terminal(
+        Reductions = _reduce_handoff_terms!(
             Reductions,
             dense_method,
             handoff_order,
@@ -510,8 +484,6 @@ function zeta_coefficients(
     end
     (2 < verbose) && println(Reductions)
 
-    ev = cache[numerator_degree(P, terminal_pole_order(P))]
-    (9 < verbose) && println(convert_p_to_m([Reductions[1][1][1], Reductions[2][1][1]], ev))
     FM = compute_frobenius_matrix(
         fe,
         p,
@@ -520,7 +492,8 @@ function zeta_coefficients(
         final_reduction,
         Basis,
         params,
-        cache,
+        cache;
+        basis_by_order = basis,
     )
     (9 < verbose) && println("The Frobenius matrix is $FM")
 

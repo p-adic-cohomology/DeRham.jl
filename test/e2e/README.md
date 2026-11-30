@@ -132,10 +132,12 @@ recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
-or `akr_levelbylevel`. `dense_reduction` accepts `akr`, `akr_naive`, or
+or `akr_levelbylevel`. The two handoff options apply to projective
+hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
 `akr_levelbylevel`. `handoff_pole_order` must be an integer between the quotient's
 terminal pole order and the maximum generated Frobenius source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
+An explicit dense method must agree with the AKR preset.
 A controlled policy with a dense method requires an explicit handoff order.
 `S` must be an array and `termorder` must be a string.
 `linear_recurrence_algorithm` accepts `"finitediff"` or `"sqrt"`. Set
@@ -304,10 +306,11 @@ earlier measurement and moves it into `full`. Records without a measurement
 retain their existing declaration. Seventeen formerly CI-eligible records cross
 the unchanged 30-second CI threshold into `full`.
 
-The dense handoff declarations use the post-priming runtimes from five
-individual Julia 1.13.2 `--name=` runs on source `309cb1a`. The fastest
-record for each dense handoff configuration below the CI threshold primes
-that configuration.
+The dense handoff declarations use the harness's `actual_runtime` from a
+Julia 1.13.2 run of the dense handoff and AKR records with the fixed priming
+set. A selected record in the priming set was measured once, during priming.
+The measurement used source diff `702eb4b1` on `19414c5`. The review
+test bead records the log and the exact source fingerprint.
 
 The smoke pair `double_cover_conic_nonsplit_p3` and
 `double_cover_conic_split_p3` declares 14.574 and 12.009 seconds from the

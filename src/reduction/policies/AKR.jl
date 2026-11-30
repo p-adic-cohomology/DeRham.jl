@@ -424,6 +424,19 @@ function _reducechain_akr_naive(
     return g
 end
 
+function _add_akr_numerator!(numerators, order, numerator)
+    iszero(numerator) && return nothing
+    order = Int(order)
+    numerators[order] =
+        haskey(numerators, order) ? numerators[order] + numerator : numerator
+    return nothing
+end
+
+function _ordered_akr_terms(numerators, PR, target_order)
+    isempty(numerators) && return [[PR(), target_order]]
+    return [[numerators[order], order] for order in sort!(collect(keys(numerators)))]
+end
+
 function _reducepoly_akr_naive(pol, S, f, p, picache, params; target_order = nothing)
     n = nvars(parent(f)) - 1
     d = total_degree(f)
@@ -431,47 +444,37 @@ function _reducepoly_akr_naive(pol, S, f, p, picache, params; target_order = not
     target_order === nothing && (target_order = n)
     target_order >= n ||
         throw(ArgumentError("target order is below the terminal pole order"))
-    result_by_order = Dict{Int,typeof(PR())}()
-    input_orders = sort!(unique(Int(term[2]) for term in pol))
+    result_by_order = Dict{Int,typeof(f)}()
 
-    for order in input_orders
-        for term in termsoforder(pol, order)
-            if order > target_order
-                g = polynomial_to_vector(term[1], n + 1, params.termorder)
-                reduced = _reducechain_akr_naive(
-                    g,
-                    order,
-                    f,
-                    p,
-                    picache,
-                    S,
-                    params;
-                    target_order = target_order,
-                )
-                reduced_poly = vector_to_polynomial(
-                    reduced,
-                    n,
-                    d * target_order - n - 1,
-                    PR,
-                    params.termorder,
-                )
-                result = get!(result_by_order, target_order) do
-                    PR()
-                end
-                result_by_order[target_order] = result + reduced_poly
-            else
-                result = get!(result_by_order, order) do
-                    PR()
-                end
-                result_by_order[order] = result + term[1]
-            end
+    for (numerator, order) in pol
+        if order <= target_order
+            _add_akr_numerator!(result_by_order, order, numerator)
+            continue
+        end
+        for monomial in Oscar.terms(numerator)
+            g = polynomial_to_vector(monomial, n + 1, params.termorder)
+            reduced = _reducechain_akr_naive(
+                g,
+                Int(order),
+                f,
+                p,
+                picache,
+                S,
+                params;
+                target_order = target_order,
+            )
+            reduced_poly = vector_to_polynomial(
+                reduced,
+                n,
+                d * target_order - n - 1,
+                PR,
+                params.termorder,
+            )
+            _add_akr_numerator!(result_by_order, target_order, reduced_poly)
         end
     end
 
-    isempty(result_by_order) && return [[PR(), target_order]]
-    return [
-        [result_by_order[order], order] for order in sort!(collect(keys(result_by_order)))
-    ]
+    return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
 _akr_cutoff_eligible(n, d, S, p) = length(S) == n + 1 && all(in(S), 0:n) && mod(d, p) != 0
@@ -671,52 +674,40 @@ function _reduce_akr_level(g, m, f, picache, params, S = 0:(nvars(parent(f))-1))
 end
 
 """
-    _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params)
+    _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_order=nothing)
 
-Reduce all terms at each pole order together and add the input numerators
-at or below the target order. Both schedules apply cutoff relations directly
-to sparse inputs or when there is insufficient room for a pole-order map.
-The pseudo-inverse path differentiates polynomials.
+Collect numerators by pole order. Reduce each order above the target together,
+and preserve the orders at or below the target in the result.
 """
 function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_order = nothing)
     n = nvars(parent(f)) - 1
     d = total_degree(f)
     PR = parent(f)
-    R = coefficient_ring(parent(f))
+    R = coefficient_ring(PR)
     target_order === nothing && (target_order = n)
     target_order >= n ||
         throw(ArgumentError("target order is below the terminal pole order"))
-    result_by_order = Dict{Int,typeof(PR())}()
-    input_orders = sort!(unique(Int(term[2]) for term in pol))
-    isempty(input_orders) && return [[PR(), target_order]]
-    for order in input_orders
-        order <= target_order || continue
-        for term in termsoforder(pol, order)
-            result = get!(result_by_order, order) do
-                PR()
-            end
-            result_by_order[order] = result + term[1]
-        end
+    input_by_order = Dict{Int,typeof(f)}()
+    result_by_order = Dict{Int,typeof(f)}()
+    for (numerator, order) in pol
+        numerators = order <= target_order ? result_by_order : input_by_order
+        _add_akr_numerator!(numerators, order, numerator)
     end
 
-    highm = maximum(input_orders)
-    if highm <= target_order
-        return [
-            [result_by_order[order], order] for
-            order in sort!(collect(keys(result_by_order)))
-        ]
-    end
-    degree = d*highm - n - 1
+    isempty(input_by_order) && return _ordered_akr_terms(result_by_order, PR, target_order)
+    highm = maximum(keys(input_by_order))
+    degree = d * highm - n - 1
 
     if picache isa _AKRRelationTable{UInt64}
         modulus = UInt64(picache.modulus)
         g = zeros(UInt64, binomial(degree + n, n))
 
         for m = highm:-1:(target_order+1)
-            for term in termsoforder(pol, m)
+            if haskey(input_by_order, m) && !iszero(input_by_order[m])
+                numerator = input_by_order[m]
                 _akr_add_residues!(
                     g,
-                    polynomial_to_vector(term[1], n + 1, params.termorder),
+                    polynomial_to_vector(numerator, n + 1, params.termorder),
                     modulus,
                 )
             end
@@ -728,21 +719,16 @@ function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_orde
         g = fill(R(0), binomial(degree + n, n))
 
         for m = highm:-1:(target_order+1)
-            for term in termsoforder(pol, m)
-                g .+= polynomial_to_vector(term[1], n + 1, params.termorder)
+            if haskey(input_by_order, m) && !iszero(input_by_order[m])
+                g .+= polynomial_to_vector(input_by_order[m], n + 1, params.termorder)
             end
             g = _reduce_akr_level(g, m, f, picache, params, S)
         end
     end
 
     result = vector_to_polynomial(g, n, d * target_order - n - 1, PR, params.termorder)
-    target_result = get!(result_by_order, target_order) do
-        PR()
-    end
-    result_by_order[target_order] = target_result + result
-    return [
-        [result_by_order[order], order] for order in sort!(collect(keys(result_by_order)))
-    ]
+    _add_akr_numerator!(result_by_order, target_order, result)
+    return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
 function reducetransform_akr_levelbylevel(

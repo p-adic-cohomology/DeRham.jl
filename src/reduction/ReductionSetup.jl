@@ -9,15 +9,31 @@ abstract type AbstractDenseReduction end
 """
     dense_reduce(reduction, input, m_src, m_tgt, context)
 
-Apply a dense reduction from source pole order `m_src` to target `m_tgt`.
-Implementations receive frontend-specific data through `context`.
+Apply an experimental dense reduction strategy.
+
+For `AKRNaiveDenseReduction` and `AKRLevelByLevelDenseReduction`, `input`
+contains `(numerator, pole_order)` pairs. The projective numerators are
+homogeneous of degree `d * pole_order - n - 1` in the working ring of `f`.
+Every order is at most `m_src`, and `terminal_order <= m_tgt <= m_src`.
+The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
+`terminal_order`. The cache supplies AKR relations for each reduction step
+above `m_tgt`. The result groups numerators by ascending pole order.
+Input at or below the target contributes to the numerator at its own order.
+
+For `PrecomputedDenseReduction`, use the map's exact source order, target
+`:basis`, and the corresponding numerator (optionally paired with its order).
+The named tuple contains `fe`, `p`, `e` (the basis pole before Frobenius),
+`precision` (the series length), and `cache` (the exponent cache). Optional
+`output_ring` and `final_scale` override the output residue ring and common
+Frobenius scaling exponent. The result is a scaled cohomology column matrix.
 """
 function dense_reduce end
 
 """
     PrecomputedDenseReduction(matrix, source_order)
 
-The existing precomputed final reduction, from `source_order` to the basis.
+A precomputed map from homogeneous numerators at `source_order` to the
+cohomology basis. The matrix incorporates the prescale for that pole order.
 """
 struct PrecomputedDenseReduction{T} <: AbstractDenseReduction
     matrix::T
@@ -43,8 +59,8 @@ end
 function _normalize_dense_reduction_method(method)
     method === nothing && return nothing
     method === :akr && return :akr_naive
-    method in (:akr_naive, :akr_levelbylevel) && return method
-    throw(ArgumentError("dense_reduction must be :akr_naive or :akr_levelbylevel"))
+    (method === :akr_naive || method === :akr_levelbylevel) && return method
+    throw(ArgumentError("dense_reduction must be :akr, :akr_naive, or :akr_levelbylevel"))
 end
 
 function _resolve_dense_reduction_options(

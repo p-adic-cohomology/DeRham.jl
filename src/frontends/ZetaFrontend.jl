@@ -73,7 +73,7 @@ Return the distinct `(u, order)` chain keys with their input terms, grouped by
 pole order. The exponent vector `u` is shifted by `x^S` and tweaked to the
 reduction degree.
 """
-function reduction_input_keys(fe::ZetaFrontend, frobenius_output, S, params)
+function reduction_input_keys(fe::ZetaFrontend, frobenius_output, S)
     P = cohomology_quotient(fe)
     reduction_degree = _reduction_g_degree(P)
     Stilda = zeros(Int, P.n + 1)
@@ -108,9 +108,6 @@ function reduction_input_keys(fe::ZetaFrontend, frobenius_output, S, params)
     end
     return groups
 end
-
-reduction_input_keys(fe::ZetaFrontend, frobenius_output, S) =
-    reduction_input_keys(fe, frobenius_output, S, default_params())
 
 function _zero_reduction_vector(g::Vector{ZZRingElem})
     return [ZZ(0) for _ in eachindex(g)]

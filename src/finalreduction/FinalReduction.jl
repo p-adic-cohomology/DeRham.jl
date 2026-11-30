@@ -1,7 +1,9 @@
 """
-    computeT(fe,Basis,M,params)
+    computeT(fe, Basis, M, params, cache; source_order=terminal_pole_order(cohomology_quotient(fe)))
 
-Computes the "T matrix" as in the notation in Costa's thesis.
+Compute the T matrix of Costa's thesis for numerators at `source_order`.
+It includes a row for each cohomology basis vector and incorporates the
+pole-dependent prescale at the starting order.
 
 fields
 ------
@@ -11,7 +13,14 @@ M - algorithm precision
 params - the ControlledReductionParamaters
 cache - the GradedExpCache used for this controlled reduction
 """
-function computeT(fe::ZetaFrontend, Basis, M, params, cache)
+function computeT(
+    fe::ZetaFrontend,
+    Basis,
+    M,
+    params,
+    cache;
+    source_order = terminal_pole_order(cohomology_quotient(fe)),
+)
     f = polynomial(fe)
     P = cohomology_quotient(fe)
     p = characteristic(parent(f))
@@ -24,8 +33,9 @@ function computeT(fe::ZetaFrontend, Basis, M, params, cache)
     precisionringpoly, pvars = polynomial_ring(precisionring, ["x$i" for i = 0:n])
     f_lift = liftCoefficients(precisionring, precisionringpoly, f)
 
-    terminal_degree = numerator_degree(P, terminal_pole_order(P))
-    exp_vec = cache[terminal_degree]
+    source_order in pole_orders(P) ||
+        throw(ArgumentError("source pole order is outside the cohomology quotient"))
+    exp_vec = cache[numerator_degree(P, source_order)]
 
     monomials = gen_mon(exp_vec, precisionringpoly)
 
@@ -39,6 +49,10 @@ function computeT(fe::ZetaFrontend, Basis, M, params, cache)
         l = numerator_degree(P, m)
         basis = Basis[m]
         len_basis = length(basis)
+        if m > source_order
+            T = vcat(zero_matrix(precisionring, len_basis, len), T)
+            continue
+        end
         scale = _residue_ring_rational(precisionring, reduction_prescale(fe, BigInt(m)))
         if l >= 0
             exp_vec = cache[l]
@@ -107,51 +121,75 @@ end
 computeT(f::MPolyRingElem, Basis, M, params, cache) =
     computeT(ProjectiveHypersurface(f), Basis, M, params, cache)
 
-function _precomputed_dense_reduction(fe::ZetaFrontend, Basis, M, params, cache)
-    T = computeT(fe, Basis, M, params, cache)
-    source_order = terminal_pole_order(cohomology_quotient(fe))
+function _precomputed_dense_reduction(
+    fe::ZetaFrontend,
+    Basis,
+    M,
+    params,
+    cache;
+    source_order = terminal_pole_order(cohomology_quotient(fe)),
+)
+    T = computeT(fe, Basis, M, params, cache; source_order = source_order)
     return PrecomputedDenseReduction(T, source_order)
 end
 
+function _project_numerator(T, numerator, ev, R, VS, vars_reversed)
+    coefficients = convert_p_to_m([numerator], ev; vars_reversed = vars_reversed)
+    column = VS()
+    for i in eachindex(ev)
+        column[i, 1] = R(coefficients[i])
+    end
+    return T * column
+end
+
+_projection_ring(reduction::PrecomputedDenseReduction) = base_ring(reduction.matrix)
+_projection_rows(reduction::PrecomputedDenseReduction) = nrows(reduction.matrix)
+
+function _check_projection_order(reduction::PrecomputedDenseReduction, source_order)
+    source_order == reduction.source_order || throw(
+        ArgumentError("precomputed dense reduction starts at $(reduction.source_order)"),
+    )
+    return nothing
+end
+
+function _project_pole_column(
+    reduction::PrecomputedDenseReduction,
+    numerator,
+    order,
+    fe,
+    cache,
+)
+    _check_projection_order(reduction, order)
+    ev = cache[numerator_degree(cohomology_quotient(fe), order)]
+    R = _projection_ring(reduction)
+    space = matrix_space(R, length(ev), 1)
+    return _project_numerator(
+        reduction.matrix,
+        numerator,
+        ev,
+        R,
+        space,
+        cache.vars_reversed,
+    )
+end
+
 """
-    reduce_order_n_to_basis
+    _rescale_frobenius_column(fe, p, e, N, projected, output_ring; final_scale=nothing)
 
-Takes a polynomial with terminal pole order, and converts
-it to a vector in terms of the basis of cohomology
-
-The Frobenius power of p is `weight(fe)`. Applying sigma to Omega gives
-`sigma(Omega) = p^n (x_0...x_n)^(p-1) Omega` on P^n for both frontends.
-For a hypersurface, the residue twist divides by p, giving p^(n-1) =
-p^weight; for a double cover there is no twist, giving p^n = p^weight.
-
-fe - zeta frontend
-e - the original pole order of the element before the frobenius was applied
-precision - the series precision for the vector
-VS - a matrix space for where the vector will end up
-poly_to_reduce - a polynomial with pole that will
-
+Remove the source-column prescale from the sum of the pole-order projections.
+Applying the common p-adic division after summation preserves cancellation
+between contributions. Frobenius on the form includes the power `p^weight(fe)`.
 """
-function reduce_order_n_to_basis(
-    fe::ZetaFrontend,
+function _rescale_frobenius_column(
+    fe,
     p,
     e,
-    precision,
-    VS,
-    poly_to_reduce,
-    T,
-    R,
-    cache,
-    ev;
-    output_ring = R,
+    N,
+    projected,
+    output_ring;
     final_scale = nothing,
 )
-
-    N = precision
-
-    if N == 0
-        return zero_matrix(output_ring, nrows(T), 1)
-    end
-
+    R = base_ring(projected)
     pole_order = frobenius_term_pole_order(fe, e, N - 1)
     ff = reduction_prescale(fe, BigInt(pole_order))
     if final_scale === nothing
@@ -161,57 +199,83 @@ function reduce_order_n_to_basis(
         final_val = final_scale
         val_ff = weight(fe) - final_val
     end
-    ff_invertible = _residue_ring_rational(R, ff / ZZ(p)^val_ff)
+    inverse_ff = inv(_residue_ring_rational(R, ff / ZZ(p)^val_ff))
 
-    inverse_ff = inv(ff_invertible)
-
-    temp = VS()
-    temp2 = convert_p_to_m([poly_to_reduce[1]], ev, vars_reversed = cache.vars_reversed)
-    for i = 1:length(ev)
-        temp[i, 1] = R(temp2[i])
-    end
-    temp = T * temp
-    output = zero_matrix(output_ring, length(temp), 1)
-    for i = 1:length(temp)
-        ele = inverse_ff * temp[i]
-        if 0 ≤ final_val
+    output = zero_matrix(output_ring, length(projected), 1)
+    for i = 1:length(projected)
+        ele = inverse_ff * projected[i]
+        if final_val >= 0
             output[i, 1] = output_ring(lift(ZZ, ele)) * p^final_val
         else
             lifted = divexact(lift(ZZ, ele), ZZ(p)^(-final_val))
             output[i, 1] = output_ring(lifted)
         end
     end
+    return output
+end
 
-    output
+"""
+    reduce_order_n_to_basis(fe, p, e, precision, VS, term, T, R, cache, ev; kwargs...)
 
+Project a terminal-pole numerator to cohomology and rescale its Frobenius column.
+"""
+function reduce_order_n_to_basis(
+    fe::ZetaFrontend,
+    p,
+    e,
+    precision,
+    VS,
+    term,
+    T,
+    R,
+    cache,
+    ev;
+    output_ring = R,
+    final_scale = nothing,
+)
+    precision == 0 && return zero_matrix(output_ring, nrows(T), 1)
+    projected = _project_numerator(T, term[1], ev, R, VS, cache.vars_reversed)
+    return _rescale_frobenius_column(
+        fe,
+        p,
+        e,
+        precision,
+        projected,
+        output_ring;
+        final_scale = final_scale,
+    )
 end
 
 function dense_reduce(
     reduction::PrecomputedDenseReduction,
-    poly_to_reduce,
+    input,
     source_order::Integer,
     target_order::Symbol,
     context::NamedTuple,
 )
-    source_order == reduction.source_order || throw(
-        ArgumentError("precomputed dense reduction starts at $(reduction.source_order)"),
-    )
+    _check_projection_order(reduction, source_order)
     target_order === :basis ||
         throw(ArgumentError("precomputed dense reduction targets the cohomology basis"))
-
-    return reduce_order_n_to_basis(
+    numerator = if input isa MPolyRingElem
+        input
+    else
+        poly, order = input
+        _check_projection_order(reduction, order)
+        poly
+    end
+    output_ring = get(context, :output_ring, _projection_ring(reduction))
+    context.precision == 0 &&
+        return zero_matrix(output_ring, _projection_rows(reduction), 1)
+    projected =
+        _project_pole_column(reduction, numerator, source_order, context.fe, context.cache)
+    return _rescale_frobenius_column(
         context.fe,
         context.p,
         context.e,
         context.precision,
-        context.VS,
-        poly_to_reduce,
-        reduction.matrix,
-        context.R,
-        context.cache,
-        context.ev;
-        output_ring = context.output_ring,
-        final_scale = context.final_scale,
+        projected,
+        output_ring;
+        final_scale = get(context, :final_scale, nothing),
     )
 end
 
@@ -255,19 +319,12 @@ _as_frobenius_matrix(FM::MatElem) = FM
 _as_frobenius_matrix(FM::AbstractMatrix) = matrix(_frobenius_matrix_base_ring(FM), FM)
 
 """
-    compute_frobenius_matrix(fe,Reductions,T)
+    compute_frobenius_matrix(fe, p, N_m, Reductions, reduction, Basis, params, cache;
+                             basis_by_order=nothing)
 
-Computes Frobenius Matrix
-
-INPUTS:
-* "fe" -- zeta frontend
-* "p" -- characteristic
-* "N_m" -- series precision by pole order
-* "Reductions" -- output of computeReductionOfTransformLA
-* "T" -- output of computeT
-* "Basis" -- ?????
-* "params" -- the ControlledReductionParamaters
-* "cache" -- the GradedExpCache used for this controlled reduction
+Project each column's pole-tagged numerators at their actual orders and apply
+the common Frobenius scaling. The grouped basis supplies lower-order maps
+on demand when a reduction preserves terms below the terminal pole.
 """
 function compute_frobenius_matrix(
     fe::ZetaFrontend,
@@ -277,46 +334,55 @@ function compute_frobenius_matrix(
     reduction::PrecomputedDenseReduction,
     Basis,
     params,
-    cache,
+    cache;
+    basis_by_order = nothing,
 )
-    verbose = params.verbose
-    termorder = params.termorder
-    (9 < verbose) && println("Terms after controlled reduction: $Reductions")
-    T = reduction.matrix
-    R = parent(T[1, 1])
+    (9 < params.verbose) && println("Terms after pole reduction: $Reductions")
+    R = _projection_ring(reduction)
+    rows = _projection_rows(reduction)
     scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
     output_ring = _frobenius_output_ring(p, modulus(R), maximum(scale_exponents))
-    frob_mat_temp = []
-    denomArray = []
-    P = cohomology_quotient(fe)
-    ev = cache[numerator_degree(P, terminal_pole_order(P))]
-    VS = matrix_space(R, length(ev), 1)
+    frob_mat = zero_matrix(output_ring, rows, length(Reductions))
+    projections = Dict(reduction.source_order => reduction)
     for i in eachindex(Reductions)
-        e = Basis[i][2] # pole order of basis element
+        e = Basis[i][2]
         N = N_m[e]
-        poly_to_reduce = Reductions[i][1]
-        column_ring = _frobenius_output_ring(p, modulus(R), scale_exponents[i])
-        context = (
-            fe = fe,
-            p = p,
-            e = e,
-            precision = N,
-            VS = VS,
-            R = R,
-            cache = cache,
-            ev = ev,
-            output_ring = column_ring,
-            final_scale = scale_exponents[i],
-        )
-        temp =
-            dense_reduce(reduction, poly_to_reduce, reduction.source_order, :basis, context)
+        N == 0 && continue
 
-        push!(frob_mat_temp, temp)
-    end
-    frob_mat = matrix_space(output_ring, size(T, 1), length(frob_mat_temp))()
-    for column in eachindex(frob_mat_temp)
-        for row = 1:size(T, 1)
-            frob_mat[row, column] = output_ring(lift(ZZ, frob_mat_temp[column][row, 1]))
+        projected = nothing
+        for (numerator, order) in Reductions[i]
+            iszero(numerator) && continue
+            projection = get!(projections, Int(order)) do
+                basis_by_order === nothing && throw(
+                    ArgumentError("missing precomputed map for pole order $order"),
+                )
+                M = valuation(modulus(R), p)
+                _precomputed_dense_reduction(
+                    fe,
+                    basis_by_order,
+                    M,
+                    params,
+                    cache;
+                    source_order = order,
+                )
+            end
+            contribution = _project_pole_column(projection, numerator, order, fe, cache)
+            projected = projected === nothing ? contribution : projected + contribution
+        end
+        projected === nothing && continue
+        scale = scale_exponents[i]
+        column_ring = _frobenius_output_ring(p, modulus(R), scale)
+        column = _rescale_frobenius_column(
+            fe,
+            p,
+            e,
+            N,
+            projected,
+            column_ring;
+            final_scale = scale,
+        )
+        for row = 1:rows
+            frob_mat[row, i] = output_ring(lift(ZZ, column[row, 1]))
         end
     end
 

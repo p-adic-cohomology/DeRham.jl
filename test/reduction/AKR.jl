@@ -56,67 +56,6 @@ end
     )
 end
 
-@testset "handoff cache extends existing basis data" begin
-    curve = DeRham.fermat_hypersurface(3, 3, 2)
-    frontend = DeRham.ProjectiveHypersurface(curve)
-    quotient = DeRham.cohomology_quotient(frontend)
-    params = DeRham.default_params()
-    handoff_order = DeRham.terminal_pole_order(quotient) + 1
-    handoff_params = DeRham.ZetaFunctionParams(
-        params.verbose,
-        params.givefrobmat,
-        :depthfirst,
-        params.termorder,
-        params.vars_reversed,
-        params.fastevaluation,
-        params.always_use_bigints,
-        params.use_gpu,
-        params.use_threads,
-        params.linear_recurrence_algorithm,
-        params.sqrt_linear_recurrence_min_length,
-        :akr_naive,
-        handoff_order,
-    )
-    S = collect(0:quotient.n)
-    cache = DeRham.controlled_reduction_cache(quotient.n, quotient.d, S, params, quotient)
-    terminal_degree =
-        DeRham.numerator_degree(quotient, DeRham.terminal_pole_order(quotient))
-    geometry = DeRham.ReductionEngineGeometry(quotient, handoff_params)
-    handoff_degree = DeRham._reduction_g_degree(quotient, handoff_params)
-    cached_terminal_basis = cache[terminal_degree]
-
-    @test geometry.reduction_degree == DeRham._reduction_g_degree(quotient)
-    @test geometry.reduction_degree != handoff_degree
-    @test geometry.terminal_order == handoff_order
-
-    @test DeRham.extend_controlled_reduction_cache!(
-        cache,
-        quotient.n,
-        quotient.d,
-        S,
-        handoff_params,
-        quotient,
-    ) === cache
-    @test cache[terminal_degree] === cached_terminal_basis
-    @test handoff_degree in DeRham.cached_degrees(cache)
-
-    expected_forward, expected_reverse = DeRham._controlled_reduction_cache_degrees(
-        quotient.n,
-        quotient.d,
-        S,
-        handoff_params,
-        quotient,
-    )
-    @test all(
-        degree -> degree <= 0 || degree in DeRham.cached_degrees(cache),
-        expected_forward,
-    )
-    @test all(
-        degree -> degree <= 0 || degree in DeRham.cached_reverse_lookups(cache),
-        expected_reverse,
-    )
-end
-
 @testset "AKR dense reduction split equality" begin
     _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
@@ -153,8 +92,10 @@ end
         target_order = n,
     )
     context = (; S, f = f_lift, p = 5, picache, params, terminal_order = n)
-    x_lift = precisionvars[1]
-    input = [[x_lift^9, 4]]
+    x_lift, y_lift, z_lift = precisionvars
+    input = [[x_lift^9 + z_lift^9, 4], [y_lift^6, 3], [x_lift^3, 2], [z_lift^3, 2]]
+    expected_handoff = [[x_lift^3 + z_lift^3, 2], [4x_lift^6 + y_lift^6 + 4z_lift^6, 3]]
+    expected_terminal = [[3x_lift^3 + 3y_lift^3 + 3z_lift^3, 2]]
 
     @testset "one-shot and split reductions agree" begin
         for reduction in
@@ -162,8 +103,9 @@ end
             direct = DeRham.dense_reduce(reduction, input, 4, 2, context)
             middle = DeRham.dense_reduce(reduction, input, 4, handoff_order, context)
             split = DeRham.dense_reduce(reduction, middle, handoff_order, n, context)
-            @test direct == split
-            @test only(direct)[2] == n
+            @test middle == expected_handoff
+            @test direct == expected_terminal
+            @test split == expected_terminal
         end
     end
 end
@@ -224,5 +166,175 @@ end
         :depthfirst;
         dense_reduction = :akr_levelbylevel,
         handoff_pole_order = 1,
+    )
+end
+
+@testset "dense handoff compatibility boundaries" begin
+    hypersurface = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(3, 3, 5))
+    terminal_order = DeRham.terminal_pole_order(DeRham.cohomology_quotient(hypersurface))
+    matching = DeRham.reduction_setup(hypersurface, [2], :akr_naive; dense_reduction = :akr)
+    @test matching.dense_reduction === :akr_naive
+    @test_throws r"selects dense_reduction=akr_naive" DeRham.reduction_setup(
+        hypersurface,
+        [2],
+        :akr;
+        dense_reduction = :akr_levelbylevel,
+    )
+    @test_throws r"dense_reduction must be" DeRham.reduction_setup(
+        hypersurface,
+        [2],
+        :depthfirst;
+        dense_reduction = missing,
+    )
+
+    context = (;)
+    at_terminal = DeRham.reduction_setup(
+        hypersurface,
+        [2],
+        :depthfirst;
+        dense_reduction = :akr,
+        handoff_pole_order = terminal_order,
+        context = context,
+    )
+    @test at_terminal.handoff_pole_order == terminal_order
+    @test_throws r"preconfigured context" DeRham.reduction_setup(
+        hypersurface,
+        [2],
+        :depthfirst;
+        dense_reduction = :akr,
+        handoff_pole_order = terminal_order + 1,
+        context = context,
+    )
+
+    double_cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(3, 2, 5))
+    @test_throws r"only supported for projective hypersurfaces" DeRham.reduction_setup(
+        double_cover,
+        [2],
+        :depthfirst;
+        dense_reduction = :akr,
+        handoff_pole_order = DeRham.terminal_pole_order(
+            DeRham.cohomology_quotient(double_cover),
+        ),
+    )
+end
+@testset "reduction runners stop at a nonterminal handoff" begin
+    _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    fe = DeRham.ProjectiveHypersurface(f)
+    quotient = DeRham.cohomology_quotient(fe)
+    S = [2]
+    handoff_order = 3
+    ring, _ = residue_ring(ZZ, 5)
+    lift_ring, (x_lift, _, _) = polynomial_ring(ring, ["x", "y", "z"])
+    input = [[[x_lift^9, 4]]]
+    expected = [[[4x_lift^6, handoff_order]]]
+    for algorithm in (:pchunk, :varbyvar, :akr_naive, :akr_levelbylevel)
+        method = algorithm === :akr_levelbylevel ? algorithm : :akr_naive
+        params = DeRham.ZetaFunctionParams(
+            0,
+            false,
+            algorithm,
+            :invlex,
+            false,
+            true,
+            false,
+            false,
+            false,
+            :finitediff,
+            nothing,
+            method,
+            handoff_order,
+        )
+        cache = DeRham.controlled_reduction_cache(2, 3, S, params, quotient)
+        geometry = DeRham.ReductionEngineGeometry(quotient, params)
+        @test geometry.terminal_order == handoff_order
+        @test geometry.reduction_degree == DeRham._reduction_g_degree(quotient)
+        _, model, model_setup = DeRham._find_reduction_model(
+            f,
+            quotient,
+            5,
+            1,
+            S,
+            params,
+            false,
+            cache,
+            lift_ring,
+        )
+        f_lift = DeRham.liftCoefficients(ring, lift_ring, model)
+        @test DeRham.reducetransform(
+            input,
+            [1, 1],
+            S,
+            f_lift,
+            quotient,
+            fe,
+            model_setup.right_inverse,
+            5,
+            params,
+            cache,
+            nothing,
+        ) == expected
+    end
+    @test DeRham.zeta_coefficients_with_precision(
+        f,
+        1;
+        S,
+        algorithm = :akr_levelbylevel,
+        handoff_pole_order = handoff_order,
+        changef = false,
+    ) == BigInt[5, 0, 1]
+end
+
+@testset "final projection keeps each pole's Frobenius prescale" begin
+    _, (x, y, z, w) = polynomial_ring(GF(2), ["x", "y", "z", "w"])
+    f = x^3*y + y^3*z + z^3*w + w^3*x + x*y*z*w
+    fe = DeRham.ProjectiveHypersurface(f)
+    quotient = DeRham.cohomology_quotient(fe)
+    params = DeRham.default_params()
+    S = collect(0:3)
+    cache = DeRham.controlled_reduction_cache(3, 4, S, params, quotient)
+    basis_by_order, basis =
+        DeRham.get_basis_of_cohomology_twoflavors(f, quotient, S, params, cache)
+    ring, _ = residue_ring(ZZ, 8)
+    lift_ring, _ = polynomial_ring(ring, ["x", "y", "z", "w"])
+    lower = DeRham.liftCoefficients(ring, lift_ring, first(basis_by_order[2]))
+    terminal = DeRham.liftCoefficients(ring, lift_ring, first(basis_by_order[3]))
+    input = [[[lower, 2], [terminal, 3]]]
+    f_lift = DeRham.liftCoefficients(ring, lift_ring, f)
+    @test DeRham._reduce_handoff_terms!(
+        copy(input),
+        :akr_levelbylevel,
+        3,
+        f_lift,
+        quotient,
+        nothing,
+        2,
+        cache,
+        params,
+    ) == input
+    projection = DeRham._precomputed_dense_reduction(fe, basis_by_order, 3, params, cache)
+    output = DeRham.compute_frobenius_matrix(
+        fe,
+        2,
+        [2],
+        input,
+        projection,
+        basis[1:1],
+        params,
+        cache;
+        basis_by_order = basis_by_order,
+    )
+
+    expected = zeros(BigInt, length(basis))
+    expected[findfirst(entry -> entry[2] == 2, basis)] = 6
+    expected[findfirst(entry -> entry[2] == 3, basis)] = 12
+    @test [BigInt(lift(ZZ, output[i, 1])) for i in axes(output, 1)] == expected
+    context = (; fe, p = 2, e = 1, precision = 2, cache)
+    @test_throws r"starts at 3" DeRham.dense_reduce(
+        projection,
+        [lower, 2],
+        3,
+        :basis,
+        context,
     )
 end
