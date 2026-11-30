@@ -272,17 +272,19 @@ function parse_kwargs(params::AbstractDict)
     kwargs = Dict{Symbol,Any}()
     for (k, v) in params
         sym = Symbol(k)
-        kwargs[sym] = if sym in (:algorithm, :dense_reduction, :termorder, :linear_recurrence_algorithm)
-            Symbol(v)
-        elseif sym in (:S, :sqrt_linear_recurrence_min_length)
-            Int.(v)
-        elseif sym == :handoff_pole_order
-            Int(v)
-        elseif sym in (:relative_precision, :series_precision, :algorithm_precision)
-            v isa AbstractVector ? Int.(v) : Int(v)
-        else
-            v
-        end
+        kwargs[sym] =
+            if sym in
+               (:algorithm, :dense_reduction, :termorder, :linear_recurrence_algorithm)
+                Symbol(v)
+            elseif sym in (:S, :sqrt_linear_recurrence_min_length)
+                Int.(v)
+            elseif sym == :handoff_pole_order
+                Int(v)
+            elseif sym in (:relative_precision, :series_precision, :algorithm_precision)
+                v isa AbstractVector ? Int.(v) : Int(v)
+            else
+                v
+            end
     end
     return kwargs
 end
