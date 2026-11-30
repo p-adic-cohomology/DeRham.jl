@@ -592,30 +592,30 @@ function reducetransform_akr_naive(
     if 0 < params.verbose
         println("Building AKR relation table/cache")
         @time picache = _build_akr_picache(
-                highm,
-                n,
-                d,
-                S,
-                f,
-                pseudoInverseMat,
-                cache,
-                params,
-                p;
-                target_order = target_order,
-            )
+            highm,
+            n,
+            d,
+            S,
+            f,
+            pseudoInverseMat,
+            cache,
+            params,
+            p;
+            target_order = target_order,
+        )
     else
         picache = _build_akr_picache(
-                highm,
-                n,
-                d,
-                S,
-                f,
-                pseudoInverseMat,
-                cache,
-                params,
-                p;
-                target_order = target_order,
-            )
+            highm,
+            n,
+            d,
+            S,
+            f,
+            pseudoInverseMat,
+            cache,
+            params,
+            p;
+            target_order = target_order,
+        )
     end
     reduction = AKRNaiveDenseReduction()
     context = (; S, f, p, picache, params, terminal_order = n)
@@ -762,30 +762,30 @@ function reducetransform_akr_levelbylevel(
     if 0 < params.verbose
         println("Building AKR relation table/cache")
         @time picache = _build_akr_picache(
-                highm,
-                n,
-                d,
-                S,
-                f,
-                pseudoInverseMat,
-                cache,
-                params,
-                p;
-                target_order = target_order,
-            )
+            highm,
+            n,
+            d,
+            S,
+            f,
+            pseudoInverseMat,
+            cache,
+            params,
+            p;
+            target_order = target_order,
+        )
     else
         picache = _build_akr_picache(
-                highm,
-                n,
-                d,
-                S,
-                f,
-                pseudoInverseMat,
-                cache,
-                params,
-                p;
-                target_order = target_order,
-            )
+            highm,
+            n,
+            d,
+            S,
+            f,
+            pseudoInverseMat,
+            cache,
+            params,
+            p;
+            target_order = target_order,
+        )
     end
     reduction = AKRLevelByLevelDenseReduction()
     context = (; S, f, p, picache, params, terminal_order = n)
