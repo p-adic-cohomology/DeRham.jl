@@ -19,7 +19,7 @@
         end
     else
         @testset "LazyPEP cache publication" begin
-            points = [[i] for i in 1:256]
+            points = [[i] for i = 1:256]
             eager_points = points[1:64]
             compute = point -> begin
                 yield()
@@ -44,8 +44,8 @@
             @test Set(published_points) == Set(points) == Set(keys(published_components))
             @test all(
                 results[i, worker] === published_components[points[i]] &&
-                results[i, worker] == points[i]
-                for i in eachindex(points), worker in axes(results, 2)
+                    results[i, worker] == points[i] for
+                i in eachindex(points), worker in axes(results, 2)
             )
             @test initial_points == points[1:64]
             @test length(initial_components) == 64
