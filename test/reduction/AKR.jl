@@ -72,6 +72,8 @@ end
         params.always_use_bigints,
         params.use_gpu,
         params.use_threads,
+        params.linear_recurrence_algorithm,
+        params.sqrt_linear_recurrence_min_length,
         :akr_naive,
         handoff_order,
     )
