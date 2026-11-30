@@ -304,6 +304,11 @@ earlier measurement and moves it into `full`. Records without a measurement
 retain their existing declaration. Seventeen formerly CI-eligible records cross
 the unchanged 30-second CI threshold into `full`.
 
+The dense handoff declarations use the post-priming runtimes from five
+individual Julia 1.13.2 `--name=` runs on source `309cb1a`. The fastest
+record for each dense handoff configuration below the CI threshold primes
+that configuration.
+
 The smoke pair `double_cover_conic_nonsplit_p3` and
 `double_cover_conic_split_p3` declares 14.574 and 12.009 seconds from the
 loaded-host presubmit run on source `87c4af3`. This replaces their older CI

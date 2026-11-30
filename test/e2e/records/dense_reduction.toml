@@ -2,7 +2,7 @@
 name = "dense_depthfirst_levelby_h3__dim_1_deg_3_fermat_p7"
 type = "zeta_coefficients"
 tags = []
-runtime = 56.792
+runtime = 8.086
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3 }
 
@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", h
 name = "dense_depthfirst_levelby_h3__dim_1_deg_4_fermat_p7"
 type = "zeta_coefficients"
 tags = []
-runtime = 44.922
+runtime = 2.316
 example = "dim_1_deg_4_fermat_1"
 parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3 }
 
@@ -18,7 +18,7 @@ parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", h
 name = "dense_depthfirst_levelby_h3__dim_1_deg_4_fermat_p11"
 type = "zeta_coefficients"
 tags = []
-runtime = 38.074
+runtime = 3.436
 example = "dim_1_deg_4_fermat_2"
 parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3 }
 
@@ -26,7 +26,7 @@ parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", h
 name = "dense_depthfirst_naive_h3__dim_1_deg_4_fermat_p7"
 type = "zeta_coefficients"
 tags = []
-runtime = 39.968
+runtime = 3.729
 example = "dim_1_deg_4_fermat_1"
 parameters = { algorithm = "depthfirst", dense_reduction = "akr_naive", handoff_pole_order = 3 }
 
@@ -34,7 +34,7 @@ parameters = { algorithm = "depthfirst", dense_reduction = "akr_naive", handoff_
 name = "dense_depthfirst_akr_h3__dim_1_deg_3_fermat_p2"
 type = "zeta_coefficients"
 tags = []
-runtime = 36.950
+runtime = 13.818
 example = "dense_handoff_fermat_p2"
 p = 2
 parameters = { S = [], algorithm = "depthfirst", dense_reduction = "akr", handoff_pole_order = 3, relative_precision = 1 }
