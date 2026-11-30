@@ -282,11 +282,15 @@ function zeta_coefficients(
         )
     end
 
+    model_policy = algorithm
     if handoff_order !== nothing
         max_source_order_bound = _maximum_frobenius_source_order(fe, Basis, N_m, P)
         handoff_order <= max_source_order_bound || throw(
             ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
         )
+        if handoff_order == max_source_order_bound
+            model_policy = :dense_handoff
+        end
     end
 
     (1 < verbose) && println("N_m=$N_m")
@@ -302,11 +306,31 @@ function zeta_coefficients(
 
     if (0 < verbose)
         println("Computing reduction setup...")
-        @time f_changed, f, model_setup =
-            _find_reduction_model(f, P, p, M, S, params, changef, cache, precisionringpoly)
+        @time f_changed, f, model_setup = _find_reduction_model(
+            Val(model_policy),
+            f,
+            P,
+            p,
+            M,
+            S,
+            params,
+            changef,
+            cache,
+            precisionringpoly,
+        )
     else
-        f_changed, f, model_setup =
-            _find_reduction_model(f, P, p, M, S, params, changef, cache, precisionringpoly)
+        f_changed, f, model_setup = _find_reduction_model(
+            Val(model_policy),
+            f,
+            P,
+            p,
+            M,
+            S,
+            params,
+            changef,
+            cache,
+            precisionringpoly,
+        )
     end
 
     # For large examples, force a GC here; Julia's GC doesn't seem to automatically cause the

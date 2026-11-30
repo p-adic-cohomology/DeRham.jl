@@ -520,6 +520,42 @@ function _find_reduction_model(
     return false, f, (; lifted, right_inverse)
 end
 
+function _find_reduction_model(
+    ::Val{:dense_handoff},
+    f,
+    P,
+    p,
+    M,
+    S,
+    params,
+    changef,
+    cache,
+    precision_poly,
+)
+    dense_S = 0:P.n
+    if _akr_cutoff_eligible(P.n, P.d, dense_S, p)
+        return _find_reduction_model(
+            Val(params.dense_reduction),
+            f,
+            P,
+            p,
+            M,
+            dense_S,
+            params,
+            changef,
+            cache,
+            precision_poly,
+        )
+    end
+
+    partials = [derivative(f, i) for i = 1:(P.n+1)]
+    if Oscar.dim(Oscar.ideal(parent(f), [f; partials])) != 0
+        changef && return false, false, nothing
+        throw(ArgumentError("f is not smooth"))
+    end
+    return false, f, (; lifted = nothing, right_inverse = nothing)
+end
+
 function _build_akr_picache(
     highm,
     n,
@@ -562,15 +598,18 @@ function _build_akr_picache(
             always_use_bigints = params.always_use_bigints,
         )
     end
-    picache = Vector{typeof(pseudoInverseMat)}(undef, highm)
-    picache[n] = pseudoInverseMat
+    R = base_ring(parent(f))
+    matrix_type =
+        pseudoInverseMat === nothing ? Oscar.dense_matrix_type(R) : typeof(pseudoInverseMat)
+    picache = Vector{matrix_type}(undef, highm)
+    pseudoInverseMat === nothing || (picache[n] = pseudoInverseMat)
     for i = max(n+1, target_order+1):highm
         l = d*i - n - 1
         generate_degree_forward(cache, l)
         generate_degree_forward(cache, l-(d-1))
         generate_degree_forward(cache, l-d)
         pi_new = pseudo_inverse_controlled_lifted(f, S, l, M, params, cache)
-        MS = matrix_space(base_ring(parent(f)), nrows(pi_new), ncols(pi_new))
+        MS = matrix_space(R, nrows(pi_new), ncols(pi_new))
         pseudo_inverse_mat = MS()
         for i = 1:nrows(pi_new)
             for j = 1:ncols(pi_new)
@@ -738,19 +777,23 @@ function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_orde
     return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
-function _validate_akr_dense_reduction(pol, m_src, m_tgt, context)
+function _validated_akr_terms(pol, m_src, m_tgt, context)
     m_tgt >= context.terminal_order ||
         throw(ArgumentError("target order is below the terminal pole order"))
     m_src >= m_tgt || throw(ArgumentError("source order must be at least the target order"))
     PR = parent(context.f)
-    for (numerator, order) in pol
-        numerator isa MPolyRingElem && parent(numerator) === PR || throw(
-            ArgumentError("AKR input numerators must use the working polynomial ring"),
-        )
-        Int(order) <= m_src ||
-            throw(ArgumentError("input contains a term above the source pole order"))
-    end
-    return nothing
+    P = HypersurfaceQuotient(nvars(PR) - 1, total_degree(context.f))
+    return (_validate_akr_term(term, m_src, PR, P) for term in pol)
+end
+
+function _validate_akr_term((numerator, pole_order), m_src, PR, P)
+    numerator isa MPolyRingElem && parent(numerator) === PR ||
+        throw(ArgumentError("AKR input numerators must use the working polynomial ring"))
+    order = Int(pole_order)
+    order <= m_src ||
+        throw(ArgumentError("input contains a term above the source pole order"))
+    _validate_dense_numerator_degree(numerator, numerator_degree(P, widen(order)))
+    return numerator, order
 end
 
 function dense_reduce(
@@ -760,9 +803,8 @@ function dense_reduce(
     m_tgt::Integer,
     context::NamedTuple,
 )
-    _validate_akr_dense_reduction(pol, m_src, m_tgt, context)
     return _reducepoly_akr_naive(
-        pol,
+        _validated_akr_terms(pol, m_src, m_tgt, context),
         context.S,
         context.f,
         context.p,
@@ -779,9 +821,8 @@ function dense_reduce(
     m_tgt::Integer,
     context::NamedTuple,
 )
-    _validate_akr_dense_reduction(pol, m_src, m_tgt, context)
     return _reducepoly_akr_levelbylevel(
-        pol,
+        _validated_akr_terms(pol, m_src, m_tgt, context),
         context.S,
         context.f,
         context.p,

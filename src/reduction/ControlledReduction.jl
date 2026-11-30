@@ -24,13 +24,15 @@ function _reduce_handoff_terms!(
     n = P.n
     d = P.d
     dense_S = collect(0:n)
+    dense_inverse =
+        pseudoInverseMat isa _SparseJacobianRightInverse ? pseudoInverseMat : nothing
     picache = _build_akr_picache(
         handoff_order,
         n,
         d,
         dense_S,
         f,
-        pseudoInverseMat,
+        dense_inverse,
         cache,
         params,
         p;
@@ -65,18 +67,20 @@ function _reduce_frobenius_transform(
     P = cohomology_quotient(fe)
     handoff_order = setup.handoff_pole_order
     preserved = nothing
+    dense_only = false
     if handoff_order !== nothing
         max_source_order = _highest_akr_pole_order(FT, terminal_pole_order(P))
         handoff_order <= max_source_order || throw(
             ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
         )
-        if _akr_preset_dense_method(setup.policy) === nothing
+        dense_only = handoff_order == max_source_order
+        if !dense_only && _akr_preset_dense_method(setup.policy) === nothing
             FT, preserved = _split_frobenius_at_handoff(FT, handoff_order)
         end
     end
 
-    if preserved !== nothing && all(isempty, FT)
-        reductions = preserved
+    if dense_only
+        reductions = copy(FT)
     else
         reductions = reducetransform(
             FT,

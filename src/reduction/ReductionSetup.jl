@@ -17,7 +17,8 @@ homogeneous of degree `d * pole_order - n - 1` in the working ring of `f`.
 Every order is at most `m_src`, and `terminal_order <= m_tgt <= m_src`.
 The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
 `terminal_order`. The cache supplies AKR relations for each reduction step
-above `m_tgt`. The result groups numerators by ascending pole order.
+above `m_tgt`. The input is consumed once. The result groups numerators by
+ascending pole order.
 Input at or below the target contributes to the numerator at its own order.
 The input and output use the same common prescale. In the Frobenius pipeline,
 each input numerator includes the ratio of the prescale at the last original
@@ -26,7 +27,8 @@ when continuing reduction from an intermediate order.
 
 For `PrecomputedDenseReduction`, use the map's exact source order, target
 `:basis`, and the corresponding numerator (optionally paired with its order).
-The named tuple contains `fe` (the frontend) and `cache` (its exponent cache).
+The named tuple contains `fe` (the frontend) and `cache` (an exponent cache
+with the column layout used to construct the map).
 The result is a prescaled cohomology column in the map's working ring.
 For a Frobenius column, add the projections of all pole orders in that ring
 before removing the common source-column prescale.
@@ -34,14 +36,44 @@ before removing the common source-column prescale.
 function dense_reduce end
 
 """
-    PrecomputedDenseReduction(matrix, source_order)
+    PrecomputedDenseReduction(matrix, source_order, fe, cache)
 
 A precomputed map from homogeneous numerators at `source_order` to the
 cohomology basis. The matrix incorporates the prescale for that pole order.
+Its columns follow the exponent vectors in `cache` for the corresponding
+graded piece of `fe`.
 """
 struct PrecomputedDenseReduction{T} <: AbstractDenseReduction
     matrix::T
     source_order::Int
+    source_exponents::Vector{Vector{Int}}
+
+    function PrecomputedDenseReduction(
+        matrix::T,
+        source_order::Integer,
+        fe,
+        cache,
+    ) where {T}
+        P = cohomology_quotient(fe)
+        cache.n == P.n + 1 || throw(
+            ArgumentError("the projection cache must match the frontend's variable count"),
+        )
+        source_order in pole_orders(P) ||
+            throw(ArgumentError("source pole order is outside the cohomology quotient"))
+        order = Int(source_order)
+        exponents = cache[numerator_degree(P, order)]
+        ncols(matrix) == length(exponents) ||
+            throw(ArgumentError("the projection matrix must match the source graded piece"))
+        return new{T}(matrix, order, copy.(exponents))
+    end
+end
+
+function _validate_dense_numerator_degree(numerator, degree)
+    iszero(numerator) && return nothing
+    total_degree(numerator) == degree && is_homogeneous(numerator) || throw(
+        ArgumentError("dense reduction numerator must be homogeneous of degree $degree"),
+    )
+    return nothing
 end
 
 struct ReductionSetup{F,S}

@@ -42,12 +42,12 @@ handoff order. Terms at or below the handoff bypass the controlled policy
 and join its output before the selected AKR method reduces to the terminal
 pole order. This dense stage uses all projective variables, regardless of
 the `S` used earlier, so it can use the cutoff path when the characteristic
-is coprime to the degree. The final stage projects each numerator to
-cohomology at its actual pole order and adds the prescaled projections in
-the working ring. It then removes the common prescale from the combined
-Frobenius column. The handoff order must be at least the terminal pole order
-and no greater than the maximum pole order among the generated Frobenius source
-terms.
+is coprime to the degree. At the maximum source order, the pipeline uses
+the dense model setup and skips controlled reduction. The final stage projects
+each numerator to cohomology at its actual pole order and adds the prescaled
+projections in the working ring. It then removes the common prescale from the
+combined Frobenius column. The handoff order ranges from the terminal pole
+order to the greatest pole order among the generated Frobenius source terms.
 
 `dense_reduction` accepts `:akr_naive` or `:akr_levelbylevel`; `:akr` is an
 alias for `:akr_naive`. A controlled policy requires an explicit

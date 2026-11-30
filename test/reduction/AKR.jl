@@ -67,6 +67,21 @@ end
     )
 end
 
+@testset "maximum handoff skips the controlled model" begin
+    _, (x, y, z) = polynomial_ring(GF(2), ["x", "y", "z"])
+    f = x^2*y + y^2*z + z^2*x
+    precision_info = DeRham.precision_information_user_r(f, 2)
+    @test DeRham.zeta_coefficients(
+        f;
+        S = Int[],
+        algorithm = :depthfirst,
+        dense_reduction = :akr,
+        handoff_pole_order = 10,
+        changef = false,
+        precision_info,
+    ) == BigInt[2, 0, 1]
+end
+
 @testset "AKR dense reduction split equality" begin
     _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
@@ -117,6 +132,13 @@ end
             @test middle == expected_handoff
             @test direct == expected_terminal
             @test split == expected_terminal
+            @test DeRham.dense_reduce(
+                reduction,
+                Iterators.Stateful(copy(input)),
+                4,
+                n,
+                context,
+            ) == expected_terminal
             @test_throws r"working polynomial ring" DeRham.dense_reduce(
                 reduction,
                 [[x^9, 4]],
@@ -124,6 +146,15 @@ end
                 n,
                 context,
             )
+            for bad_term in ((x_lift^10, 4), (x_lift^9 + x_lift^8, 4), (x_lift^4, 2))
+                @test_throws r"numerator must be homogeneous" DeRham.dense_reduce(
+                    reduction,
+                    [bad_term],
+                    4,
+                    n,
+                    context,
+                )
+            end
         end
     end
 
@@ -147,6 +178,45 @@ end
         nothing,
         setup,
     ) == [expected_terminal]
+end
+
+@testset "dense handoff uses a per-pole inverse when the characteristic divides the degree" begin
+    _, (x, y) = polynomial_ring(GF(2), ["u", "v"])
+    ring, _ = residue_ring(ZZ, 4)
+    lift_ring, (u, v) = polynomial_ring(ring, ["u", "v"])
+    f = u * v
+    quotient = DeRham.HypersurfaceQuotient(1, 2)
+    params = DeRham.default_params()
+    cache = DeRham.controlled_reduction_cache(1, 2, Int[], params, quotient)
+    _, model, model_setup = DeRham._find_reduction_model(
+        Val(:dense_handoff),
+        x*y,
+        quotient,
+        2,
+        2,
+        Int[],
+        params,
+        false,
+        cache,
+        lift_ring,
+    )
+    @test model == x*y
+    @test model_setup.right_inverse === nothing
+    input = [[[f, 2]]]
+    expected = [[[one(lift_ring), 1]]]
+    for method in (:akr_naive, :akr_levelbylevel)
+        @test DeRham._reduce_handoff_terms!(
+            copy(input),
+            method,
+            2,
+            f,
+            quotient,
+            model_setup.right_inverse,
+            2,
+            cache,
+            params,
+        ) == expected
+    end
 end
 
 @testset "dense-reduction setup options" begin
@@ -373,7 +443,7 @@ end
     terminal_column = findfirst(==(exponent_vector(terminal, 1)), terminal_exponents)
     overlapping_map = zero_matrix(ring, length(basis), length(terminal_exponents))
     overlapping_map[lower_row, terminal_column] = ring(1)
-    projection = DeRham.PrecomputedDenseReduction(overlapping_map, 3)
+    projection = DeRham.PrecomputedDenseReduction(overlapping_map, 3, fe, cache)
     divided = DeRham.compute_frobenius_matrix(
         fe,
         2,
@@ -390,6 +460,28 @@ end
     @test [BigInt(lift(ZZ, divided[i, 1])) for i in axes(divided, 1)] == expected
 
     context = (; fe, cache)
+    expected_column = zero_matrix(ring, length(basis), 1)
+    expected_column[lower_row, 1] = ring(1)
+    @test DeRham.dense_reduce(projection, terminal, 3, :basis, context) == expected_column
+    @test iszero(DeRham.dense_reduce(projection, zero(lift_ring), 3, :basis, context))
+    degree = DeRham.numerator_degree(quotient, 3)
+    other_cache = DeRham.PolyExpCache(4, :lex, [degree], [])
+    @test_throws r"must match the source monomial layout" DeRham.dense_reduce(
+        projection,
+        terminal,
+        3,
+        :basis,
+        (; fe, cache = other_cache),
+    )
+    for numerator in (one(lift_ring), terminal + one(lift_ring))
+        @test_throws r"numerator must be homogeneous" DeRham.dense_reduce(
+            projection,
+            numerator,
+            3,
+            :basis,
+            context,
+        )
+    end
     @test_throws r"starts at 3" DeRham.dense_reduce(
         projection,
         [lower, 2],
