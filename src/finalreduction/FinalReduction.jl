@@ -274,6 +274,10 @@ function dense_reduce(
     _check_projection_order(reduction, source_order)
     target_order === :basis ||
         throw(ArgumentError("precomputed dense reduction targets the cohomology basis"))
+    fe = context.fe
+    typeof(fe) === typeof(reduction.frontend) &&
+    polynomial(fe) == polynomial(reduction.frontend) ||
+        throw(ArgumentError("the projection frontend must match its defining model"))
     numerator = if input isa MPolyRingElem
         input
     else
@@ -281,7 +285,7 @@ function dense_reduce(
         _check_projection_order(reduction, order)
         poly
     end
-    P = cohomology_quotient(context.fe)
+    P = cohomology_quotient(fe)
     cache = context.cache
     cache.n == P.n + 1 || throw(
         ArgumentError("the projection cache must match the frontend's variable count"),
@@ -351,15 +355,30 @@ function compute_frobenius_matrix(
     params,
     cache,
 )
-    terminal_order = terminal_pole_order(cohomology_quotient(fe))
+    source_order = 0
     highest_lower_order = 0
     for i in eachindex(Reductions)
         iszero(N_m[Basis[i][2]]) && continue
         for (numerator, order) in Reductions[i]
-            if highest_lower_order < order < terminal_order && !iszero(numerator)
+            iszero(numerator) && continue
+            if order > source_order
+                highest_lower_order = source_order
+                source_order = Int(order)
+            elseif highest_lower_order < order < source_order
                 highest_lower_order = Int(order)
             end
         end
+    end
+    if iszero(source_order)
+        base_modulus = BigInt(p)^M
+        scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
+        output_ring = _frobenius_output_ring(p, base_modulus, maximum(scale_exponents))
+        for i in eachindex(Reductions)
+            iszero(N_m[Basis[i][2]]) && continue
+            _frobenius_output_ring(p, base_modulus, scale_exponents[i])
+        end
+        rows = sum(m -> length(basis_by_order[m]), pole_orders(cohomology_quotient(fe)))
+        return zero_matrix(output_ring, rows, length(Reductions))
     end
     basis_inverses = iszero(highest_lower_order) ? nothing : Dict{Int,MatElem}()
     if 0 < params.verbose
@@ -370,6 +389,7 @@ function compute_frobenius_matrix(
             M,
             params,
             cache;
+            source_order,
             basis_inverses,
             max_cached_basis_order = highest_lower_order,
         )
@@ -380,6 +400,7 @@ function compute_frobenius_matrix(
             M,
             params,
             cache;
+            source_order,
             basis_inverses,
             max_cached_basis_order = highest_lower_order,
         )

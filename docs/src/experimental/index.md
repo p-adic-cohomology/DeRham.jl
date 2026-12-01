@@ -91,7 +91,7 @@ using DeRham, Oscar
 _, (x, y, z) = polynomial_ring(GF(2), ["x", "y", "z"])
 f = x^2*y + y^2*z + z^2*x
 relative_precision = 2
-_, _, N_m, _ = DeRham.precision_information_user_r(f, relative_precision)
+_, _, N_m, _ = DeRham.precision_information_max_auto_r(f, relative_precision)
 handoff = maximum((2 * (m + N_m[m] - 1) for m in (1, 2) if N_m[m] > 0); init = 2)
 DeRham.zeta_coefficients_with_precision(
     f,
@@ -103,7 +103,7 @@ DeRham.zeta_coefficients_with_precision(
 )
 ```
 
-Here the maximum is 10 and the coefficients are `BigInt[2, 0, 1]`.
+Here the maximum is 12 and the coefficients are `ZZRingElem[2, 0, 1]`.
 
 The reduction pipeline prepares the working-ring numerators and context for
 `dense_reduce`. Direct calls use these prepared inputs, including the AKR

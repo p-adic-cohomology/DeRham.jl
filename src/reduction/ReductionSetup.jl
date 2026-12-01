@@ -31,8 +31,8 @@ when continuing reduction from an intermediate order.
 
 For `PrecomputedDenseReduction`, use the map's exact source order, target
 `:basis`, and the corresponding numerator (optionally paired with its order).
-The named tuple contains `fe` (the frontend) and `cache` (an exponent cache
-with the column layout used to construct the map).
+The named tuple contains `fe` (the frontend for the defining model) and
+`cache` (an exponent cache with the column layout used to construct the map).
 The result is a prescaled cohomology column in the map's working ring.
 For a Frobenius column, add the projections of all pole orders in that ring
 before removing the common source-column prescale.
@@ -47,17 +47,18 @@ cohomology basis. The matrix incorporates the prescale for that pole order.
 Its columns follow the exponent vectors in `cache` for the corresponding
 graded piece of `fe`.
 """
-struct PrecomputedDenseReduction{T} <: AbstractDenseReduction
+struct PrecomputedDenseReduction{T,F<:ZetaFrontend} <: AbstractDenseReduction
     matrix::T
     source_order::Int
     source_exponents::Vector{Vector{Int}}
+    frontend::F
 
     function PrecomputedDenseReduction(
         matrix::T,
         source_order::Integer,
-        fe,
+        fe::F,
         cache,
-    ) where {T}
+    ) where {T,F<:ZetaFrontend}
         P = cohomology_quotient(fe)
         cache.n == P.n + 1 || throw(
             ArgumentError("the projection cache must match the frontend's variable count"),
@@ -72,7 +73,7 @@ struct PrecomputedDenseReduction{T} <: AbstractDenseReduction
             _validate_projection_exponent_length(exponent, cache.n)
             copy(exponent)
         end
-        return new{T}(matrix, order, source_exponents)
+        return new{T,F}(matrix, order, source_exponents, fe)
     end
 end
 

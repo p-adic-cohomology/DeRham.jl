@@ -279,6 +279,48 @@ end
     @test isone(frobenius[1, 1])
 end
 
+@testset "intermediate AKR handoff in characteristic two" begin
+    _, (x, y) = polynomial_ring(GF(2), ["x", "y"])
+    f = x^2 + x*y + y^2
+    relative_precision = 2
+    handoff_order = 2
+    S = [0, 1]
+    _, _, series_precision, _ = DeRham.precision_information_user_r(f, relative_precision)
+    @test 1 < handoff_order < 2 * only(series_precision)
+
+    for dense_reduction in (:akr_naive, :akr_levelbylevel)
+        preset = DeRham.frobenius_matrix_with_precision(
+            f,
+            relative_precision;
+            S,
+            algorithm = dense_reduction,
+            changef = false,
+        )
+        mixed = DeRham.frobenius_matrix_with_precision(
+            f,
+            relative_precision;
+            S,
+            algorithm = :depthfirst,
+            dense_reduction,
+            handoff_pole_order = handoff_order,
+            changef = false,
+        )
+        for frobenius in (preset, mixed)
+            @test size(frobenius) == (1, 1)
+            @test mod(lift(ZZ, frobenius[1, 1]), 4) == 3
+        end
+    end
+    @test_throws r"matrix from f is not right invertible" DeRham.frobenius_matrix_with_precision(
+        f,
+        relative_precision;
+        S = [1],
+        algorithm = :depthfirst,
+        dense_reduction = :akr_levelbylevel,
+        handoff_pole_order = handoff_order,
+        changef = false,
+    )
+end
+
 @testset "dense-reduction setup options" begin
     curve = DeRham.fermat_hypersurface(3, 3, 2)
     frontend = DeRham.ProjectiveHypersurface(curve)
@@ -445,15 +487,25 @@ end
         ) == expected
         if algorithm === :pchunk
             setup = DeRham.reduction_setup(
-                fe, S, algorithm; dense_reduction = method, handoff_pole_order = handoff_order,
+                fe,
+                S,
+                algorithm;
+                dense_reduction = method,
+                handoff_pole_order = handoff_order,
             )
-            mixed_input = [
-                [[x_lift^9, 4], [y_lift^6, 3], [one(lift_ring), 1]],
-                empty(input[1]),
-            ]
+            mixed_input =
+                [[[x_lift^9, 4], [y_lift^6, 3], [one(lift_ring), 1]], empty(input[1])]
             @test DeRham._reduce_frobenius_transform(
-                mixed_input, [1, 1], f_lift, fe, model_setup.right_inverse,
-                5, params, cache, nothing, setup,
+                mixed_input,
+                [1, 1],
+                f_lift,
+                fe,
+                model_setup.right_inverse,
+                5,
+                params,
+                cache,
+                nothing,
+                setup,
             ) == [
                 [[one(lift_ring), 1], [2x_lift^3 + 3y_lift^3, 2]],
                 [[zero(lift_ring), 2]],
@@ -470,7 +522,7 @@ end
     ) == BigInt[5, 0, 1]
 end
 
-@testset "precomputed projection validates exponent vectors and zero-column precision" begin
+@testset "precomputed projection validates its defining model and exponents" begin
     _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
     fe = DeRham.ProjectiveHypersurface(f)
@@ -479,24 +531,67 @@ end
     cache = DeRham.PolyExpCache(3, :invlex, [3], [])
     projection_matrix = zero_matrix(ring, 1, length(cache[3]))
     projection = DeRham.PrecomputedDenseReduction(projection_matrix, 2, fe, cache)
-    @test_throws r"Frobenius precision must be positive" DeRham.compute_frobenius_matrix(
-        fe,
-        5,
-        [3, 1],
-        [[(zero(lift_ring), 2)], [(zero(lift_ring), 2)]],
+    other_frontend = DeRham.ProjectiveHypersurface((x+y)^3 + y^3 + z^3)
+    @test_throws r"projection frontend must match its defining model" DeRham.dense_reduce(
         projection,
-        [(one(parent(f)), 1), (x^3, 2)],
-        DeRham.default_params(),
-        cache,
+        zero(lift_ring),
+        2,
+        :basis,
+        (; fe = other_frontend, cache),
     )
 
     pop!(cache[3][1])
     @test_throws r"exponent vectors must have 3 entries" DeRham.PrecomputedDenseReduction(
-        projection_matrix, 2, fe, cache,
+        projection_matrix,
+        2,
+        fe,
+        cache,
     )
     pop!(projection.source_exponents[1])
     @test_throws r"exponent vectors must have 3 entries" DeRham.dense_reduce(
-        projection, zero(lift_ring), 2, :basis, (; fe, cache),
+        projection,
+        zero(lift_ring),
+        2,
+        :basis,
+        (; fe, cache),
+    )
+end
+
+@testset "zero Frobenius columns require no projection map" begin
+    _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    fe = DeRham.ProjectiveHypersurface(f)
+    ring, _ = residue_ring(ZZ, 5)
+    lift_ring, _ = polynomial_ring(ring, ["x", "y", "z"])
+    cache = DeRham.PolyExpCache(3, :invlex)
+    reductions = [[(zero(lift_ring), 2)], [(zero(lift_ring), 2)]]
+    basis_by_order = [[one(parent(f))], [x^3]]
+    basis = [(only(monomials), m) for (m, monomials) in enumerate(basis_by_order)]
+    params = DeRham.default_params()
+    output = DeRham.compute_frobenius_matrix(
+        fe,
+        5,
+        [1, 1],
+        reductions,
+        basis,
+        basis_by_order,
+        1,
+        params,
+        cache,
+    )
+    @test size(output) == (2, 2)
+    @test modulus(base_ring(output)) == 25
+    @test iszero(output)
+    @test_throws r"Frobenius precision must be positive" DeRham.compute_frobenius_matrix(
+        fe,
+        5,
+        [3, 1],
+        reductions,
+        basis,
+        basis_by_order,
+        1,
+        params,
+        cache,
     )
 end
 
@@ -542,8 +637,61 @@ end
     lower_row = findfirst(entry -> entry[2] == 2, basis)
     expected = zeros(BigInt, length(basis))
     expected[lower_row] = 6
-    expected[findfirst(entry -> entry[2] == 3, basis)] = 12
+    terminal_row = findfirst(entry -> entry[2] == 3, basis)
+    expected[terminal_row] = 12
     @test [BigInt(lift(ZZ, output[i, 1])) for i in axes(output, 1)] == expected
+
+    lower_degree = DeRham.numerator_degree(quotient, 2)
+    lower_cache = DeRham.PolyExpCache(4, params.termorder, [lower_degree, 1], ())
+    lower_output = DeRham.compute_frobenius_matrix(
+        fe,
+        2,
+        [2],
+        [[(lower, 2)]],
+        basis[1:1],
+        basis_by_order,
+        3,
+        params,
+        lower_cache,
+    )
+    expected[terminal_row] = 0
+    @test [BigInt(lift(ZZ, lower_output[i, 1])) for i in axes(lower_output, 1)] == expected
+
+    @testset "AKR keeps the generated order-two K3 column" begin
+        source_basis = [(one(lift_ring), 1)]
+        series_precision = [1, 0, 0]
+        transform =
+            DeRham.applyFrobeniusToBasis(source_basis, fe, series_precision, 2, params)
+        @test transform == [[[prod(gens(lift_ring)), 2]]]
+        expected = zeros(BigInt, length(basis))
+        expected[[1, 11, 18]] = [4, 12, 4]
+        for strategy in
+            (DeRham.AKRNaiveDenseReduction(), DeRham.AKRLevelByLevelDenseReduction())
+            reductions = DeRham._reducetransform_akr(
+                strategy,
+                transform,
+                S,
+                f_lift,
+                nothing,
+                2,
+                cache,
+                params,
+            )
+            column = DeRham.compute_frobenius_matrix(
+                fe,
+                2,
+                series_precision,
+                reductions,
+                source_basis,
+                basis_by_order,
+                3,
+                params,
+                lower_cache,
+            )
+            @test size(column) == (length(basis), 1)
+            @test [BigInt(lift(ZZ, column[i, 1])) for i in axes(column, 1)] == expected
+        end
+    end
 
     basis_inverses = Dict{Int,Oscar.MatElem}()
     DeRham._precomputed_dense_reduction(
