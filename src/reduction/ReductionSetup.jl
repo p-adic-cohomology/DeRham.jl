@@ -68,8 +68,18 @@ struct PrecomputedDenseReduction{T} <: AbstractDenseReduction
         exponents = cache[numerator_degree(P, order)]
         ncols(matrix) == length(exponents) ||
             throw(ArgumentError("the projection matrix must match the source graded piece"))
-        return new{T}(matrix, order, copy.(exponents))
+        source_exponents = map(exponents) do exponent
+            _validate_projection_exponent_length(exponent, cache.n)
+            copy(exponent)
+        end
+        return new{T}(matrix, order, source_exponents)
     end
+end
+
+function _validate_projection_exponent_length(exponent, n)
+    length(exponent) == n ||
+        throw(ArgumentError("projection exponent vectors must have $n entries"))
+    return nothing
 end
 
 function _validate_dense_numerator_degree(numerator, degree)
@@ -179,12 +189,18 @@ struct ReductionExecutionSetup{C}
     preconfigured_engine::Any
 end
 
-function _validate_reduction_setup(fe, algorithm; use_gpu = false, context = nothing)
+function _validate_reduction_setup(
+    fe,
+    algorithm;
+    use_gpu = false,
+    context = nothing,
+    controlled = true,
+)
     if !_supports_reduction_algorithm(fe, algorithm)
         throw(ArgumentError("algorithm $algorithm is not yet supported for $(typeof(fe))"))
     end
 
-    if algorithm == :pchunk
+    if controlled && algorithm == :pchunk
         use_gpu && throw(ArgumentError("pchunk currently supports only CPU execution"))
         context === nothing ||
             throw(ArgumentError("custom reduction contexts are not supported for pchunk"))
@@ -225,23 +241,10 @@ function reduction_setup(
     context = nothing,
     dense_reduction = nothing,
     handoff_pole_order = nothing,
+    dense_only = false,
 )
     allowed_policies = _reduction_allowed_policies(fe)
-    _validate_reduction_setup(fe, algorithm; use_gpu = use_gpu, context = context)
-
-    if algorithm == :default
-        policy, selected_S, selected_variable, required_S = varbyvar_reduction_setup(fe, S)
-    else
-        policy = algorithm
-        selected_S = S
-        selected_variable = nothing
-        required_S = [cohomology_quotient(fe).n]
-    end
-
-    if policy == :varbyvar && selected_S != required_S
-        throw("S must be $required_S for varbyvar")
-    end
-
+    _validate_reduction_setup(fe, algorithm; use_gpu, context, controlled = !dense_only)
     P = cohomology_quotient(fe)
     selected_dense_reduction, selected_handoff_order = _resolve_dense_reduction_options(
         fe,
@@ -249,10 +252,26 @@ function reduction_setup(
         dense_reduction,
         handoff_pole_order,
         P;
-        context = context,
+        context,
     )
     d = P.d
     n = P.n
+    required_S = [n]
+
+    if dense_only
+        selected_handoff_order === nothing &&
+            throw(ArgumentError("dense-only reduction requires a handoff pole order"))
+        policy, selected_S, selected_variable = :dense_handoff, Int[], nothing
+    elseif algorithm == :default
+        policy, selected_S, selected_variable, required_S = varbyvar_reduction_setup(fe, S)
+    else
+        policy, selected_S, selected_variable = algorithm, S, nothing
+    end
+
+    if policy == :varbyvar && selected_S != required_S
+        throw("S must be $required_S for varbyvar")
+    end
+
     lazy_Ruv = if policy == :varbyvar
         true
     elseif policy == :depthfirst

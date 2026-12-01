@@ -553,6 +553,10 @@ function _find_reduction_model(
         changef && return false, false, nothing
         throw(ArgumentError("f is not smooth"))
     end
+    if params.handoff_pole_order != terminal_pole_order(P) &&
+       Oscar.dim(Oscar.ideal(parent(f), partials)) != 0
+        throw(ArgumentError("dense handoff requires a full-rank Jacobian reduction map"))
+    end
     return false, f, (; lifted = nothing, right_inverse = nothing)
 end
 

@@ -4,8 +4,10 @@
 Compute the T matrix of Costa's thesis for numerators at `source_order`.
 It includes a row for each cohomology basis vector and incorporates the
 pole-dependent prescale at the starting order.
-When sharing basis inverses across projections, retain inverses only through
-`max_cached_basis_order`.
+Share `basis_inverses` across source pole orders for the same model, ordered
+cohomology basis, working ring and precision, and exponent layout. The cache
+is keyed by basis pole order. `max_cached_basis_order` bounds both lookup
+and insertion.
 
 fields
 ------
@@ -293,6 +295,9 @@ function dense_reduce(
     _validate_dense_numerator_degree(numerator, degree)
     cache[degree] == reduction.source_exponents ||
         throw(ArgumentError("the projection cache must match the source monomial layout"))
+    for exponent in reduction.source_exponents
+        _validate_projection_exponent_length(exponent, cache.n)
+    end
     return _project_precomputed_numerator(reduction, numerator)
 end
 
@@ -426,6 +431,8 @@ function compute_frobenius_matrix(
         N = N_m[e]
         N == 0 && continue
 
+        scale = scale_exponents[i]
+        column_ring = _frobenius_output_ring(p, modulus(R), scale)
         projected = nothing
         for (numerator, order) in Reductions[i]
             iszero(numerator) && continue
@@ -456,8 +463,6 @@ function compute_frobenius_matrix(
             projected = projected === nothing ? contribution : projected + contribution
         end
         projected === nothing && continue
-        scale = scale_exponents[i]
-        column_ring = _frobenius_output_ring(p, modulus(R), scale)
         column = _rescale_frobenius_column(
             fe,
             p,

@@ -307,10 +307,12 @@ retain their existing declaration. Seventeen formerly CI-eligible records cross
 the unchanged 30-second CI threshold into `full`.
 
 The dense handoff declarations use the harness's `actual_runtime` from a
-Julia 1.13.2 run of all five records with the fixed priming set. Three of
-the five served as priming entries and ran once. The measurements used
-source diff `aed52d88` on `73909f8`. The apply-fixes bead `dr-9sr14`
-records the log and full source fingerprint.
+Julia 1.13.2 run of all five records with the fixed priming set. The
+level-by-level quartic over F₇, the naive quartic over F₇, and the AKR cubic
+over F₂ ran once as priming entries. The level-by-level cubic over F₇
+and quartic over F₁₁ ran after priming. The measurements used source diff
+`259341ef` on `f6969c3`. The apply-fixes bead `dr-6srrj` records the log
+and full source fingerprint.
 
 The smoke pair `double_cover_conic_nonsplit_p3` and
 `double_cover_conic_split_p3` declares 14.574 and 12.009 seconds from the

@@ -13,6 +13,18 @@ end
 
     curve_p2 = DeRham.fermat_hypersurface(3, 3, 2)
     expected_lex_matrix = BigInt[0 1; 2 0]
+    default_lex_matrix = DeRham.frobenius_matrix_with_precision(
+        curve_p2,
+        1;
+        algorithm = :default,
+        termorder = :lex,
+        changef = false,
+    )
+    @test size(default_lex_matrix) == size(expected_lex_matrix)
+    @test [
+        BigInt(lift(default_lex_matrix[i, j])) for
+        i in axes(default_lex_matrix, 1), j in axes(default_lex_matrix, 2)
+    ] == expected_lex_matrix
     naive_lex_matrix = DeRham.frobenius_matrix_with_precision(
         curve_p2,
         1;
@@ -46,17 +58,6 @@ end
     @test mod(BigInt(lift(handoff_matrix[2, 1])), 4) == expected_lex_matrix[2, 1]
 end
 
-@testset "AKR quartic K3 limited-precision matrices" begin
-    _, (x, y, z, w) = polynomial_ring(GF(2), ["x", "y", "z", "w"])
-    k3 = x^3*y + y^3*z + z^3*w + w^3*x + x*y*z*w
-    default_matrix = DeRham.frobenius_matrix_with_precision(k3, 1; algorithm = :default)
-    naive_matrix = DeRham.frobenius_matrix_with_precision(k3, 1; algorithm = :akr_naive)
-    levelbylevel_matrix =
-        DeRham.frobenius_matrix_with_precision(k3, 1; algorithm = :akr_levelbylevel)
-    @test naive_matrix == default_matrix
-    @test levelbylevel_matrix == default_matrix
-end
-
 @testset "handoff order is bounded before cache construction" begin
     curve = DeRham.fermat_hypersurface(3, 3, 2)
     @test_throws ArgumentError DeRham.zeta_coefficients(
@@ -80,6 +81,24 @@ end
         changef = false,
         precision_info,
     ) == BigInt[2, 0, 1]
+end
+
+@testset "dense-only setup skips unused controlled constraints" begin
+    _, (x, y, z, w) = polynomial_ring(GF(3), ["x", "y", "z", "w"])
+    quadric = x*y + z*w
+    precision_info = DeRham.precision_information_user_r(quadric, 1)
+    _, _, series_precision, _ = precision_info
+    handoff_order = 3 * (1 + series_precision[2])
+    for algorithm in (:default, :varbyvar)
+        @test DeRham.zeta_coefficients(
+            quadric;
+            algorithm,
+            dense_reduction = :akr_levelbylevel,
+            handoff_pole_order = handoff_order,
+            precision_info,
+            changef = false,
+        ) == BigInt[-3, 1]
+    end
 end
 
 @testset "AKR dense reduction split equality" begin
@@ -165,6 +184,7 @@ end
         :depthfirst;
         dense_reduction = :akr_levelbylevel,
         handoff_pole_order = 4,
+        dense_only = true,
     )
     @test DeRham._reduce_frobenius_transform(
         [input],
@@ -202,13 +222,14 @@ end
     )
     @test model == x*y
     @test model_setup.right_inverse === nothing
-    input = [[[f, 2]]]
+    input = [[[f, 2], [zero(lift_ring), 10]]]
     expected = [[[one(lift_ring), 1]]]
+    cached_degrees = DeRham.cached_degrees(cache)
     for method in (:akr_naive, :akr_levelbylevel)
         @test DeRham._reduce_handoff_terms!(
             copy(input),
             method,
-            2,
+            10,
             f,
             quotient,
             model_setup.right_inverse,
@@ -216,6 +237,26 @@ end
             cache,
             params,
         ) == expected
+        @test DeRham.cached_degrees(cache) == cached_degrees
+    end
+end
+
+@testset "maximum handoff refuses a singular Jacobian map on a smooth model" begin
+    _, (x, y) = polynomial_ring(GF(2), ["x", "y"])
+    f = x^4 + x*y^3
+    precision_info = DeRham.precision_information_user_r(f, 1)
+    _, _, series_precision, _ = precision_info
+    handoff_order = 2 * only(series_precision)
+    for dense_reduction in (:akr_naive, :akr_levelbylevel)
+        @test_throws r"full-rank Jacobian reduction map" DeRham.zeta_coefficients(
+            f;
+            S = Int[],
+            algorithm = :depthfirst,
+            dense_reduction,
+            handoff_pole_order = handoff_order,
+            changef = false,
+            precision_info,
+        )
     end
 end
 
@@ -353,7 +394,7 @@ end
     S = [2]
     handoff_order = 3
     ring, _ = residue_ring(ZZ, 5)
-    lift_ring, (x_lift, _, _) = polynomial_ring(ring, ["x", "y", "z"])
+    lift_ring, (x_lift, y_lift, _) = polynomial_ring(ring, ["x", "y", "z"])
     input = [[[x_lift^9, 4]]]
     expected = [[[4x_lift^6, handoff_order]]]
     for algorithm in (:pchunk, :varbyvar, :akr_naive, :akr_levelbylevel)
@@ -402,6 +443,22 @@ end
             cache,
             nothing,
         ) == expected
+        if algorithm === :pchunk
+            setup = DeRham.reduction_setup(
+                fe, S, algorithm; dense_reduction = method, handoff_pole_order = handoff_order,
+            )
+            mixed_input = [
+                [[x_lift^9, 4], [y_lift^6, 3], [one(lift_ring), 1]],
+                empty(input[1]),
+            ]
+            @test DeRham._reduce_frobenius_transform(
+                mixed_input, [1, 1], f_lift, fe, model_setup.right_inverse,
+                5, params, cache, nothing, setup,
+            ) == [
+                [[one(lift_ring), 1], [2x_lift^3 + 3y_lift^3, 2]],
+                [[zero(lift_ring), 2]],
+            ]
+        end
     end
     @test DeRham.zeta_coefficients_with_precision(
         f,
@@ -411,6 +468,36 @@ end
         handoff_pole_order = handoff_order,
         changef = false,
     ) == BigInt[5, 0, 1]
+end
+
+@testset "precomputed projection validates exponent vectors and zero-column precision" begin
+    _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    fe = DeRham.ProjectiveHypersurface(f)
+    ring, _ = residue_ring(ZZ, 5)
+    lift_ring, _ = polynomial_ring(ring, ["x", "y", "z"])
+    cache = DeRham.PolyExpCache(3, :invlex, [3], [])
+    projection_matrix = zero_matrix(ring, 1, length(cache[3]))
+    projection = DeRham.PrecomputedDenseReduction(projection_matrix, 2, fe, cache)
+    @test_throws r"Frobenius precision must be positive" DeRham.compute_frobenius_matrix(
+        fe,
+        5,
+        [3, 1],
+        [[(zero(lift_ring), 2)], [(zero(lift_ring), 2)]],
+        projection,
+        [(one(parent(f)), 1), (x^3, 2)],
+        DeRham.default_params(),
+        cache,
+    )
+
+    pop!(cache[3][1])
+    @test_throws r"exponent vectors must have 3 entries" DeRham.PrecomputedDenseReduction(
+        projection_matrix, 2, fe, cache,
+    )
+    pop!(projection.source_exponents[1])
+    @test_throws r"exponent vectors must have 3 entries" DeRham.dense_reduce(
+        projection, zero(lift_ring), 2, :basis, (; fe, cache),
+    )
 end
 
 @testset "final projection keeps each pole's Frobenius prescale" begin

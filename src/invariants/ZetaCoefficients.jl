@@ -40,6 +40,13 @@ function _default_reduction_selection(f, P, S)
     return _default_reduction_selection(fe, S)
 end
 
+function _resolve_controlled_selection(S, n, d)
+    S == [-1] && (S = collect(0:n))
+    _validate_controlled_selection(n, S)
+    length(S) <= d || error("Length of S must be <= $d")
+    return S
+end
+
 function _maximum_frobenius_source_order(fe, Basis, N_m, P)
     maximum_order = terminal_pole_order(P)
     for basis_entry in Basis
@@ -166,7 +173,13 @@ function zeta_coefficients(
     series_precision = nothing,
     algorithm_precision = nothing,
 )
-    _validate_reduction_setup(fe, algorithm; use_gpu = use_gpu, context = context)
+    _validate_reduction_setup(
+        fe,
+        algorithm;
+        use_gpu,
+        context,
+        controlled = handoff_pole_order === nothing,
+    )
     linear_recurrence_algorithm, sqrt_linear_recurrence_min_length =
         _resolve_linear_recurrence_options(
             context,
@@ -201,30 +214,65 @@ function zeta_coefficients(
     q = p
     n = P.n
     d = P.d
-    if S == [-1]
-        S = collect(0:n)
-    end
-    _validate_controlled_selection(n, S)
-
-    if length(S) > d
-        error("Length of S must be <= $d")
-    end
-
-    configuration = reduction_setup(
-        fe,
-        S,
-        algorithm;
-        use_gpu = use_gpu,
-        use_threads = use_threads,
-        always_use_bigints = always_use_bigints,
-        fastevaluation = fastevaluation,
-        context = context,
-        dense_reduction = dense_reduction,
-        handoff_pole_order = handoff_pole_order,
+    reduction_options = (;
+        use_gpu, use_threads, always_use_bigints, fastevaluation, context,
+        dense_reduction, handoff_pole_order,
     )
+    basis_params = (; termorder, verbose)
+    if handoff_pole_order === nothing
+        S = _resolve_controlled_selection(S, n, d)
+        configuration = reduction_setup(fe, S, algorithm; reduction_options...)
+        basis_S = configuration.S
+        handoff_order = nothing
+        cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
+    else
+        _, handoff_order = _resolve_dense_reduction_options(
+            fe, algorithm, dense_reduction, handoff_pole_order, P; context,
+        )
+        basis_S = Int[]
+        cache = PolyExpCache(n+1, termorder, _add_basis_cache_degrees!(Int[], P, d), ())
+    end
+
+    (0 < verbose) && println("p = $p")
+    (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
+
+    (basis, Basis) = get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+
+    #println("Basis of cohomology is $Basis")
+    (9 < verbose) && println("Basis of cohomology is $Basis")
+
+    if precision_info !== nothing
+        (hodge_polygon, r_m, N_m, M) = precision_info
+    elseif fe isa ProjectiveHypersurface
+        (hodge_polygon, r_m, N_m, M) = calculate_precision_information(fe, Basis, verbose)
+    else
+        hodge_polygon = _hodge_polygon(Basis, P)
+        (hodge_polygon, r_m, N_m, M) = _explicit_precision_information(
+            P,
+            hodge_polygon,
+            weight(fe),
+            p;
+            relative_precision = relative_precision,
+            series_precision = series_precision,
+            algorithm_precision = algorithm_precision,
+        )
+    end
+
+    if handoff_order !== nothing
+        max_source_order_bound = _maximum_frobenius_source_order(fe, Basis, N_m, P)
+        handoff_order <= max_source_order_bound || throw(
+            ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
+        )
+        dense_only = handoff_order == max_source_order_bound
+        dense_only || (S = _resolve_controlled_selection(S, n, d))
+        configuration = reduction_setup(fe, S, algorithm; reduction_options..., dense_only)
+        if !dense_only
+            controlled_reduction_cache(n, d, configuration.S, basis_params, P; basis_cache = cache)
+        end
+    end
+
     algorithm = configuration.policy
     dense_method = configuration.dense_reduction
-    handoff_order = configuration.handoff_pole_order
     S = configuration.S
     if configuration.selected_variable !== nothing
         selected_variable = configuration.selected_variable
@@ -255,44 +303,6 @@ function zeta_coefficients(
         handoff_order,
     )
 
-    cache = controlled_reduction_cache(n, d, S, params, P)
-
-    (0 < verbose) && println("p = $p")
-    (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
-
-    (basis, Basis) = get_basis_of_cohomology_twoflavors(f, P, S, params, cache)
-
-    #println("Basis of cohomology is $Basis")
-    (9 < verbose) && println("Basis of cohomology is $Basis")
-
-    if precision_info !== nothing
-        (hodge_polygon, r_m, N_m, M) = precision_info
-    elseif fe isa ProjectiveHypersurface
-        (hodge_polygon, r_m, N_m, M) = calculate_precision_information(fe, Basis, verbose)
-    else
-        hodge_polygon = _hodge_polygon(Basis, P)
-        (hodge_polygon, r_m, N_m, M) = _explicit_precision_information(
-            P,
-            hodge_polygon,
-            weight(fe),
-            p;
-            relative_precision = relative_precision,
-            series_precision = series_precision,
-            algorithm_precision = algorithm_precision,
-        )
-    end
-
-    model_policy = algorithm
-    if handoff_order !== nothing
-        max_source_order_bound = _maximum_frobenius_source_order(fe, Basis, N_m, P)
-        handoff_order <= max_source_order_bound || throw(
-            ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
-        )
-        if handoff_order == max_source_order_bound
-            model_policy = :dense_handoff
-        end
-    end
-
     (1 < verbose) && println("N_m=$N_m")
 
     (9 < verbose) && println(
@@ -307,7 +317,7 @@ function zeta_coefficients(
     if (0 < verbose)
         println("Computing reduction setup...")
         @time f_changed, f, model_setup = _find_reduction_model(
-            Val(model_policy),
+            Val(algorithm),
             f,
             P,
             p,
@@ -320,7 +330,7 @@ function zeta_coefficients(
         )
     else
         f_changed, f, model_setup = _find_reduction_model(
-            Val(model_policy),
+            Val(algorithm),
             f,
             P,
             p,

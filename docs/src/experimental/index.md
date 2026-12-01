@@ -43,7 +43,13 @@ and join its output before the selected AKR method reduces to the terminal
 pole order. This dense stage uses all projective variables, regardless of
 the `S` used earlier, so it can use the cutoff path when the characteristic
 is coprime to the degree. At the maximum source order, the pipeline uses
-the dense model setup and skips controlled reduction. The final stage projects
+the dense model setup and skips the controlled policy and its `S` constraints.
+The per-pole dense fallback requires the partial derivatives to span the
+numerator space through the Jacobian reduction map. When the characteristic
+divides the degree, a smooth hypersurface can have a common projective zero
+of the partial derivatives outside the hypersurface. At a maximum handoff
+above the terminal order, model setup rejects this case with an
+`ArgumentError`. The final stage projects
 each numerator to cohomology at its actual pole order and adds the prescaled
 projections in the working ring. It then removes the common prescale from the
 combined Frobenius column. The handoff order ranges from the terminal pole
@@ -71,6 +77,33 @@ Use `zeta_coefficients(f; algorithm=:depthfirst,
 dense_reduction=:akr_levelbylevel, handoff_pole_order=4)` to start from a
 defining polynomial, run controlled reduction to pole order 4, and continue
 with level-by-level AKR reduction.
+
+For dense-only execution, take the maximum of
+the terminal order and `p * (m + N_m[m] - 1)` over the cohomology basis
+pole orders `m` whose effective series precision `N_m[m]` is positive.
+This example computes the maximum using the same relative precision as the
+coefficient calculation. The cubic has basis elements at orders 1 and 2,
+with terminal order 2.
+
+```julia
+using DeRham, Oscar
+
+_, (x, y, z) = polynomial_ring(GF(2), ["x", "y", "z"])
+f = x^2*y + y^2*z + z^2*x
+relative_precision = 2
+_, _, N_m, _ = DeRham.precision_information_user_r(f, relative_precision)
+handoff = maximum((2 * (m + N_m[m] - 1) for m in (1, 2) if N_m[m] > 0); init = 2)
+DeRham.zeta_coefficients_with_precision(
+    f,
+    relative_precision;
+    algorithm = :depthfirst,
+    dense_reduction = :akr_levelbylevel,
+    handoff_pole_order = handoff,
+    changef = false,
+)
+```
+
+Here the maximum is 10 and the coefficients are `BigInt[2, 0, 1]`.
 
 The reduction pipeline prepares the working-ring numerators and context for
 `dense_reduce`. Direct calls use these prepared inputs, including the AKR
