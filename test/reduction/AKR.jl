@@ -222,11 +222,12 @@ end
 @testset "maximum handoff when the characteristic divides the degree" begin
     _, (x, y) = polynomial_ring(GF(2), ["x", "y"])
     f = x*y
-    _, _, series_precision, _ = DeRham.precision_information_user_r(f, 1)
+    relative_precision = 2
+    _, _, series_precision, _ = DeRham.precision_information_user_r(f, relative_precision)
     handoff_order = 2 * only(series_precision)
     frobenius = DeRham.frobenius_matrix_with_precision(
         f,
-        1;
+        relative_precision;
         S = Int[],
         algorithm = :depthfirst,
         dense_reduction = :akr_levelbylevel,
