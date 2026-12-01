@@ -73,11 +73,12 @@ function computeT(
                     () -> last(
                         monomial_change_basis_inverse_lifted(f, l, basis, M, params, cache),
                     )
-                change_basis_inverse = if basis_inverses === nothing || m > max_cached_basis_order
-                    build_inverse()
-                else
-                    get!(build_inverse, basis_inverses, m)
-                end
+                change_basis_inverse =
+                    if basis_inverses === nothing || m > max_cached_basis_order
+                        build_inverse()
+                    else
+                        get!(build_inverse, basis_inverses, m)
+                    end
                 tmp = zero_matrix(precisionring, len_basis, len)
 
                 for j = 1:len # indexing over monomials
