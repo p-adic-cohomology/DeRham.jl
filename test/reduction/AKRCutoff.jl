@@ -360,10 +360,16 @@ end
     cache = DeRham.controlled_reduction_cache(n, d, S, params)
     l = d * n - n + d - length(S)
     pseudo_inverse = DeRham.pseudo_inverse_controlled_lifted(f, S, l, 1, params, cache)
-    picache = DeRham._build_akr_picache(n, n, d, S, f, pseudo_inverse, cache, params, p)
+    terminal_cache = DeRham._build_akr_picache(n, n, d, S, f, pseudo_inverse, cache, params, p)
+    @test terminal_cache === nothing
 
-    @test !(picache isa DeRham._AKRRelationTable)
+    m = n + 1
+    picache = DeRham._build_akr_picache(m, n, d, S, f, pseudo_inverse, cache, params, p)
+    @test picache isa AbstractVector
     @test picache[n] === pseudo_inverse
+    numerator = DeRham.polynomial_to_vector(x*z^5, n + 1, params.termorder)
+    expected = DeRham.polynomial_to_vector(x*z^2, n + 1, params.termorder)
+    @test DeRham._reduce_akr_level(numerator, m, f, picache, params, S) == expected
 end
 
 @testset "AKR interleaved cofactor blocks" begin
