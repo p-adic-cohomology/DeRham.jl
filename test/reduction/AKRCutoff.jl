@@ -360,7 +360,8 @@ end
     cache = DeRham.controlled_reduction_cache(n, d, S, params)
     l = d * n - n + d - length(S)
     pseudo_inverse = DeRham.pseudo_inverse_controlled_lifted(f, S, l, 1, params, cache)
-    terminal_cache = DeRham._build_akr_picache(n, n, d, S, f, pseudo_inverse, cache, params, p)
+    terminal_cache =
+        DeRham._build_akr_picache(n, n, d, S, f, pseudo_inverse, cache, params, p)
     @test terminal_cache === nothing
 
     m = n + 1
