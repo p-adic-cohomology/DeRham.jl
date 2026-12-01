@@ -71,7 +71,10 @@ allcomponents(P::EagerPEP) = P.Ucomponent
 """
 A LazyPEP{T} is a PEP with coefficients of type T.
 
-It computes each entry the first time it gets accessed.
+It computes entries on demand and shares the first published value for each
+point. Concurrent misses may compute the same entry before it is published.
+Cache inspection returns shallow snapshots. Treat point and coefficient vectors
+as read-only.
 
 Optionally, you may specify some Vs to be computed at creation time.
 """
@@ -79,45 +82,45 @@ struct LazyPEP{T} <: AbstractPEP{T}
     Vs::Vector{Vector{Int}}
     Ucomponent::Dict{Vector{Int},Vector{T}}
     compute::Function
+    cache_lock::ReentrantLock
 
     function LazyPEP{T}(
         compute;
         eagerVs = Vector{Vector{Int}}(),
         usethreads = false,
     ) where {T}
+        Vs = copy(eagerVs)
         Ucomponent = Dict{Vector{Int},Vector{T}}()
+        cache_lock = ReentrantLock()
 
-        if usethreads && 0 < length(eagerVs)
-            #OhMyThreads.tforeach(eagerVs) do V
-            Threads.@threads for V in eagerVs
+        if usethreads && !isempty(Vs)
+            Threads.@threads for V in Vs
                 coeffs = compute(V)
-                Ucomponent[V] = coeffs #TODO: make thread safe?
+                @lock cache_lock Ucomponent[V] = coeffs
             end
         else
-            for V in eagerVs
+            for V in Vs
                 coeffs = compute(V)
                 Ucomponent[V] = coeffs
             end
         end
 
-        new{T}(eagerVs, Ucomponent, compute)
+        new{T}(Vs, Ucomponent, compute, cache_lock)
     end
 end
 
-allpoints(P::LazyPEP) = P.Vs
-allcomponents(P::LazyPEP) = P.Ucomponent
+allpoints(P::LazyPEP) = @lock P.cache_lock copy(P.Vs)
+allcomponents(P::LazyPEP) = @lock P.cache_lock copy(P.Ucomponent)
 
-function Base.getindex(P::LazyPEP, V::Vector{Int})
-    if haskey(P.Ucomponent, V)
-        return P.Ucomponent[V]
+function Base.getindex(P::LazyPEP{T}, V::Vector{Int}) where {T}
+    cached = @lock P.cache_lock get(P.Ucomponent, V, nothing)
+    cached !== nothing && return cached
+
+    coeffs = convert(Vector{T}, P.compute(V))
+    return @lock P.cache_lock get!(P.Ucomponent, V) do
+        push!(P.Vs, V)
+        coeffs
     end
-
-    coeffs = P.compute(V)
-
-    push!(P.Vs, V)
-    P.Ucomponent[V] = coeffs
-
-    return coeffs
 end
 
 """
