@@ -11,6 +11,10 @@ abstract type AbstractDenseReduction end
 
 Apply an experimental dense reduction strategy.
 
+The reduction pipeline prepares the working-ring inputs and context for
+this interface. To start from a defining polynomial, call `zeta_coefficients`
+with `algorithm`, `dense_reduction`, and `handoff_pole_order`.
+
 For `AKRNaiveDenseReduction` and `AKRLevelByLevelDenseReduction`, `input`
 contains `(numerator, pole_order)` pairs. The projective numerators are
 homogeneous of degree `d * pole_order - n - 1` in the working ring of `f`.

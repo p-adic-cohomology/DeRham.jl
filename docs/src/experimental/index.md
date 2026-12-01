@@ -67,11 +67,16 @@ With both handoff keywords omitted, `algorithm` selects these stages.
 | `:akr`, `:akr_naive` | None | Top source order | `:akr_naive` | Precomputed |
 | `:akr_levelbylevel` | None | Top source order | `:akr_levelbylevel` | Precomputed |
 
-For example, `zeta_coefficients(f; algorithm=:depthfirst,
-dense_reduction=:akr_levelbylevel, handoff_pole_order=4)` runs controlled
-reduction to pole order 4, followed by level-by-level AKR reduction. These
-methods have no proof of correctness and their precision choices are not
-certified.
+Use `zeta_coefficients(f; algorithm=:depthfirst,
+dense_reduction=:akr_levelbylevel, handoff_pole_order=4)` to start from a
+defining polynomial, run controlled reduction to pole order 4, and continue
+with level-by-level AKR reduction.
+
+The reduction pipeline prepares the working-ring numerators and context for
+`dense_reduce`. Direct calls use these prepared inputs, including the AKR
+relation cache for pole reduction or the exponent cache for final projection.
+These methods have no proof of correctness and their precision choices are
+not certified.
 
 ```@docs
 DeRham.AbstractDenseReduction
