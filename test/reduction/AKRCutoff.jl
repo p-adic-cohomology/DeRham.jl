@@ -361,7 +361,16 @@ end
     quotient = DeRham.HypersurfaceQuotient(n, d)
     cache = DeRham.controlled_reduction_cache(n, d, S, params, quotient)
     _, model, setup = DeRham._find_reduction_model(
-        Val(:akr_naive), f, quotient, p, 1, S, params, false, cache, precision_poly,
+        Val(:akr_naive),
+        f,
+        quotient,
+        p,
+        1,
+        S,
+        params,
+        false,
+        cache,
+        precision_poly,
     )
     lifted = DeRham.liftCoefficients(coefficient_ring, precision_poly, model)
     pseudo_inverse = setup.right_inverse
@@ -370,7 +379,8 @@ end
     @test terminal_cache === nothing
 
     m = n + 1
-    picache = DeRham._build_akr_picache(m, n, d, S, lifted, pseudo_inverse, cache, params, p)
+    picache =
+        DeRham._build_akr_picache(m, n, d, S, lifted, pseudo_inverse, cache, params, p)
     @test picache isa AbstractVector
     @test picache[n] === pseudo_inverse
     numerator = DeRham.polynomial_to_vector(u*w^5, n + 1, params.termorder)
