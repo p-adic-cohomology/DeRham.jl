@@ -350,27 +350,32 @@ end
 
 @testset "AKR partial-variable fallback" begin
     p = 2
-    coefficient_ring, = residue_ring(ZZ, p)
-    _, (x, y, z) = polynomial_ring(coefficient_ring, ["x", "y", "z"])
+    _, (x, y, z) = polynomial_ring(GF(p), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
+    coefficient_ring, = residue_ring(ZZ, p)
+    precision_poly, (u, _, w) = polynomial_ring(coefficient_ring, ["x", "y", "z"])
     n = 2
     d = 3
     S = [0, 1]
     params = DeRham.default_params()
-    cache = DeRham.controlled_reduction_cache(n, d, S, params)
-    l = d * n - n + d - length(S)
-    pseudo_inverse = DeRham.pseudo_inverse_controlled_lifted(f, S, l, 1, params, cache)
+    quotient = DeRham.HypersurfaceQuotient(n, d)
+    cache = DeRham.controlled_reduction_cache(n, d, S, params, quotient)
+    _, model, setup = DeRham._find_reduction_model(
+        Val(:akr_naive), f, quotient, p, 1, S, params, false, cache, precision_poly,
+    )
+    lifted = DeRham.liftCoefficients(coefficient_ring, precision_poly, model)
+    pseudo_inverse = setup.right_inverse
     terminal_cache =
-        DeRham._build_akr_picache(n, n, d, S, f, pseudo_inverse, cache, params, p)
+        DeRham._build_akr_picache(n, n, d, S, lifted, pseudo_inverse, cache, params, p)
     @test terminal_cache === nothing
 
     m = n + 1
-    picache = DeRham._build_akr_picache(m, n, d, S, f, pseudo_inverse, cache, params, p)
+    picache = DeRham._build_akr_picache(m, n, d, S, lifted, pseudo_inverse, cache, params, p)
     @test picache isa AbstractVector
     @test picache[n] === pseudo_inverse
-    numerator = DeRham.polynomial_to_vector(x*z^5, n + 1, params.termorder)
-    expected = DeRham.polynomial_to_vector(x*z^2, n + 1, params.termorder)
-    @test DeRham._reduce_akr_level(numerator, m, f, picache, params, S) == expected
+    numerator = DeRham.polynomial_to_vector(u*w^5, n + 1, params.termorder)
+    expected = DeRham.polynomial_to_vector(u*w^2, n + 1, params.termorder)
+    @test DeRham._reduce_akr_level(numerator, m, lifted, picache, params, S) == expected
 end
 
 @testset "AKR interleaved cofactor blocks" begin
