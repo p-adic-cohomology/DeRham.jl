@@ -21,7 +21,8 @@ homogeneous of degree `d * pole_order - n - 1` in the working ring of `f`.
 Every order is at most `m_src`, and `terminal_order <= m_tgt <= m_src`.
 The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
 `terminal_order`. The cache supplies AKR relations for each reduction step
-above `m_tgt`. The input is consumed once. The result groups numerators by
+above `m_tgt` and must be prepared for that working model and variable selection.
+The input is consumed once. The result groups numerators by
 ascending pole order.
 Input at or below the target contributes to the numerator at its own order.
 The input and output use the same common prescale. In the Frobenius pipeline,
@@ -119,14 +120,7 @@ function _akr_preset_dense_method(algorithm)
     return _normalize_dense_reduction_method(algorithm)
 end
 
-function _resolve_dense_reduction_options(
-    fe,
-    algorithm,
-    dense_reduction,
-    handoff_pole_order,
-    P;
-    context = nothing,
-)
+function _resolve_dense_reduction_options(algorithm, dense_reduction, handoff_pole_order)
     method = _normalize_dense_reduction_method(dense_reduction)
     preset = _akr_preset_dense_method(algorithm)
     if preset !== nothing
@@ -156,6 +150,19 @@ function _resolve_dense_reduction_options(
     else
         nothing
     end
+    return method, order
+end
+
+function _resolve_dense_reduction_options(
+    fe,
+    algorithm,
+    dense_reduction,
+    handoff_pole_order,
+    P;
+    context = nothing,
+)
+    method, order =
+        _resolve_dense_reduction_options(algorithm, dense_reduction, handoff_pole_order)
     order === nothing ||
         order >= terminal_pole_order(P) ||
         throw(ArgumentError("handoff_pole_order is below the terminal pole order"))

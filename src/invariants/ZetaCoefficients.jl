@@ -70,8 +70,9 @@ Computes the zeta coefficients for a supported ``ZetaFrontend`` over a finite
 field. Supported frontends are ``ProjectiveHypersurface`` and ``DoubleCover``.
 The returned vector contains the coefficients of the middle-cohomology
 L-polynomial in descending powers of ``T``, as `ZZRingElem`s, with constant
-coefficient `1` last. If the frontend is not smooth, this method returns
-`false`.
+coefficient `1` last. A nonsmooth frontend generally returns `false`. With
+`changef=false`, the explicit maximum dense handoff raises `ArgumentError`
+when its smoothness check fails.
 
 Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
@@ -80,8 +81,8 @@ Keyword arguments:
 - `verbose=0`: controls diagnostic output; zero prints nothing and larger
   values print progressively more detail.
 - `changef=true`: if the input is not an S-smooth model, allows the algorithm
-  to try a random change of variables to find one. With `false`, or if no
-  suitable model is found, the method returns `false`.
+  to try a random change of variables to find one. The controlled
+  model search returns `false` if it finds no suitable model.
 - `givefrobmat=false`: if true, returns `(F, coeffs)`, the Frobenius matrix
   and the coefficient vector, instead of just the coefficient vector.
 - `algorithm=:default`: selects the controlled-reduction algorithm; `:default`
@@ -215,8 +216,13 @@ function zeta_coefficients(
     n = P.n
     d = P.d
     reduction_options = (;
-        use_gpu, use_threads, always_use_bigints, fastevaluation, context,
-        dense_reduction, handoff_pole_order,
+        use_gpu,
+        use_threads,
+        always_use_bigints,
+        fastevaluation,
+        context,
+        dense_reduction,
+        handoff_pole_order,
     )
     basis_params = (; termorder, verbose)
     if handoff_pole_order === nothing
@@ -227,7 +233,12 @@ function zeta_coefficients(
         cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
     else
         _, handoff_order = _resolve_dense_reduction_options(
-            fe, algorithm, dense_reduction, handoff_pole_order, P; context,
+            fe,
+            algorithm,
+            dense_reduction,
+            handoff_pole_order,
+            P;
+            context,
         )
         basis_S = Int[]
         cache = PolyExpCache(n+1, termorder, _add_basis_cache_degrees!(Int[], P, d), ())
@@ -267,7 +278,14 @@ function zeta_coefficients(
         dense_only || (S = _resolve_controlled_selection(S, n, d))
         configuration = reduction_setup(fe, S, algorithm; reduction_options..., dense_only)
         if !dense_only
-            controlled_reduction_cache(n, d, configuration.S, basis_params, P; basis_cache = cache)
+            controlled_reduction_cache(
+                n,
+                d,
+                configuration.S,
+                basis_params,
+                P;
+                basis_cache = cache,
+            )
         end
     end
 

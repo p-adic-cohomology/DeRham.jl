@@ -32,7 +32,26 @@ end
 
 const _AKR_REDUCTION_MAP_CACHE_BYTES = 64 * 1024^2
 
-mutable struct _AKRRelationTable{T<:Integer,N}
+struct _AKRModelInverse{F,N}
+    polynomial::F
+    prime::BigInt
+    inverse::_SparseJacobianRightInverse{N}
+end
+
+struct _AKRPerPoleCache{T,F} <: AbstractVector{T}
+    polynomial::F
+    prime::BigInt
+    S::Tuple{Vararg{Int}}
+    termorder::Symbol
+    inverses::Vector{T}
+end
+
+Base.size(cache::_AKRPerPoleCache) = size(cache.inverses)
+Base.getindex(cache::_AKRPerPoleCache, i::Int) = cache.inverses[i]
+Base.IndexStyle(::Type{<:_AKRPerPoleCache}) = IndexLinear()
+
+mutable struct _AKRRelationTable{T<:Integer,N,F}
+    const model::_AKRModelInverse{F,N}
     cutoff::Int
     modulus::BigInt
     relations::Dict{NTuple{N,Int},Vector{Tuple{Int,NTuple{N,Int},BigInt}}}
@@ -41,12 +60,11 @@ mutable struct _AKRRelationTable{T<:Integer,N}
     cached_map_bytes::Int
 end
 
-function _AKRRelationTable(
-    inverse::_SparseJacobianRightInverse{N},
-    always_use_bigints,
-) where {N}
+function _AKRRelationTable(model::_AKRModelInverse{F,N}, always_use_bigints) where {F,N}
+    inverse = model.inverse
     T = always_use_bigints || inverse.modulus > typemax(UInt64) ? BigInt : UInt64
-    return _AKRRelationTable{T,N}(
+    return _AKRRelationTable{T,N,F}(
+        model,
         inverse.cutoff,
         inverse.modulus,
         inverse.relations,
@@ -66,7 +84,15 @@ function _build_akr_relation_table(f, p, M; always_use_bigints = false)
             ),
         )
     end
-    return _AKRRelationTable(inverse, always_use_bigints)
+    model = _AKRModelInverse(deepcopy(f), BigInt(p), inverse)
+    return _AKRRelationTable(model, always_use_bigints)
+end
+
+function _check_akr_cache_model(model, prime, f, p)
+    parent(model) === parent(f) && model == f ||
+        throw(ArgumentError("AKR relations must match the defining model and working ring"))
+    prime == p || throw(ArgumentError("AKR relations must match the characteristic"))
+    return nothing
 end
 
 function _akr_cutoff_split(exponent, cutoff, ::Val{N}) where {N}
@@ -517,7 +543,8 @@ function _find_reduction_model(
         changef && return false, false, nothing
         throw(ArgumentError("f is not smooth"))
     end
-    return false, f, (; lifted, right_inverse)
+    model_inverse = _AKRModelInverse(deepcopy(lifted), BigInt(p), right_inverse)
+    return false, f, (; lifted, right_inverse = model_inverse)
 end
 
 function _find_reduction_model(
@@ -549,13 +576,16 @@ function _find_reduction_model(
     end
 
     partials = [derivative(f, i) for i = 1:(P.n+1)]
-    if Oscar.dim(Oscar.ideal(parent(f), [f; partials])) != 0
-        changef && return false, false, nothing
-        throw(ArgumentError("f is not smooth"))
-    end
-    if params.handoff_pole_order != terminal_pole_order(P) &&
-       Oscar.dim(Oscar.ideal(parent(f), partials)) != 0
-        throw(ArgumentError("dense handoff requires a full-rank Jacobian reduction map"))
+    needs_reduction = params.handoff_pole_order != terminal_pole_order(P)
+    full_rank = needs_reduction && Oscar.dim(Oscar.ideal(parent(f), partials)) == 0
+    if !full_rank
+        if Oscar.dim(Oscar.ideal(parent(f), [f; partials])) != 0
+            changef && return false, false, nothing
+            throw(ArgumentError("f is not smooth"))
+        end
+        needs_reduction && throw(
+            ArgumentError("dense handoff requires a full-rank Jacobian reduction map"),
+        )
     end
     return false, f, (; lifted = nothing, right_inverse = nothing)
 end
@@ -566,7 +596,7 @@ function _build_akr_picache(
     d,
     S,
     f,
-    inverse::_SparseJacobianRightInverse,
+    inverse::_AKRModelInverse,
     cache,
     params,
     p;
@@ -575,6 +605,9 @@ function _build_akr_picache(
     target_order >= n ||
         throw(ArgumentError("target order is below the terminal pole order"))
     highm <= target_order && return nothing
+    _check_akr_cache_model(inverse.polynomial, inverse.prime, f, p)
+    _akr_cutoff_eligible(n, d, S, p) ||
+        throw(ArgumentError("AKR cutoff relations require all projective variables"))
     return _AKRRelationTable(inverse, params.always_use_bigints)
 end
 
@@ -622,7 +655,39 @@ function _build_akr_picache(
         end
         picache[i] = pseudo_inverse_mat
     end
-    return picache
+    return _AKRPerPoleCache(
+        deepcopy(f),
+        BigInt(p),
+        Tuple(Int.(S)),
+        params.termorder,
+        picache,
+    )
+end
+
+function _prepare_akr_reduction_context(
+    highm,
+    target_order,
+    terminal_order,
+    S,
+    f,
+    inverse,
+    p,
+    cache,
+    params,
+)
+    picache = _build_akr_picache(
+        highm,
+        terminal_order,
+        total_degree(f),
+        S,
+        f,
+        inverse,
+        cache,
+        params,
+        p;
+        target_order,
+    )
+    return (; S, f, p, picache, params, terminal_order)
 end
 
 function _highest_akr_pole_order(FT, target_order)
@@ -640,38 +705,34 @@ function _reducetransform_akr(
     params;
     target_order = nvars(parent(f)) - 1,
 )
-    d = total_degree(f)
     n = nvars(parent(f)) - 1
     highm = _highest_akr_pole_order(FT, target_order)
     if 0 < params.verbose
         println("Building AKR relation table/cache")
-        @time picache = _build_akr_picache(
+        @time context = _prepare_akr_reduction_context(
             highm,
+            target_order,
             n,
-            d,
             S,
             f,
             pseudoInverseMat,
+            p,
             cache,
             params,
-            p;
-            target_order = target_order,
         )
     else
-        picache = _build_akr_picache(
+        context = _prepare_akr_reduction_context(
             highm,
+            target_order,
             n,
-            d,
             S,
             f,
             pseudoInverseMat,
+            p,
             cache,
             params,
-            p;
-            target_order = target_order,
         )
     end
-    context = (; S, f, p, picache, params, terminal_order = n)
 
     result = similar(FT)
     reduction_loop_start = time_ns()
@@ -781,12 +842,35 @@ function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_orde
     return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
+function _validate_akr_cache(picache::_AKRRelationTable, context, P)
+    model = picache.model
+    _check_akr_cache_model(model.polynomial, model.prime, context.f, context.p)
+    _akr_cutoff_eligible(P.n, P.d, context.S, context.p) ||
+        throw(ArgumentError("AKR cutoff relations require all projective variables"))
+    return nothing
+end
+
+function _validate_akr_cache(picache::_AKRPerPoleCache, context, P)
+    _check_akr_cache_model(picache.polynomial, picache.prime, context.f, context.p)
+    _validate_controlled_selection(P.n, context.S)
+    issetequal(picache.S, context.S) ||
+        throw(ArgumentError("AKR relations must match the selected variables"))
+    picache.termorder == context.params.termorder ||
+        throw(ArgumentError("AKR relations must match the term order"))
+    return nothing
+end
+
+_validate_akr_cache(::Nothing, context, P) = nothing
+_validate_akr_cache(picache, context, P) =
+    throw(ArgumentError("AKR needs a relation cache prepared for the working model"))
+
 function _validated_akr_terms(pol, m_src, m_tgt, context)
     m_tgt >= context.terminal_order ||
         throw(ArgumentError("target order is below the terminal pole order"))
     m_src >= m_tgt || throw(ArgumentError("source order must be at least the target order"))
     PR = parent(context.f)
     P = HypersurfaceQuotient(nvars(PR) - 1, total_degree(context.f))
+    _validate_akr_cache(context.picache, context, P)
     return (_validate_akr_term(term, m_src, PR, P) for term in pol)
 end
 

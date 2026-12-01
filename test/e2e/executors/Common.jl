@@ -76,6 +76,18 @@ function validate_common_parameters(name::AbstractString, params::AbstractDict)
         value isa Integer && !(value isa Bool) ||
             error("execution record $(repr(name)): handoff_pole_order must be an integer")
     end
+    if haskey(params, "dense_reduction") || haskey(params, "handoff_pole_order")
+        algorithm = Symbol(get(params, "algorithm", "default"))
+        method =
+            haskey(params, "dense_reduction") ? Symbol(params["dense_reduction"]) : nothing
+        order = get(params, "handoff_pole_order", nothing)
+        try
+            DeRham._resolve_dense_reduction_options(algorithm, method, order)
+        catch err
+            err isa ArgumentError || rethrow()
+            error("execution record $(repr(name)): $(err.msg)")
+        end
+    end
     if haskey(params, "termorder") && !(params["termorder"] isa AbstractString)
         error("execution record $(repr(name)): termorder must be a string")
     end

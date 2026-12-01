@@ -49,8 +49,9 @@ end
     @test !changed
     @test model == f
     @test setup.lifted == u^3 + v^3 - w^3
-    @test setup.right_inverse isa DeRham._SparseJacobianRightInverse
-    @test akr_relation_identities_hold(setup.right_inverse, setup.lifted)
+    @test setup.right_inverse isa DeRham._AKRModelInverse
+    inverse = setup.right_inverse.inverse
+    @test akr_relation_identities_hold(inverse, setup.lifted)
     picache = DeRham._build_akr_picache(
         3,
         P.n,
@@ -62,7 +63,7 @@ end
         params,
         p,
     )
-    @test picache.relations === setup.right_inverse.relations
+    @test picache.relations === inverse.relations
     bigint_params = (; params.termorder, always_use_bigints = true)
     bigint_table = DeRham._build_akr_picache(
         3,
@@ -75,7 +76,7 @@ end
         bigint_params,
         p,
     )
-    @test bigint_table.relations === setup.right_inverse.relations
+    @test bigint_table.relations === inverse.relations
     bigint_map = DeRham._akr_reduction_map(bigint_table, 3, setup.lifted, params.termorder)
     @test eltype(bigint_map.factors) === BigInt
 
@@ -304,8 +305,9 @@ end
         ),
     )
 
+    model = DeRham._AKRModelInverse(f, BigInt(p), inverse)
     for always_use_bigints in (false, true), termorder in (:lex, :neglex, :invlex)
-        table = DeRham._AKRRelationTable(inverse, always_use_bigints)
+        table = DeRham._AKRRelationTable(model, always_use_bigints)
         params = (; termorder)
         map = DeRham._akr_reduction_map(table, m, f, termorder)
         bytes = map_bytes(map)
@@ -386,6 +388,32 @@ end
     numerator = DeRham.polynomial_to_vector(u*w^5, n + 1, params.termorder)
     expected = DeRham.polynomial_to_vector(u*w^2, n + 1, params.termorder)
     @test DeRham._reduce_akr_level(numerator, m, lifted, picache, params, S) == expected
+
+    context = (; S, f = lifted, p, picache, params, terminal_order = n)
+    strategy = DeRham.AKRLevelByLevelDenseReduction()
+    input = [(u*w^5, m)]
+    @test DeRham.dense_reduce(strategy, input, m, n, context) == [[u*w^2, n]]
+    @test_throws r"AKR relations must match the defining model" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        merge(context, (; f = lifted + u^d)),
+    )
+    @test_throws r"AKR relations must match the selected variables" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        merge(context, (; S = [0, 2])),
+    )
+    @test_throws r"AKR relations must match the term order" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        merge(context, (; params = (; termorder = :lex))),
+    )
 end
 
 @testset "AKR interleaved cofactor blocks" begin

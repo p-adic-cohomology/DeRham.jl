@@ -55,7 +55,11 @@ end
         termorder = :lex,
         changef = false,
     )
-    @test mod(BigInt(lift(handoff_matrix[2, 1])), 4) == expected_lex_matrix[2, 1]
+    @test size(handoff_matrix) == size(expected_lex_matrix)
+    @test [
+        mod(BigInt(lift(handoff_matrix[i, j])), 4) for
+        i in axes(handoff_matrix, 1), j in axes(handoff_matrix, 2)
+    ] == expected_lex_matrix
 end
 
 @testset "handoff order is bounded before cache construction" begin
@@ -101,6 +105,53 @@ end
     end
 end
 
+@testset "terminal handoff uses a preconfigured DepthFirst context" begin
+    curve = DeRham.fermat_hypersurface(3, 3, 7)
+    context =
+        DeRham.pregen_default_context(2, 3, 7, [-1]; algorithm = :depthfirst, lazy = true)
+    @test context.Ruvs.compute === nothing
+    @test DeRham.zeta_coefficients(
+        curve;
+        algorithm = :depthfirst,
+        dense_reduction = :akr,
+        handoff_pole_order = 2,
+        changef = false,
+        context,
+    ) == BigInt[7, 1, 1]
+    @test context.Ruvs.compute !== nothing
+    @test_throws r"preconfigured context" DeRham.zeta_coefficients(
+        curve;
+        algorithm = :depthfirst,
+        dense_reduction = :akr,
+        handoff_pole_order = 3,
+        changef = false,
+        context,
+    )
+end
+
+@testset "maximum handoff skips the PChunk backend check" begin
+    curve = DeRham.fermat_hypersurface(3, 3, 7)
+    _, _, series_precision, _ = DeRham.calculate_precision_information(curve)
+    maximum_order =
+        7 * maximum(m + N - 1 for (m, N) in enumerate(series_precision) if N > 0)
+    @test DeRham.zeta_coefficients(
+        curve;
+        algorithm = :pchunk,
+        dense_reduction = :akr,
+        handoff_pole_order = maximum_order,
+        use_gpu = true,
+        changef = false,
+    ) == BigInt[7, 1, 1]
+    @test_throws r"pchunk currently supports only CPU execution" DeRham.zeta_coefficients(
+        curve;
+        algorithm = :pchunk,
+        dense_reduction = :akr,
+        handoff_pole_order = 3,
+        use_gpu = true,
+        changef = false,
+    )
+end
+
 @testset "AKR dense reduction split equality" begin
     _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
@@ -138,6 +189,8 @@ end
     )
     context = (; S, f = f_lift, p = 5, picache, params, terminal_order = n)
     x_lift, y_lift, z_lift = precisionvars
+    other_cache = DeRham._build_akr_relation_table(2x_lift^3 + y_lift^3 + z_lift^3, 5, 1)
+    mismatched_context = merge(context, (; picache = other_cache))
     input = [[x_lift^9 + z_lift^9, 4], [y_lift^6, 3], [x_lift^3, 2], [z_lift^3, 2]]
     expected_handoff = [[x_lift^3 + z_lift^3, 2], [4x_lift^6 + y_lift^6 + 4z_lift^6, 3]]
     expected_terminal = [[3x_lift^3 + 3y_lift^3 + 3z_lift^3, 2]]
@@ -151,6 +204,13 @@ end
             @test middle == expected_handoff
             @test direct == expected_terminal
             @test split == expected_terminal
+            @test_throws r"AKR relations must match the defining model" DeRham.dense_reduce(
+                reduction,
+                [(x_lift^6, 3)],
+                3,
+                2,
+                mismatched_context,
+            )
             @test DeRham.dense_reduce(
                 reduction,
                 Iterators.Stateful(copy(input)),
@@ -522,6 +582,27 @@ end
     ) == BigInt[5, 0, 1]
 end
 
+@testset "existing T matrices use the reversed-variable coefficient lookup" begin
+    curve = DeRham.fermat_hypersurface(3, 3, 2)
+    fe = DeRham.ProjectiveHypersurface(curve)
+    ring, = residue_ring(ZZ, 8)
+    lift_ring, (u, _, w) = polynomial_ring(ring, ["u", "v", "w"])
+    cache = DeRham.PolyExpCache(3, :invlex, [3], []; vars_reversed = true)
+    T = zero_matrix(ring, 1, length(cache[3]))
+    T[1, findfirst(==([3, 0, 0]), cache[3])] = one(ring)
+    matrix = DeRham.compute_frobenius_matrix(
+        fe,
+        2,
+        [1],
+        [[(u^3 + 3w^3, 2)]],
+        T,
+        [(one(lift_ring), 1)],
+        DeRham.default_params(),
+        cache,
+    )
+    @test lift(ZZ, only(matrix)) == 6
+end
+
 @testset "precomputed projection validates its defining model and exponents" begin
     _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
@@ -710,24 +791,24 @@ end
     overlapping_map = zero_matrix(ring, length(basis), length(terminal_exponents))
     overlapping_map[lower_row, terminal_column] = ring(1)
     projection = DeRham.PrecomputedDenseReduction(overlapping_map, 3, fe, cache)
-    divided = DeRham.compute_frobenius_matrix(
+    expected_column = zero_matrix(ring, length(basis), 1)
+    expected_column[lower_row, 1] = ring(1)
+    divided = DeRham._assemble_frobenius_matrix(
         fe,
         2,
         [3],
         input,
-        projection,
         basis[1:1],
         params,
-        cache;
-        basis_by_order,
+        ring,
+        length(basis),
+        (_, _) -> expected_column,
     )
     expected = zeros(BigInt, length(basis))
     expected[lower_row] = 3
     @test [BigInt(lift(ZZ, divided[i, 1])) for i in axes(divided, 1)] == expected
 
     context = (; fe, cache)
-    expected_column = zero_matrix(ring, length(basis), 1)
-    expected_column[lower_row, 1] = ring(1)
     @test DeRham.dense_reduce(projection, terminal, 3, :basis, context) == expected_column
     @test iszero(DeRham.dense_reduce(projection, zero(lift_ring), 3, :basis, context))
     degree = DeRham.numerator_degree(quotient, 3)

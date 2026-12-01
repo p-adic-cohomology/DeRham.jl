@@ -27,33 +27,57 @@ function computeT(
     basis_inverses = nothing,
     max_cached_basis_order = source_order,
 )
+    projection = _cohomology_projection_context(fe, Basis, M, params, cache; basis_inverses)
+    return _compute_projection_matrix(projection, source_order, max_cached_basis_order)
+end
+
+function _cohomology_projection_context(
+    fe,
+    basis_by_order,
+    M,
+    params,
+    cache;
+    basis_inverses,
+)
     f = polynomial(fe)
-    P = cohomology_quotient(fe)
     p = characteristic(parent(f))
     n = nvars(parent(f)) - 1
-    d = total_degree(f)
-    PRZZ, VarsZZ = polynomial_ring(ZZ, ["x$i" for i = 0:n])
-    partials_index = [i for i = 1:(n+1)]
+    ring, = residue_ring(ZZ, p^M)
+    polynomial_ring_at_precision, = polynomial_ring(ring, ["x$i" for i = 0:n])
+    return (;
+        fe,
+        basis_by_order,
+        M,
+        params,
+        cache,
+        basis_inverses,
+        ring,
+        polynomial_ring_at_precision,
+    )
+end
 
-    precisionring, pi = residue_ring(ZZ, p^M)
-    precisionringpoly, pvars = polynomial_ring(precisionring, ["x$i" for i = 0:n])
-    f_lift = liftCoefficients(precisionring, precisionringpoly, f)
-
+function _compute_projection_matrix(projection, source_order, max_cached_basis_order)
+    P = cohomology_quotient(projection.fe)
     source_order in pole_orders(P) ||
         throw(ArgumentError("source pole order is outside the cohomology quotient"))
-    exp_vec = cache[numerator_degree(P, source_order)]
+    exponents = projection.cache[numerator_degree(P, source_order)]
+    monomials = gen_mon(exponents, projection.polynomial_ring_at_precision)
+    return _project_numerators!(projection, monomials, source_order, max_cached_basis_order)
+end
 
-    monomials = gen_mon(exp_vec, precisionringpoly)
-
-    len = length(monomials)
-
-    partials = [derivative(f_lift, i) for i = 1:(n+1)]
-
+function _project_numerators!(projection, numerators, source_order, max_cached_basis_order)
+    (; fe, basis_by_order, M, params, cache, basis_inverses) = projection
+    precisionring = projection.ring
+    precisionringpoly = projection.polynomial_ring_at_precision
+    f = polynomial(fe)
+    P = cohomology_quotient(fe)
+    n, d = nvars(parent(f)) - 1, total_degree(f)
+    len = length(numerators)
     T = zero_matrix(precisionring, 0, len)
 
     for m in reverse(pole_orders(P))
         l = numerator_degree(P, m)
-        basis = Basis[m]
+        basis = basis_by_order[m]
         len_basis = length(basis)
         if m > source_order
             T = vcat(zero_matrix(precisionring, len_basis, len), T)
@@ -84,7 +108,7 @@ function computeT(
                 tmp = zero_matrix(precisionring, len_basis, len)
 
                 for j = 1:len # indexing over monomials
-                    row_vec = convert_p_to_m([monomials[j]], exp_vec)
+                    row_vec = convert_p_to_m([numerators[j]], exp_vec)
                     vec = change_basis_inverse * transpose(row_vec)
 
                     for k = 1:len_basis
@@ -101,12 +125,10 @@ function computeT(
                         end
                         term =
                             term +
-                            vec[t+len_basis, 1] * derivative(
-                                monomials_domain[t_domain],
-                                partials_index[t_partial],
-                            )
+                            vec[t+len_basis, 1] *
+                            derivative(monomials_domain[t_domain], t_partial)
                     end
-                    monomials[j] = term
+                    numerators[j] = term
                 end
                 T = vcat(tmp, T)
             else
@@ -115,7 +137,7 @@ function computeT(
                     for k = 1:length(basis)
                         tmp[k, j] =
                             scale * coeff(
-                                monomials[j],
+                                numerators[j],
                                 liftCoefficients(
                                     precisionring,
                                     precisionringpoly,
@@ -145,17 +167,23 @@ function _precomputed_dense_reduction(
     basis_inverses = nothing,
     max_cached_basis_order = source_order,
 )
-    T = computeT(
-        fe,
-        Basis,
-        M,
-        params,
-        cache;
-        source_order,
-        basis_inverses,
-        max_cached_basis_order,
-    )
-    return PrecomputedDenseReduction(T, source_order, fe, cache)
+    projection = _cohomology_projection_context(fe, Basis, M, params, cache; basis_inverses)
+    return _precomputed_dense_reduction(projection, source_order; max_cached_basis_order)
+end
+
+function _precomputed_dense_reduction(projection, source_order; max_cached_basis_order)
+    T = _compute_projection_matrix(projection, source_order, max_cached_basis_order)
+    return PrecomputedDenseReduction(T, source_order, projection.fe, projection.cache)
+end
+
+function _project_lower_numerator(projection, numerator, order)
+    order in pole_orders(cohomology_quotient(projection.fe)) ||
+        throw(ArgumentError("source pole order is outside the cohomology quotient"))
+    PR = projection.polynomial_ring_at_precision
+    if parent(numerator) !== PR
+        numerator = liftCoefficients(projection.ring, PR, numerator, false)
+    end
+    return _project_numerators!(projection, [numerator], order, order)
 end
 
 function _project_numerator(T, numerator, ev, R, VS, vars_reversed)
@@ -170,7 +198,11 @@ end
 _projection_ring(reduction::PrecomputedDenseReduction) = base_ring(reduction.matrix)
 _projection_rows(reduction::PrecomputedDenseReduction) = nrows(reduction.matrix)
 
-function _project_precomputed_numerator(reduction::PrecomputedDenseReduction, numerator)
+function _project_precomputed_numerator(
+    reduction::PrecomputedDenseReduction,
+    numerator;
+    vars_reversed = false,
+)
     R = _projection_ring(reduction)
     ev = reduction.source_exponents
     return _project_numerator(
@@ -179,7 +211,7 @@ function _project_precomputed_numerator(reduction::PrecomputedDenseReduction, nu
         ev,
         R,
         matrix_space(R, length(ev), 1),
-        false,
+        vars_reversed,
     )
 end
 
@@ -381,72 +413,45 @@ function compute_frobenius_matrix(
         return zero_matrix(output_ring, rows, length(Reductions))
     end
     basis_inverses = iszero(highest_lower_order) ? nothing : Dict{Int,MatElem}()
-    if 0 < params.verbose
+    projection =
+        _cohomology_projection_context(fe, basis_by_order, M, params, cache; basis_inverses)
+    reduction = if 0 < params.verbose
         println("Computing T matrix...")
-        @time reduction = _precomputed_dense_reduction(
-            fe,
-            basis_by_order,
-            M,
-            params,
-            cache;
-            source_order,
-            basis_inverses,
+        @time _precomputed_dense_reduction(
+            projection,
+            source_order;
             max_cached_basis_order = highest_lower_order,
         )
     else
-        reduction = _precomputed_dense_reduction(
-            fe,
-            basis_by_order,
-            M,
-            params,
-            cache;
-            source_order,
-            basis_inverses,
+        _precomputed_dense_reduction(
+            projection,
+            source_order;
             max_cached_basis_order = highest_lower_order,
         )
     end
     (9 < params.verbose) && println("T matrix is $(reduction.matrix)")
-    return compute_frobenius_matrix(
+    project(numerator, order) =
+        order == reduction.source_order ?
+        _project_precomputed_numerator(reduction, numerator) :
+        _project_lower_numerator(projection, numerator, order)
+    return _assemble_frobenius_matrix(
         fe,
         p,
         N_m,
         Reductions,
-        reduction,
         Basis,
         params,
-        cache;
-        basis_by_order,
-        basis_inverses,
+        projection.ring,
+        _projection_rows(reduction),
+        project,
     )
 end
 
-"""
-    compute_frobenius_matrix(fe, p, N_m, Reductions, reduction, Basis, params, cache;
-                             basis_by_order=nothing)
-
-Project each column's pole-tagged numerators at their actual orders and apply
-the common Frobenius scaling. The grouped basis supplies lower-order maps
-on demand when a reduction preserves terms below the terminal pole.
-"""
-function compute_frobenius_matrix(
-    fe::ZetaFrontend,
-    p,
-    N_m,
-    Reductions,
-    reduction::PrecomputedDenseReduction,
-    Basis,
-    params,
-    cache;
-    basis_by_order = nothing,
-    basis_inverses = nothing,
-)
+function _assemble_frobenius_matrix(fe, p, N_m, Reductions, Basis, params, R, rows, project)
     (9 < params.verbose) && println("Terms after pole reduction: $Reductions")
-    R = _projection_ring(reduction)
-    rows = _projection_rows(reduction)
     scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
     output_ring = _frobenius_output_ring(p, modulus(R), maximum(scale_exponents))
     frob_mat = zero_matrix(output_ring, rows, length(Reductions))
-    projections = Dict(reduction.source_order => reduction)
     for i in eachindex(Reductions)
         e = Basis[i][2]
         N = N_m[e]
@@ -457,30 +462,7 @@ function compute_frobenius_matrix(
         projected = nothing
         for (numerator, order) in Reductions[i]
             iszero(numerator) && continue
-            projection = get!(projections, Int(order)) do
-                basis_by_order === nothing && throw(
-                    ArgumentError("missing precomputed map for pole order $order"),
-                )
-                M = valuation(modulus(R), p)
-                lower_projection = _precomputed_dense_reduction(
-                    fe,
-                    basis_by_order,
-                    M,
-                    params,
-                    cache;
-                    source_order = order,
-                    basis_inverses,
-                )
-                _projection_ring(lower_projection) === R && return lower_projection
-                entries = map_entries(entry -> lift(ZZ, entry), lower_projection.matrix)
-                return PrecomputedDenseReduction(
-                    matrix(R, entries),
-                    lower_projection.source_order,
-                    fe,
-                    cache,
-                )
-            end
-            contribution = _project_precomputed_numerator(projection, numerator)
+            contribution = project(numerator, order)
             projected = projected === nothing ? contribution : projected + contribution
         end
         projected === nothing && continue
@@ -506,6 +488,34 @@ function compute_frobenius_matrix(
     p,
     N_m,
     Reductions,
+    reduction::PrecomputedDenseReduction,
+    Basis,
+    params,
+    cache;
+    vars_reversed = false,
+)
+    function project(numerator, order)
+        _check_projection_order(reduction, order)
+        return _project_precomputed_numerator(reduction, numerator; vars_reversed)
+    end
+    return _assemble_frobenius_matrix(
+        fe,
+        p,
+        N_m,
+        Reductions,
+        Basis,
+        params,
+        _projection_ring(reduction),
+        _projection_rows(reduction),
+        project,
+    )
+end
+
+function compute_frobenius_matrix(
+    fe::ZetaFrontend,
+    p,
+    N_m,
+    Reductions,
     T,
     Basis,
     params,
@@ -517,7 +527,17 @@ function compute_frobenius_matrix(
         fe,
         cache,
     )
-    return compute_frobenius_matrix(fe, p, N_m, Reductions, reduction, Basis, params, cache)
+    return compute_frobenius_matrix(
+        fe,
+        p,
+        N_m,
+        Reductions,
+        reduction,
+        Basis,
+        params,
+        cache;
+        vars_reversed = cache.vars_reversed,
+    )
 end
 
 #end

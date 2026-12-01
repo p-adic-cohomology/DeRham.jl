@@ -42,8 +42,12 @@ handoff order. Terms at or below the handoff bypass the controlled policy
 and join its output before the selected AKR method reduces to the terminal
 pole order. This dense stage uses all projective variables, regardless of
 the `S` used earlier, so it can use the cutoff path when the characteristic
-is coprime to the degree. At the maximum source order, the pipeline uses
-the dense model setup and skips the controlled policy and its `S` constraints.
+is coprime to the degree. Explicitly setting `handoff_pole_order` to the
+maximum source order selects the dense model setup and bypasses the controlled
+policy and its `S` validation. With both handoff keywords omitted, an AKR
+preset still validates `S` and uses it to select the cutoff or per-pole setup.
+If the explicit maximum handoff finds a nonsmooth model, it raises
+`ArgumentError` with `changef=false` and returns `false` with `changef=true`.
 The per-pole dense fallback requires the partial derivatives to span the
 numerator space through the Jacobian reduction map. When the characteristic
 divides the degree, a smooth hypersurface can have a common projective zero

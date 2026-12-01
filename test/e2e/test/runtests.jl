@@ -1144,6 +1144,30 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             :dense_reduction => :akr_levelbylevel,
             :handoff_pole_order => 3,
         )
+        @test_throws r"execution record .*missing order.*: handoff_pole_order is required" validate(
+            "missing order",
+            Dict("algorithm" => "depthfirst", "dense_reduction" => "akr"),
+        )
+        @test_throws r"execution record .*missing method.*: handoff_pole_order requires dense_reduction" validate(
+            "missing method",
+            Dict{String,Any}("algorithm" => "depthfirst", "handoff_pole_order" => 3),
+        )
+        @test_throws r"execution record .*mismatched preset.*: algorithm=akr selects dense_reduction=akr_naive" validate(
+            "mismatched preset",
+            Dict("algorithm" => "akr", "dense_reduction" => "akr_levelbylevel"),
+        )
+        @test isnothing(
+            validate(
+                "matching preset",
+                Dict("algorithm" => "akr", "dense_reduction" => "akr_naive"),
+            ),
+        )
+        @test isnothing(
+            validate(
+                "implicit method",
+                Dict{String,Any}("algorithm" => "akr", "handoff_pole_order" => 3),
+            ),
+        )
         for invalid_method in ("precomputed", 1, true)
             @test_throws r"dense_reduction must be a string" validate(
                 "shared",
