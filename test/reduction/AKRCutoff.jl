@@ -283,6 +283,49 @@ end
     end
 end
 
+@testset "AKR sparse levels merge support across missing poles" begin
+    p, M = 7, 3
+    R, = residue_ring(ZZ, p^M)
+    _, (x, y, z) = polynomial_ring(R, ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    params = DeRham.default_params()
+    inverse = DeRham._build_sparse_jacobian_right_inverse(f, p, M)
+    input = [
+        (z^3 - 560 * y^3, 2),
+        (27 * x^12 + 54 * y^12 + 81 * z^12, 5),
+        (x^10 * z^2, 5),
+        (-210 * x^6, 3),
+        (-x^10 * z^2, 5),
+    ]
+    expected = [[841 * z^3, 2]]
+    zero_result = [[zero(f), 2]]
+
+    for always_use_bigints in (false, true)
+        table = DeRham._AKRRelationTable(inverse, always_use_bigints)
+        for (terms, result) in
+            ((input, expected), ([], zero_result), ([(zero(f), 5)], zero_result))
+            @test DeRham._reducepoly_akr_levelbylevel(terms, 0:2, f, p, table, params) ==
+                  result
+        end
+        @test isempty(table.reduction_maps)
+        @test isempty(table.rejected_maps)
+        @test iszero(table.cached_map_bytes)
+    end
+
+    transform(FT) = DeRham.reducetransform_akr_levelbylevel(
+        FT,
+        nothing,
+        0:2,
+        f,
+        inverse,
+        p,
+        nothing,
+        params,
+    )
+    @test transform(Any[]) == []
+    @test transform(Any[input, []]) == [expected, zero_result]
+end
+
 @testset "AKR uncached cutoff reduction" begin
     p, M = 7, 12
     R, = residue_ring(ZZ, p^M)
@@ -339,13 +382,15 @@ end
     expected[target] = modulus - 6
 
     @test DeRham._akr_derivative_residues(cofactors, reduction_map, modulus) == expected
-    @test DeRham._akr_add_residues!(UInt64[modulus-1], UInt64[modulus-1], modulus) ==
-          UInt64[modulus-2]
-    @test DeRham._akr_add_residues!(
-        UInt64[1, modulus-1, 3],
-        precision_ring.([0, modulus-1, 0]),
-        modulus,
-    ) == UInt64[1, modulus-2, 3]
+    input = [(-x^9 - 4 * y^9, 3), (-x^9, 3)]
+    @test DeRham._reducepoly_akr_levelbylevel(
+        input,
+        0:2,
+        f,
+        3,
+        table,
+        DeRham.default_params(),
+    ) == [[-3 * x^5 - 6 * y^5, 2]]
 end
 
 @testset "AKR partial-variable fallback" begin
@@ -444,6 +489,14 @@ end
     numerator = DeRham.polynomial_to_vector(lifted, 2, params.termorder)
     @test DeRham._reduce_akr_level(numerator, 2, lifted, picache, params, S) ==
           [coefficient_ring(1)]
+    @test DeRham._reducepoly_akr_levelbylevel(
+        [(lifted, 2)],
+        S,
+        lifted,
+        p,
+        picache,
+        params,
+    ) == [[precision_poly(1), 1]]
 end
 
 @testset "AKR BigInt multi-level reduction" begin
