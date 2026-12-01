@@ -219,6 +219,24 @@ end
     end
 end
 
+@testset "maximum handoff when the characteristic divides the degree" begin
+    _, (x, y) = polynomial_ring(GF(2), ["x", "y"])
+    f = x*y
+    _, _, series_precision, _ = DeRham.precision_information_user_r(f, 1)
+    handoff_order = 2 * only(series_precision)
+    frobenius = DeRham.frobenius_matrix_with_precision(
+        f,
+        1;
+        S = Int[],
+        algorithm = :depthfirst,
+        dense_reduction = :akr_levelbylevel,
+        handoff_pole_order = handoff_order,
+        changef = false,
+    )
+    @test size(frobenius) == (1, 1)
+    @test isone(frobenius[1, 1])
+end
+
 @testset "dense-reduction setup options" begin
     curve = DeRham.fermat_hypersurface(3, 3, 2)
     frontend = DeRham.ProjectiveHypersurface(curve)
@@ -438,6 +456,18 @@ end
     expected[lower_row] = 6
     expected[findfirst(entry -> entry[2] == 3, basis)] = 12
     @test [BigInt(lift(ZZ, output[i, 1])) for i in axes(output, 1)] == expected
+
+    basis_inverses = Dict{Int,Oscar.MatElem}()
+    DeRham._precomputed_dense_reduction(
+        fe,
+        basis_by_order,
+        3,
+        params,
+        cache;
+        basis_inverses,
+        max_cached_basis_order = 2,
+    )
+    @test collect(keys(basis_inverses)) == [2]
 
     terminal_exponents = cache[DeRham.numerator_degree(quotient, 3)]
     terminal_column = findfirst(==(exponent_vector(terminal, 1)), terminal_exponents)

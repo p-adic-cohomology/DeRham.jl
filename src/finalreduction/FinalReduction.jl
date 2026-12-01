@@ -4,6 +4,8 @@
 Compute the T matrix of Costa's thesis for numerators at `source_order`.
 It includes a row for each cohomology basis vector and incorporates the
 pole-dependent prescale at the starting order.
+When sharing basis inverses across projections, retain inverses only through
+`max_cached_basis_order`.
 
 fields
 ------
@@ -21,6 +23,7 @@ function computeT(
     cache;
     source_order = terminal_pole_order(cohomology_quotient(fe)),
     basis_inverses = nothing,
+    max_cached_basis_order = source_order,
 )
     f = polynomial(fe)
     P = cohomology_quotient(fe)
@@ -70,9 +73,11 @@ function computeT(
                     () -> last(
                         monomial_change_basis_inverse_lifted(f, l, basis, M, params, cache),
                     )
-                change_basis_inverse =
-                    basis_inverses === nothing ? build_inverse() :
+                change_basis_inverse = if basis_inverses === nothing || m > max_cached_basis_order
+                    build_inverse()
+                else
                     get!(build_inverse, basis_inverses, m)
+                end
                 tmp = zero_matrix(precisionring, len_basis, len)
 
                 for j = 1:len # indexing over monomials
@@ -135,8 +140,18 @@ function _precomputed_dense_reduction(
     cache;
     source_order = terminal_pole_order(cohomology_quotient(fe)),
     basis_inverses = nothing,
+    max_cached_basis_order = source_order,
 )
-    T = computeT(fe, Basis, M, params, cache; source_order, basis_inverses)
+    T = computeT(
+        fe,
+        Basis,
+        M,
+        params,
+        cache;
+        source_order,
+        basis_inverses,
+        max_cached_basis_order,
+    )
     return PrecomputedDenseReduction(T, source_order, fe, cache)
 end
 
@@ -331,10 +346,16 @@ function compute_frobenius_matrix(
     cache,
 )
     terminal_order = terminal_pole_order(cohomology_quotient(fe))
-    has_lower_terms = any(Reductions) do column
-        any(term -> term[2] < terminal_order && !iszero(term[1]), column)
+    highest_lower_order = 0
+    for i in eachindex(Reductions)
+        iszero(N_m[Basis[i][2]]) && continue
+        for (numerator, order) in Reductions[i]
+            if highest_lower_order < order < terminal_order && !iszero(numerator)
+                highest_lower_order = Int(order)
+            end
+        end
     end
-    basis_inverses = has_lower_terms ? Dict{Int,MatElem}() : nothing
+    basis_inverses = iszero(highest_lower_order) ? nothing : Dict{Int,MatElem}()
     if 0 < params.verbose
         println("Computing T matrix...")
         @time reduction = _precomputed_dense_reduction(
@@ -344,6 +365,7 @@ function compute_frobenius_matrix(
             params,
             cache;
             basis_inverses,
+            max_cached_basis_order = highest_lower_order,
         )
     else
         reduction = _precomputed_dense_reduction(
@@ -353,6 +375,7 @@ function compute_frobenius_matrix(
             params,
             cache;
             basis_inverses,
+            max_cached_basis_order = highest_lower_order,
         )
     end
     (9 < params.verbose) && println("T matrix is $(reduction.matrix)")
