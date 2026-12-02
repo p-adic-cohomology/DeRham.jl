@@ -324,3 +324,11 @@ Admit files using their timings after presubmit's own priming and preceding
 tests: a broad CI prefix can hide substantial compilation cost. Slower files
 remain in CI/full and are available individually through `--unit=<file>`.
 The complete smoke-plus-unit budget is checked in every presubmit run.
+
+The sparse AKR integration remeasured the 20 AKR and dense handoff records
+on source `52a660c` with stock Julia 1.13.2 on the shared development host.
+The configured fixed priming set took 108.143 seconds. A separate
+measurement pass in the same process checked each affected record once,
+including the records used to prime its compiled configuration. The
+declarations use the harness's post-priming `actual_runtime` rounded to
+milliseconds. Work item `dr-p22w0` records the command and raw log.
