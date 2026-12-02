@@ -337,3 +337,10 @@ measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
 and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
+
+The Sperber–Voight records and the AKR and dense handoff records that use
+the shared cutoff table were timed together on source `4cf0e37` with Julia
+1.13.2 on the shared host. The targeted timing run completed the fixed
+priming set in 108.313 seconds and checked each selected record using the
+harness's post-priming `actual_runtime`. Bead `dr-ayb5j.2` records the
+commands and raw timing log.

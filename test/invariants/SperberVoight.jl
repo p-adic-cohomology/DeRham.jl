@@ -37,7 +37,8 @@
     @test setup.basis == [(1, 1, 1), (2, 2, 2)]
     layers = [Dict{NTuple{3,Int},BigInt}() for _ = 1:3]
     layers[3][(6, 0, 0)] = 1
+    layers[3][(1, 4, 1)] = 1
     @test_throws ArgumentError DeRham.dense_reduce(setup, layers, 2, :basis, (;))
     @test_throws ArgumentError DeRham.dense_reduce(setup, layers, 3, :pole, (;))
-    @test DeRham.dense_reduce(setup, layers, 3, :basis, (;)) == [56, 0]
+    @test DeRham.dense_reduce(setup, layers, 3, :basis, (;)) == [56, 41]
 end
