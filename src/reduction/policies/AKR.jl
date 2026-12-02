@@ -677,8 +677,12 @@ function _prepare_akr_reduction_context(
     return (; S, f, p, picache, params, terminal_order)
 end
 
-function _highest_akr_pole_order(FT, target_order)
-    return maximum((Int(term[2]) for column in FT for term in column); init = target_order)
+function _highest_akr_pole_order(FT, target_order; nonzero_only = false)
+    orders = (
+        Int(order) for column in FT for
+        (numerator, order) in column if !nonzero_only || !iszero(numerator)
+    )
+    return maximum(orders; init = target_order)
 end
 
 function _reducetransform_akr(
@@ -693,11 +697,12 @@ function _reducetransform_akr(
     target_order = nvars(parent(f)) - 1,
 )
     n = nvars(parent(f)) - 1
-    highm = _highest_akr_pole_order(FT, target_order)
+    source_order = _highest_akr_pole_order(FT, target_order)
+    cache_order = _highest_akr_pole_order(FT, target_order; nonzero_only = true)
     if 0 < params.verbose
         println("Building AKR relation table/cache")
         @time context = _prepare_akr_reduction_context(
-            highm,
+            cache_order,
             target_order,
             n,
             S,
@@ -709,7 +714,7 @@ function _reducetransform_akr(
         )
     else
         context = _prepare_akr_reduction_context(
-            highm,
+            cache_order,
             target_order,
             n,
             S,
@@ -727,9 +732,10 @@ function _reducetransform_akr(
         pol = FT[i]
         if 0 < params.verbose
             println("Reducing vector $i")
-            @time reduced = dense_reduce(reduction, pol, highm, target_order, context)
+            @time reduced =
+                dense_reduce(reduction, pol, source_order, target_order, context)
         else
-            reduced = dense_reduce(reduction, pol, highm, target_order, context)
+            reduced = dense_reduce(reduction, pol, source_order, target_order, context)
         end
         result[i] = reduced
     end
@@ -954,6 +960,18 @@ _validate_akr_cache(::Nothing, context, P) = nothing
 _validate_akr_cache(picache, context, P) =
     throw(ArgumentError("AKR needs a relation cache prepared for the working model"))
 
+_require_akr_cache_orders(::_AKRRelationTable, orders) = nothing
+_require_akr_cache_orders(::Nothing, orders) =
+    throw(ArgumentError("AKR relation cache is missing pole order $(first(orders))"))
+
+function _require_akr_cache_orders(picache::_AKRPerPoleCache, orders)
+    for order in orders
+        isassigned(picache.inverses, order) ||
+            throw(ArgumentError("AKR relation cache is missing pole order $order"))
+    end
+    return nothing
+end
+
 function _validated_akr_terms(pol, m_src, m_tgt, context)
     m_tgt >= context.terminal_order ||
         throw(ArgumentError("target order is below the terminal pole order"))
@@ -961,16 +979,19 @@ function _validated_akr_terms(pol, m_src, m_tgt, context)
     PR = parent(context.f)
     P = HypersurfaceQuotient(nvars(PR) - 1, total_degree(context.f))
     _validate_akr_cache(context.picache, context, P)
-    return (_validate_akr_term(term, m_src, PR, P) for term in pol)
+    return (_validate_akr_term(term, m_src, m_tgt, PR, P, context.picache) for term in pol)
 end
 
-function _validate_akr_term((numerator, pole_order), m_src, PR, P)
+function _validate_akr_term((numerator, pole_order), m_src, m_tgt, PR, P, picache)
     numerator isa MPolyRingElem && parent(numerator) === PR ||
         throw(ArgumentError("AKR input numerators must use the working polynomial ring"))
     order = Int(pole_order)
     order <= m_src ||
         throw(ArgumentError("input contains a term above the source pole order"))
     _validate_dense_numerator_degree(numerator, numerator_degree(P, widen(order)))
+    if order > m_tgt && !iszero(numerator)
+        _require_akr_cache_orders(picache, (Int(m_tgt)+1):order)
+    end
     return numerator, order
 end
 

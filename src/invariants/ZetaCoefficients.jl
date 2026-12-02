@@ -70,9 +70,9 @@ Computes the zeta coefficients for a supported ``ZetaFrontend`` over a finite
 field. Supported frontends are ``ProjectiveHypersurface`` and ``DoubleCover``.
 The returned vector contains the coefficients of the middle-cohomology
 L-polynomial in descending powers of ``T``, as `ZZRingElem`s, with constant
-coefficient `1` last. A nonsmooth frontend generally returns `false`. With
-`changef=false`, the explicit maximum dense handoff raises `ArgumentError`
-when its smoothness check fails.
+coefficient `1` last. A nonsmooth frontend generally returns `false`. An
+explicit dense handoff with `changef=false` raises `ArgumentError` when the
+defining model fails its smoothness check.
 
 Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
@@ -247,7 +247,22 @@ function zeta_coefficients(
     (0 < verbose) && println("p = $p")
     (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
 
-    (basis, Basis) = get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+    if handoff_order === nothing
+        basis, Basis =
+            get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+    else
+        basis = compute_monomial_bases(f, P, basis_params, cache)
+        if basis === nothing
+            check_smoothness(f) && throw(
+                ArgumentError("cannot compute a cohomology basis for the dense handoff"),
+            )
+            changef && return false
+            throw(ArgumentError("f is not smooth"))
+        end
+        Basis = Any[
+            [monomial, m] for (i, m) in enumerate(pole_orders(P)) for monomial in basis[i]
+        ]
+    end
 
     #println("Basis of cohomology is $Basis")
     (9 < verbose) && println("Basis of cohomology is $Basis")

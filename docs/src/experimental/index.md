@@ -53,7 +53,7 @@ is coprime to the degree. Explicitly setting `handoff_pole_order` to the
 maximum source order selects the dense model setup and bypasses the controlled
 policy and its `S` validation. With both handoff keywords omitted, an AKR
 preset still validates `S` and uses it to select the cutoff or per-pole setup.
-If the explicit maximum handoff finds a nonsmooth model, it raises
+If an explicit handoff finds a nonsmooth model, it raises
 `ArgumentError` with `changef=false` and returns `false` with `changef=true`.
 The per-pole dense fallback requires the partial derivatives to span the
 numerator space through the Jacobian reduction map. When the characteristic

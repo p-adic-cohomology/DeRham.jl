@@ -24,13 +24,7 @@ function _reduce_handoff_terms!(
     n = P.n
     dense_S = 0:n
     dense_inverse = pseudoInverseMat isa _AKRModelInverse ? pseudoInverseMat : nothing
-    highest_order = maximum(
-        (
-            Int(order) for column in reductions for
-            (numerator, order) in column if !iszero(numerator)
-        );
-        init = terminal_order,
-    )
+    highest_order = _highest_akr_pole_order(reductions, terminal_order; nonzero_only = true)
     reduction_context = _prepare_akr_reduction_context(
         min(highest_order, handoff_order),
         terminal_order,

@@ -20,8 +20,10 @@ contains `(numerator, pole_order)` pairs. The projective numerators are
 homogeneous of degree `d * pole_order - n - 1` in the working ring of `f`.
 Every order is at most `m_src`, and `terminal_order <= m_tgt <= m_src`.
 The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
-`terminal_order`. The cache supplies AKR relations for each reduction step
-above `m_tgt` and must be prepared for that working model and variable selection.
+`terminal_order`. The cache supplies AKR relations for the steps above
+`m_tgt` required by nonzero input and must match the working model and variable
+selection. When every nonzero term is at or below `m_tgt`, the cache may be
+`nothing`.
 The input is consumed once. The result groups numerators by
 ascending pole order.
 Input at or below the target contributes to the numerator at its own order.
@@ -32,6 +34,8 @@ when continuing reduction from an intermediate order.
 
 For `PrecomputedDenseReduction`, use the map's exact source order, target
 `:basis`, and the corresponding numerator (optionally paired with its order).
+The numerator's generators must be in the defining model's variable order.
+The map applies the coefficient layout chosen at construction.
 The named tuple contains `fe` (the frontend for the defining model) and
 `cache` (an exponent cache with the column layout used to construct the map).
 The result is a prescaled cohomology column in the map's working ring.
@@ -41,24 +45,29 @@ before removing the common source-column prescale.
 function dense_reduce end
 
 """
-    PrecomputedDenseReduction(matrix, source_order, fe, cache)
+    PrecomputedDenseReduction(matrix, source_order, fe, cache; vars_reversed=cache.vars_reversed)
 
 A precomputed map from homogeneous numerators at `source_order` to the
-cohomology basis. The matrix incorporates the prescale for that pole order.
-Its columns follow the exponent vectors in `cache` for the corresponding
-graded piece of `fe`.
+cohomology basis. The matrix incorporates the prescale for that pole order,
+and the map snapshots the defining polynomial. Its columns follow the exponent
+vectors in `cache` for the corresponding graded piece of `fe`. The map uses
+those vectors as written with `vars_reversed=false` and reverses their
+coordinates with `vars_reversed=true` for legacy matrices.
 """
-struct PrecomputedDenseReduction{T,F<:ZetaFrontend} <: AbstractDenseReduction
+struct PrecomputedDenseReduction{T,F<:ZetaFrontend,P} <: AbstractDenseReduction
     matrix::T
     source_order::Int
     source_exponents::Vector{Vector{Int}}
+    column_exponents::Vector{Vector{Int}}
     frontend::F
+    model::P
 
     function PrecomputedDenseReduction(
         matrix::T,
         source_order::Integer,
         fe::F,
-        cache,
+        cache;
+        vars_reversed::Bool = cache.vars_reversed,
     ) where {T,F<:ZetaFrontend}
         P = cohomology_quotient(fe)
         cache.n == P.n + 1 || throw(
@@ -74,7 +83,16 @@ struct PrecomputedDenseReduction{T,F<:ZetaFrontend} <: AbstractDenseReduction
             _validate_projection_exponent_length(exponent, cache.n)
             copy(exponent)
         end
-        return new{T,F}(matrix, order, source_exponents, fe)
+        column_exponents = vars_reversed ? reverse.(source_exponents) : source_exponents
+        model = deepcopy(polynomial(fe))
+        return new{T,F,typeof(model)}(
+            matrix,
+            order,
+            source_exponents,
+            column_exponents,
+            fe,
+            model,
+        )
     end
 end
 

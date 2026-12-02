@@ -308,6 +308,15 @@ end
             @test DeRham._reducepoly_akr_levelbylevel(terms, 0:2, f, p, table, params) ==
                   result
         end
+        @test DeRham._reducepoly_akr_levelbylevel(
+            vcat([(one(f), 1)], input),
+            0:2,
+            f,
+            p,
+            table,
+            params;
+            target_order = 4,
+        ) == [[one(f), 1], [z^3 - 560y^3, 2], [-210x^6, 3], [90x^9 + 180y^9 + 270z^9, 4]]
         @test isempty(table.reduction_maps)
         @test isempty(table.rejected_maps)
         @test iszero(table.cached_map_bytes)
@@ -325,6 +334,70 @@ end
     )
     @test transform(Any[]) == []
     @test transform(Any[input, []]) == [expected, zero_result]
+end
+
+@testset "AKR per-pole cache covers the needed reduction steps" begin
+    ring, _ = residue_ring(ZZ, 4)
+    PR, (u, v) = polynomial_ring(ring, ["u", "v"])
+    f = u * v
+    cache = DeRham.PolyExpCache(2, :invlex)
+    params = DeRham.default_params()
+    S = 0:1
+    context =
+        DeRham._prepare_akr_reduction_context(3, 2, 1, S, f, nothing, 2, cache, params)
+    no_cache = merge(context, (; picache = nothing))
+    for strategy in
+        (DeRham.AKRNaiveDenseReduction(), DeRham.AKRLevelByLevelDenseReduction())
+        @test_throws ArgumentError("AKR relation cache is missing pole order 2") DeRham.dense_reduce(
+            strategy,
+            [(f^2, 3)],
+            3,
+            1,
+            context,
+        )
+        @test_throws ArgumentError("AKR relation cache is missing pole order 4") DeRham.dense_reduce(
+            strategy,
+            [(f^3, 4)],
+            4,
+            2,
+            context,
+        )
+        @test_throws ArgumentError("AKR relation cache is missing pole order 2") DeRham.dense_reduce(
+            strategy,
+            [(f, 2)],
+            2,
+            1,
+            no_cache,
+        )
+        @test DeRham.dense_reduce(
+            strategy,
+            [(zero(PR), 3), (one(PR), 1)],
+            3,
+            1,
+            no_cache,
+        ) == [[one(PR), 1]]
+        @test_throws r"above the source pole order" DeRham.dense_reduce(
+            strategy,
+            [(zero(PR), 3)],
+            2,
+            1,
+            no_cache,
+        )
+
+        first_stage_cache = DeRham.PolyExpCache(2, :invlex)
+        @test DeRham._reducetransform_akr(
+            strategy,
+            Any[[(zero(PR), 4), (f, 2)]],
+            S,
+            f,
+            nothing,
+            2,
+            first_stage_cache,
+            params;
+            target_order = 2,
+        ) == [[[f, 2]]]
+        @test isempty(first_stage_cache.exp_vec_pieces)
+    end
 end
 
 @testset "AKR uncached cutoff reduction" begin

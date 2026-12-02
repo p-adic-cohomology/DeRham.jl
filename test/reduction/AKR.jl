@@ -6,6 +6,23 @@
     end
 end
 
+@testset "singular model with an explicit dense handoff" begin
+    _, (x, y, _) = polynomial_ring(GF(5), ["x", "y", "z"])
+    f = x^3 + y^3
+    options = (;
+        S = Int[],
+        algorithm = :depthfirst,
+        dense_reduction = :akr,
+        handoff_pole_order = 10,
+    )
+    @test_throws ArgumentError("f is not smooth") DeRham.zeta_coefficients(
+        f;
+        options...,
+        changef = false,
+    )
+    @test DeRham.zeta_coefficients(f; options..., changef = true) === false
+end
+
 @testset "AKR plane curve known output" begin
     curve = DeRham.fermat_hypersurface(3, 3, 7)
     expected_coefficients = BigInt[7, 1, 1]
@@ -590,17 +607,51 @@ end
     cache = DeRham.PolyExpCache(3, :invlex, [3], []; vars_reversed = true)
     T = zero_matrix(ring, 1, length(cache[3]))
     T[1, findfirst(==([3, 0, 0]), cache[3])] = one(ring)
+    numerator = u^3 + 3w^3
+    projection = DeRham.PrecomputedDenseReduction(T, 2, fe, cache)
+    column = DeRham.dense_reduce(projection, numerator, 2, :basis, (; fe, cache))
+    @test lift(ZZ, only(column)) == 3
+    forward = DeRham.PrecomputedDenseReduction(T, 2, fe, cache; vars_reversed = false)
+    @test lift(
+        ZZ,
+        only(DeRham.dense_reduce(forward, numerator, 2, :basis, (; fe, cache))),
+    ) == 1
+
     matrix = DeRham.compute_frobenius_matrix(
         fe,
         2,
         [1],
-        [[(u^3 + 3w^3, 2)]],
+        [[(numerator, 2)]],
         T,
         [(one(lift_ring), 1)],
         DeRham.default_params(),
         cache,
     )
     @test lift(ZZ, only(matrix)) == 6
+end
+
+@testset "precomputed projection detects mutation of the defining polynomial" begin
+    _, (x, y, z) = polynomial_ring(GF(5), ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    fe = DeRham.ProjectiveHypersurface(f)
+    P = DeRham.cohomology_quotient(fe)
+    params = DeRham.default_params()
+    cache = DeRham.controlled_reduction_cache(2, 3, 0:2, params, P)
+    basis = DeRham.compute_monomial_bases(f, P, params, cache)
+    projection = DeRham._precomputed_dense_reduction(fe, basis, 1, params, cache)
+    ring, _ = residue_ring(ZZ, 5)
+    _, (u, _, _) = polynomial_ring(ring, ["x", "y", "z"])
+    project(reduction) = DeRham.dense_reduce(reduction, u^3, 2, :basis, (; fe, cache))
+    column = project(projection)
+    @test [lift(ZZ, column[row, 1]) for row = 1:2] == [ZZ(2), ZZ(0)]
+
+    Oscar.setcoeff!(f, [3, 0, 0], GF(5)(2))
+    @test_throws r"projection frontend must match its defining model" project(projection)
+
+    basis = DeRham.compute_monomial_bases(f, P, params, cache)
+    fresh = DeRham._precomputed_dense_reduction(fe, basis, 1, params, cache)
+    column = project(fresh)
+    @test [lift(ZZ, column[row, 1]) for row = 1:2] == [ZZ(1), ZZ(0)]
 end
 
 @testset "precomputed projection validates its defining model and exponents" begin

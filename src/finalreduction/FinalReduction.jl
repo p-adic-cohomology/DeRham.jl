@@ -173,7 +173,13 @@ end
 
 function _precomputed_dense_reduction(projection, source_order; max_cached_basis_order)
     T = _compute_projection_matrix(projection, source_order, max_cached_basis_order)
-    return PrecomputedDenseReduction(T, source_order, projection.fe, projection.cache)
+    return PrecomputedDenseReduction(
+        T,
+        source_order,
+        projection.fe,
+        projection.cache;
+        vars_reversed = false,
+    )
 end
 
 function _project_lower_numerator(projection, numerator, order)
@@ -198,20 +204,16 @@ end
 _projection_ring(reduction::PrecomputedDenseReduction) = base_ring(reduction.matrix)
 _projection_rows(reduction::PrecomputedDenseReduction) = nrows(reduction.matrix)
 
-function _project_precomputed_numerator(
-    reduction::PrecomputedDenseReduction,
-    numerator;
-    vars_reversed = false,
-)
+function _project_precomputed_numerator(reduction::PrecomputedDenseReduction, numerator)
     R = _projection_ring(reduction)
-    ev = reduction.source_exponents
+    ev = reduction.column_exponents
     return _project_numerator(
         reduction.matrix,
         numerator,
         ev,
         R,
         matrix_space(R, length(ev), 1),
-        vars_reversed,
+        false,
     )
 end
 
@@ -219,6 +221,12 @@ function _check_projection_order(reduction::PrecomputedDenseReduction, source_or
     source_order == reduction.source_order || throw(
         ArgumentError("precomputed dense reduction starts at $(reduction.source_order)"),
     )
+    return nothing
+end
+
+function _check_projection_model(reduction::PrecomputedDenseReduction, fe)
+    typeof(fe) === typeof(reduction.frontend) && polynomial(fe) == reduction.model ||
+        throw(ArgumentError("the projection frontend must match its defining model"))
     return nothing
 end
 
@@ -307,9 +315,7 @@ function dense_reduce(
     target_order === :basis ||
         throw(ArgumentError("precomputed dense reduction targets the cohomology basis"))
     fe = context.fe
-    typeof(fe) === typeof(reduction.frontend) &&
-    polynomial(fe) == polynomial(reduction.frontend) ||
-        throw(ArgumentError("the projection frontend must match its defining model"))
+    _check_projection_model(reduction, fe)
     numerator = if input isa MPolyRingElem
         input
     else
@@ -491,12 +497,12 @@ function compute_frobenius_matrix(
     reduction::PrecomputedDenseReduction,
     Basis,
     params,
-    cache;
-    vars_reversed = false,
+    cache,
 )
+    _check_projection_model(reduction, fe)
     function project(numerator, order)
         _check_projection_order(reduction, order)
-        return _project_precomputed_numerator(reduction, numerator; vars_reversed)
+        return _project_precomputed_numerator(reduction, numerator)
     end
     return _assemble_frobenius_matrix(
         fe,
@@ -527,17 +533,7 @@ function compute_frobenius_matrix(
         fe,
         cache,
     )
-    return compute_frobenius_matrix(
-        fe,
-        p,
-        N_m,
-        Reductions,
-        reduction,
-        Basis,
-        params,
-        cache;
-        vars_reversed = cache.vars_reversed,
-    )
+    return compute_frobenius_matrix(fe, p, N_m, Reductions, reduction, Basis, params, cache)
 end
 
 #end
