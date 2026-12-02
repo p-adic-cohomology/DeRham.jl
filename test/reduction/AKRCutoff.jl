@@ -320,6 +320,7 @@ end
         @test isempty(table.reduction_maps)
         @test isempty(table.rejected_maps)
         @test iszero(table.cached_map_bytes)
+        @test DeRham._reducepoly_akr_naive(input, 0:2, f, p, table, params) == expected
     end
 
     transform(FT) = DeRham._reducetransform_akr(

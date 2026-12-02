@@ -698,7 +698,7 @@ end
         1,
         params,
         cache;
-        max_cached_basis_order = 2,
+        max_cached_order = 2,
     )
     old_context = new_context(basis)
     projection = DeRham._precomputed_dense_reduction(old_context, 2)
@@ -713,7 +713,7 @@ end
 
     basis = DeRham.compute_monomial_bases(f, P, params, cache)
     fresh_context = new_context(basis)
-    @test fresh_context.basis_inverses !== old_context.basis_inverses
+    @test fresh_context.standard_reductions !== old_context.standard_reductions
     fresh = DeRham._precomputed_dense_reduction(fresh_context, 2)
     column = project(fresh)
     @test [lift(ZZ, column[row, 1]) for row = 1:2] == [ZZ(1), ZZ(0)]
@@ -923,13 +923,40 @@ end
         3,
         params,
         cache;
-        max_cached_basis_order = 2,
+        max_cached_order = 2,
     )
     DeRham._precomputed_dense_reduction(projection_context, 3)
-    @test collect(keys(projection_context.basis_inverses)) == [2]
-    cached_inverse = projection_context.basis_inverses[2]
+    @test collect(keys(projection_context.standard_reductions)) == [2]
+    cached_inverse, cached_monomials = projection_context.standard_reductions[2]
     DeRham._project_single_numerator(projection_context, lower, 2)
-    @test projection_context.basis_inverses[2] === cached_inverse
+    @test projection_context.standard_reductions[2][1] === cached_inverse
+    @test projection_context.standard_reductions[2][2] === cached_monomials
+
+    @testset "Frobenius projection caches the highest order when repeated" begin
+        repeated_terms = [first(input), [[2 * terminal, 3]]]
+        prepare(reductions) = DeRham._prepare_frobenius_projection(
+            fe,
+            [2, 2, 2],
+            reductions,
+            basis[1:length(reductions)],
+            basis_by_order,
+            3,
+            params,
+            cache,
+        )
+        single = prepare(input)
+        @test single.reduction === nothing
+        DeRham._project_single_numerator(single.projection, terminal, 3)
+        @test collect(keys(single.projection.standard_reductions)) == [2]
+
+        repeated = prepare(repeated_terms)
+        @test repeated.reduction === nothing
+        DeRham._project_single_numerator(repeated.projection, terminal, 3)
+        inverse, monomials = repeated.projection.standard_reductions[3]
+        DeRham._project_single_numerator(repeated.projection, 2 * terminal, 3)
+        @test repeated.projection.standard_reductions[3][1] === inverse
+        @test repeated.projection.standard_reductions[3][2] === monomials
+    end
 
     terminal_exponents = cache[DeRham.numerator_degree(quotient, 3)]
     terminal_column = findfirst(==(exponent_vector(terminal, 1)), terminal_exponents)

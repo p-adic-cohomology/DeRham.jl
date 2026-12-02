@@ -5,8 +5,10 @@
 
 Compute the Frobenius matrix for the smooth hypersurface defined by ``f`` to
 the requested relative ``p``-adic precision ``r``. The scalar request is applied
-to every Hodge-filtered piece. The returned matrix meets at least this relative
-precision for each piece; an existing automatic table floor can provide more.
+to every Hodge-filtered piece. With a proven algorithm the returned matrix
+meets at least this relative precision for each piece, and an automatic
+table floor can provide more. See [Dense reduction handoff](@ref) for the
+precision status of the experimental options.
 Unless `basis` is supplied,
 the matrix is expressed in the internal cohomology basis computed by
 `get_basis_of_cohomology(f)`;
@@ -56,10 +58,13 @@ end
 Vector-precision overload of [`frobenius_matrix_with_precision`](@ref).
 `r_m` gives one requested relative ``p``-adic precision for each
 Hodge-filtered piece and must have the length required by the selected basis.
-The returned matrix meets at least these relative precisions; an existing
-automatic table floor can provide more. An all-zero request returns the
-Hodge-bound zero matrix; zero requests require `p ≥ nvars(parent(f)) - 1`. The
-matrix is expressed in that basis, which defaults to DeRham's internal
+With a proven algorithm the returned matrix meets at least these relative
+precisions, and an automatic table floor can provide more. See
+[Dense reduction handoff](@ref) for the precision status of the experimental
+options. An all-zero request returns the Hodge-bound zero matrix and requires
+`p ≥ nvars(parent(f)) - 1` and both handoff keywords (`dense_reduction` and
+`handoff_pole_order`) to have their default value of `nothing`. The matrix
+is expressed in that basis, which defaults to DeRham's internal
 `get_basis_of_cohomology(f)` basis. Additional keywords are forwarded to
 [`zeta_coefficients`](@ref).
 
@@ -75,6 +80,8 @@ function frobenius_matrix_with_precision(
     r::AbstractVector;
     basis = nothing,
     verbose = 0,
+    dense_reduction = nothing,
+    handoff_pole_order = nothing,
     kwargs...,
 )
     p = Int(characteristic(parent(f)))
@@ -82,6 +89,11 @@ function frobenius_matrix_with_precision(
     r_m = [Int(x) for x in r]
     _validate_series_precision_request(p, n, r_m)
     if all(iszero, r_m)
+        (dense_reduction === nothing && handoff_pole_order === nothing) || throw(
+            ArgumentError(
+                "all-zero relative precision requires dense_reduction=nothing and handoff_pole_order=nothing",
+            ),
+        )
         check_smoothness(f) || return false
         cohomology_basis = basis === nothing ? get_basis_of_cohomology(f) : basis
         hodge_polygon = _hodge_polygon(cohomology_basis, n)
@@ -100,6 +112,8 @@ function frobenius_matrix_with_precision(
         precision_info = precision_info,
         givefrobmat = true,
         verbose = verbose,
+        dense_reduction = dense_reduction,
+        handoff_pole_order = handoff_pole_order,
         kwargs...,
     )
     if result == false

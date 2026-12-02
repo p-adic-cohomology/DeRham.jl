@@ -582,6 +582,25 @@ function test_certified_series_precision()
     zero_relative_request = zeros(Int, 2)
     elliptic_zero_frobenius =
         DeRham.frobenius_matrix_with_precision(elliptic_curve, zero_relative_request)
+    @test DeRham.frobenius_matrix_with_precision(
+        elliptic_curve,
+        0;
+        dense_reduction = nothing,
+        handoff_pole_order = nothing,
+    ) == elliptic_zero_frobenius
+    for request in (0, zero_relative_request)
+        for options in (
+            (; dense_reduction = :akr),
+            (; handoff_pole_order = 2),
+            (; dense_reduction = :akr, handoff_pole_order = typemax(Int)),
+        )
+            @test_throws r"all-zero relative precision" DeRham.frobenius_matrix_with_precision(
+                elliptic_curve,
+                request;
+                options...,
+            )
+        end
+    end
     elliptic_column_offsets = [1, 0]
     elliptic_column_precisions = BigInt[
         BigInt(elliptic_p)^(

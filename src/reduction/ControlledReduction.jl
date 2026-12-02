@@ -21,22 +21,18 @@ function _reduce_handoff_terms!(
     params,
 )
     terminal_order = terminal_pole_order(P)
-    n = P.n
-    dense_S = 0:n
-    dense_inverse = pseudoInverseMat isa _AKRModelInverse ? pseudoInverseMat : nothing
-    highest_order = _highest_akr_pole_order(reductions, terminal_order; nonzero_only = true)
-    reduction_context = _prepare_akr_reduction_context(
-        min(highest_order, handoff_order),
-        terminal_order,
-        terminal_order,
-        dense_S,
+    dense_strategy = _dense_reduction_strategy(method)
+    reduction_context = _prepare_dense_handoff_context(
+        dense_strategy,
+        reductions,
+        handoff_order,
         f,
-        dense_inverse,
+        P,
+        pseudoInverseMat,
         p,
         cache,
         params,
     )
-    dense_strategy = _dense_reduction_strategy(method)
     for i in eachindex(reductions)
         reductions[i] = dense_reduce(
             dense_strategy,

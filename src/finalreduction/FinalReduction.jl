@@ -31,22 +31,24 @@ function _cohomology_projection_context(
     M,
     params,
     cache;
-    max_cached_basis_order = 0,
+    max_cached_order = 0,
 )
     f = polynomial(fe)
     p = characteristic(parent(f))
     n = nvars(parent(f)) - 1
     ring, = residue_ring(ZZ, p^M)
     polynomial_ring_at_precision, = polynomial_ring(ring, ["x$i" for i = 0:n])
-    basis_inverses = iszero(max_cached_basis_order) ? nothing : Dict{Int,MatElem}()
+    standard_reductions =
+        iszero(max_cached_order) ? nothing :
+        Dict{Int,Tuple{MatElem,Vector{elem_type(polynomial_ring_at_precision)}}}()
     return (;
         fe,
         basis_by_order,
         M,
         params,
         cache,
-        basis_inverses,
-        max_cached_basis_order,
+        standard_reductions,
+        max_cached_order,
         ring,
         polynomial_ring_at_precision,
     )
@@ -62,7 +64,7 @@ function _compute_projection_matrix(projection, source_order)
 end
 
 function _project_numerators!(projection, numerators, source_order)
-    (; fe, basis_by_order, M, params, cache, basis_inverses, max_cached_basis_order) =
+    (; fe, basis_by_order, M, params, cache, standard_reductions, max_cached_order) =
         projection
     precisionring = projection.ring
     precisionringpoly = projection.polynomial_ring_at_precision
@@ -84,24 +86,26 @@ function _project_numerators!(projection, numerators, source_order)
         if l >= 0
             exp_vec = cache[l]
             if (l-(d-1)) >= 0
-                monomials_domain = compute_monomials(
-                    n+1,
-                    l-(d-1),
-                    precisionringpoly,
-                    params.termorder,
-                    cache,
-                )
-                len_domain = length(monomials_domain)
-                build_inverse =
-                    () -> last(
+                function build_standard_reduction()
+                    monomials_domain = compute_monomials(
+                        n+1,
+                        l-(d-1),
+                        precisionringpoly,
+                        params.termorder,
+                        cache,
+                    )
+                    inverse = last(
                         monomial_change_basis_inverse_lifted(f, l, basis, M, params, cache),
                     )
-                change_basis_inverse =
-                    if basis_inverses === nothing || m > max_cached_basis_order
-                        build_inverse()
+                    return inverse, monomials_domain
+                end
+                change_basis_inverse, monomials_domain =
+                    if standard_reductions === nothing || m > max_cached_order
+                        build_standard_reduction()
                     else
-                        get!(build_inverse, basis_inverses, m)
+                        get!(build_standard_reduction, standard_reductions, m)
                     end
+                len_domain = length(monomials_domain)
                 tmp = zero_matrix(precisionring, len_basis, len)
 
                 for j = 1:len # indexing over monomials
@@ -384,9 +388,8 @@ _frobenius_matrix_base_ring(FM::AbstractMatrix) = parent(FM[1, 1])
 _as_frobenius_matrix(FM::MatElem) = FM
 _as_frobenius_matrix(FM::AbstractMatrix) = matrix(_frobenius_matrix_base_ring(FM), FM)
 
-function compute_frobenius_matrix(
+function _prepare_frobenius_projection(
     fe::ZetaFrontend,
-    p,
     N_m,
     Reductions,
     Basis,
@@ -413,21 +416,11 @@ function compute_frobenius_matrix(
             end
         end
     end
-    P = cohomology_quotient(fe)
-    rows = sum(m -> length(basis_by_order[m]), pole_orders(P))
-    if iszero(source_order)
-        base_modulus = BigInt(p)^M
-        scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
-        output_ring = _frobenius_output_ring(p, base_modulus, maximum(scale_exponents))
-        for i in eachindex(Reductions)
-            iszero(N_m[Basis[i][2]]) && continue
-            _frobenius_output_ring(p, base_modulus, scale_exponents[i])
-        end
-        return zero_matrix(output_ring, rows, length(Reductions))
-    end
-    terminal_only = source_order == terminal_pole_order(P) && iszero(highest_lower_order)
+    iszero(source_order) && return nothing
+    terminal_order = terminal_pole_order(cohomology_quotient(fe))
+    terminal_only = source_order == terminal_order && iszero(highest_lower_order)
     direct_projection = params.dense_reduction !== nothing || !terminal_only
-    max_cached_basis_order =
+    max_cached_order =
         direct_projection && source_count > 1 ? source_order : highest_lower_order
     projection = _cohomology_projection_context(
         fe,
@@ -435,7 +428,7 @@ function compute_frobenius_matrix(
         M,
         params,
         cache;
-        max_cached_basis_order,
+        max_cached_order,
     )
     reduction = if direct_projection
         nothing
@@ -447,6 +440,42 @@ function compute_frobenius_matrix(
     end
     (9 < params.verbose && reduction !== nothing) &&
         println("T matrix is $(reduction.matrix)")
+    return (; projection, source_order, reduction)
+end
+
+function compute_frobenius_matrix(
+    fe::ZetaFrontend,
+    p,
+    N_m,
+    Reductions,
+    Basis,
+    basis_by_order,
+    M,
+    params,
+    cache,
+)
+    prepared = _prepare_frobenius_projection(
+        fe,
+        N_m,
+        Reductions,
+        Basis,
+        basis_by_order,
+        M,
+        params,
+        cache,
+    )
+    rows = sum(m -> length(basis_by_order[m]), pole_orders(cohomology_quotient(fe)))
+    if prepared === nothing
+        base_modulus = BigInt(p)^M
+        scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
+        output_ring = _frobenius_output_ring(p, base_modulus, maximum(scale_exponents))
+        for i in eachindex(Reductions)
+            iszero(N_m[Basis[i][2]]) && continue
+            _frobenius_output_ring(p, base_modulus, scale_exponents[i])
+        end
+        return zero_matrix(output_ring, rows, length(Reductions))
+    end
+    (; projection, source_order, reduction) = prepared
     project(numerator, order) =
         reduction !== nothing && order == source_order ?
         _project_precomputed_numerator(reduction, numerator) :

@@ -118,7 +118,8 @@ relative precision 1. Use a fixed model
 `F` that is already smooth for the selected `S`, and set `changef=false`
 in the record and in the reference computation. Generate the reference with
 `DeRham.frobenius_matrix_with_precision(F, 1; algorithm = :default, changef = false, termorder = :invlex)`
-and the same remaining options as the record. Lift and store each row in the
+and the same remaining options as the record, omitting `dense_reduction` and
+`handoff_pole_order` from the reference. Lift and store each row in the
 returned order. The record accepts `akr`, `akr_naive`, or `akr_levelbylevel`
 as the algorithm. The executor fixes the basis order, precision request and
 return type. For a column whose basis vector has pole order `m`, the
@@ -329,8 +330,8 @@ remain in CI/full and are available individually through `--unit=<file>`.
 The complete smoke-plus-unit budget is checked in every presubmit run.
 
 The 20 AKR and dense handoff declarations use the harness's post-priming
-actual_runtime from Julia 1.13.2 on the shared development host. The timing
-run used `65ce150` with source diff `b2550d1a400c`. The fixed priming set
-took 98.021 seconds. The measurement pass checked each affected record
-once. Apply-fixes bead `dr-thygl` records the command, full source fingerprint,
-and log.
+actual_runtime from Julia 1.13.2 on the shared development host. The
+measurement used source tree `1cba822f73a030393af38dcd9a2266e8a2aeac46`
+and completed the fixed priming set in 97.678 seconds.
+Each affected record ran once after priming. Bead `dr-xi9i5` records
+the command, source fingerprint, and timing log.

@@ -23,6 +23,7 @@ using Oscar:
     data,
     derivative,
     divexact,
+    elem_type,
     euler_phi,
     evaluate,
     exponent_vector,

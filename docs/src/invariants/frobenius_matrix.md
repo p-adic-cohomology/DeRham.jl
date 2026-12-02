@@ -35,14 +35,16 @@ p\ast & p\ast & p\ast & \ast & \ast & \ast
 ```
 where each $\ast$ denotes an element of $\mathbb{Z}_p$.
 
-When we compute the Frobenius matrix, we always compute each vector with a precision relative to the p-adic valuations guaranteed to us by strong Mazur divisibility. Thus, if we choose relative precision $r = 2$ for our curve of genus 3, the first three vectors will be computed modulo $p^3$ and the second three will be computed modulo $p^2$. If what you cared about was the *absolute* precision (i.e. the whole matrix modulo $p^2$), you can reduce the answer modulo $p^2$.
+With a proven algorithm, each column's precision is relative to the $p$-adic valuation guaranteed by strong Mazur divisibility. For relative precision $r = 2$ in this example, the first three columns are computed modulo $p^3$ and the second three modulo $p^2$. To obtain a common absolute precision, reduce the whole matrix modulo $p^2$.
 
 The result is an ordinary Oscar matrix over $\mathbb{Z}/p^m$, where $m$ is at least the largest absolute precision needed by its columns. The common matrix ring can represent more digits than are known for some columns; those higher digits are not meaningful.
 
-We also provide the option to choose a relative precision for each basis vector.
-`DeRham.frobenius_matrix_with_precision` computes the returned matrix with
-at least the requested relative precision for each Hodge-filtered piece. An
-existing automatic table floor can provide more.
+With a proven algorithm, `DeRham.frobenius_matrix_with_precision` meets at
+least the requested relative precision for each Hodge-filtered piece. An
+automatic table floor can provide more. See [Dense reduction handoff](@ref)
+for the precision status of the experimental options. An all-zero request
+uses the Hodge-bound zero matrix and requires `dense_reduction` and
+`handoff_pole_order` to have their default value of `nothing`.
 
 ```@docs
 DeRham.frobenius_matrix_with_precision

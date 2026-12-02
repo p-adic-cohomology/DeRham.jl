@@ -698,6 +698,33 @@ function _highest_akr_pole_order(FT, target_order; nonzero_only = false)
     return maximum(orders; init = target_order)
 end
 
+function _prepare_dense_handoff_context(
+    ::Union{AKRNaiveDenseReduction,AKRLevelByLevelDenseReduction},
+    reductions,
+    handoff_order,
+    f,
+    P,
+    right_inverse,
+    p,
+    cache,
+    params,
+)
+    terminal_order = terminal_pole_order(P)
+    highest_order = _highest_akr_pole_order(reductions, terminal_order; nonzero_only = true)
+    dense_inverse = right_inverse isa _AKRModelInverse ? right_inverse : nothing
+    return _prepare_akr_reduction_context(
+        min(highest_order, handoff_order),
+        terminal_order,
+        terminal_order,
+        0:P.n,
+        f,
+        dense_inverse,
+        p,
+        cache,
+        params,
+    )
+end
+
 function _reducetransform_akr(
     reduction,
     FT,
