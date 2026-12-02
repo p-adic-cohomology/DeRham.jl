@@ -1,0 +1,35 @@
+[[test]]
+name = "sperber_voight_fermat_cubic_curve_p7"
+type = "sperber_voight_frobenius"
+tags = []
+runtime = 0.002
+example = "dim_1_deg_3_fermat_1"
+p = 7
+parameters = { algorithm = "sperber_voight", algorithm_precision = 4 }
+
+[[test]]
+name = "sperber_voight_cubic_curve_boundary_p7"
+type = "sperber_voight_frobenius"
+tags = []
+runtime = 0.007
+example = "dim_1_deg_3_many_1"
+p = 7
+parameters = { algorithm = "sperber_voight", algorithm_precision = 4 }
+
+[[test]]
+name = "sperber_voight_dense_quartic_curve_p7"
+type = "sperber_voight_frobenius"
+tags = []
+runtime = 0.234
+example = "dim_1_deg_4_many_1"
+p = 7
+parameters = { algorithm = "sperber_voight", algorithm_precision = 5 }
+
+[[test]]
+name = "sperber_voight_fermat_cubic_threefold_p7"
+type = "sperber_voight_frobenius"
+tags = []
+runtime = 0.983
+example = "dim_3_deg_3_fermat_2"
+p = 7
+parameters = { algorithm = "sperber_voight", algorithm_precision = 5 }

@@ -127,9 +127,11 @@ include("reduction/policies/VarByVar.jl")
 include("reduction/policies/DepthFirstPolicy.jl")
 include("reduction/policies/DepthFirst.jl")
 include("reduction/policies/AKR.jl")
+include("reduction/SperberVoightReduction.jl")
 include("reduction/ControlledReduction.jl")
 
 include("frobenius/Frobenius.jl")
+include("frobenius/SperberVoight.jl")
 include("finalreduction/FinalReduction.jl")
 include("CharPolyFrob.jl")
 
@@ -145,6 +147,7 @@ include("./invariants/NewtonPolygon.jl")
 include("./invariants/HasseWittMatrix.jl")
 include("./invariants/aNumber.jl")
 include("./invariants/FrobeniusMatrix.jl")
+include("./invariants/SperberVoight.jl")
 include("./invariants/CohomologyBasis.jl")
 include("./invariants/LPolynomial.jl")
 include("./invariants/TateTwist.jl")
@@ -178,6 +181,7 @@ export zeta_coefficients,
 
 public fermat_hypersurface,
     random_hypersurface,
+    sperber_voight_frobenius_matrix,
     DoubleCover,
     get_basis_of_cohomology,
     check_smoothness,

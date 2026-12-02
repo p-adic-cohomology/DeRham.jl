@@ -90,10 +90,9 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
   cases, and `--tag=sextic_k3` for the degree-2 K3 sextic records. A `gpu` tag
   (or `parameters.use_gpu = true`) marks the record as requiring a functional
   CUDA device.
-- For `Lpoly`-derived records, common computation options are passed through as
-  keyword arguments to the selected DeRham invariant. `point_counts` and
-  `k3_picard_rank` also require a positive integer `k`; the notes-based
-  `a_number` and `artin_invariant` executors accept no parameters.
+- Use the record-specific parameters below. `point_counts` and `k3_picard_rank`
+  require a positive integer `k`. The notes-based `a_number` and
+  `artin_invariant` executors accept no parameters.
 
 ### Supported record types
 
@@ -101,6 +100,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 | --- | --- | --- |
 | `zeta_coefficients` | Stored `Lpoly`; plane curves or projective hypersurfaces | None required |
 | `akr_frobenius_matrix` | Frobenius matrix stored in `derham-invariants` notes; quartic K3 | `algorithm`, `relative_precision = 1`, `changef = false` |
+| `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; integral plane curves or projective hypersurfaces | `algorithm = "sperber_voight"`, integer `algorithm_precision` ≥ 2 |
 | `newton_polygon` | Stored `Lpoly` and the example polynomial | None required |
 | `point_counts` | Stored `Lpoly` and the example dimension | `k`: positive extension degree |
 | `picard_rank_bound` | Stored `Lpoly`; projective surface | None required |
@@ -128,8 +128,18 @@ comparison uses modulus `p^(4 - m)` from requested relative precision 1.
 Leave `algorithm_precision`, `series_precision`, and `givefrobmat` unset for
 these records.
 
-All `Lpoly`-derived record types accept the shared DeRham computation options
-recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
+The `sperber_voight_frobenius` parameters must contain exactly
+`algorithm = "sperber_voight"` and an integer `algorithm_precision` of at
+least 2. Use a `plane_curve` or `projective_hypersurface` model with
+`coeff_domain.kind = "integer"`. Use a smooth reduction of degree at least
+two over an odd prime field of characteristic prime to the degree. Set
+`non_middle_factors.kind = "projective_lefschetz"` and
+`middle_factor_content = "primitive"`. In odd dimension, `"full"` is also
+accepted because the full and primitive middle factors coincide. The executor
+compares `det(1 - T*α)` with `Lpoly(p*T)` modulo `p^algorithm_precision`.
+
+The other `Lpoly`-derived record types share the DeRham computation options
+`S`, `verbose`, `changef`, `givefrobmat`,
 `algorithm`, `dense_reduction`, `handoff_pole_order`, `termorder`, `vars_reversed`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
@@ -336,3 +346,15 @@ measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
 and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
+
+The AKR and dense handoff records that use the shared cutoff table were timed
+alongside the Sperber–Voight records on source `4cf0e37` with Julia 1.13.2 on
+the shared host. The targeted timing run completed the fixed priming set in
+108.313 seconds and checked each selected record using the harness's
+post-priming `actual_runtime`. Bead `dr-ayb5j.2` records the commands and raw
+timing log.
+
+The four Sperber–Voight declarations use the harness's post-priming
+`actual_runtime` from the same serial 23-record selection on source `958d1bf`
+with Julia 1.13.2 on the shared host. Fixed priming took 100.955 seconds.
+Bead `dr-ayb5j.3` records the command and raw timing log.
