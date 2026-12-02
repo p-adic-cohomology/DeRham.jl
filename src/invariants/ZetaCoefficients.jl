@@ -99,7 +99,7 @@ Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
   sentinel expands to all indices `0:n`, where `n` is the dimension of the
   ambient projective space. On a projective hypersurface, `S=[]` with a
-  controlled DepthFirst or PChunk policy uses the
+  controlled DepthFirst, PChunk, or VarByVar policy uses the
   [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
   nondegenerate models.
 - `verbose=0`: controls diagnostic output; zero prints nothing and larger

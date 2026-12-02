@@ -35,6 +35,7 @@ records = [
     "dense_depthfirst_levelby_h3__dim_1_deg_4_fermat_p7",
     "dense_depthfirst_naive_h3__dim_1_deg_4_fermat_p7",
     "empty_s_depthfirst_fermat_k3_p3_matrix",
+    "empty_s_varbyvar_fermat_cubic_p7",
 ]
 
 [tags]

@@ -601,6 +601,7 @@ end
         (:depthfirst, []),
         (:pchunk, []),
         (:pchunk, [2]),
+        (:varbyvar, []),
         (:varbyvar, [2]),
         (:akr_naive, [2]),
         (:akr_levelbylevel, [2]),
@@ -651,7 +652,7 @@ end
             cache,
             nothing,
         ) == expected
-        if algorithm in (:depthfirst, :pchunk)
+        if algorithm in (:depthfirst, :pchunk, :varbyvar)
             setup = DeRham.reduction_setup(
                 fe,
                 S,
@@ -686,16 +687,34 @@ end
         handoff_pole_order = handoff_order,
         changef = false,
     ) == BigInt[5, 0, 1]
+    @test_throws r"S=\[\] requires handoff_pole_order >= 3" DeRham.zeta_coefficients(
+        f;
+        S = [],
+        algorithm = :varbyvar,
+        dense_reduction = :akr_naive,
+        handoff_pole_order = 2,
+        changef = false,
+    )
 end
 
 @testset "empty selection refuses a degenerate fixed model" begin
     _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
     f = x^2*y + y^3 + z^3
     @test DeRham.is_Ssmooth(f, 0:2)
+    for algorithm in (:depthfirst, :varbyvar)
+        @test_throws r"matrix from f is not right invertible" DeRham.zeta_coefficients(
+            f;
+            S = [],
+            algorithm,
+            changef = false,
+        )
+    end
     @test_throws r"matrix from f is not right invertible" DeRham.zeta_coefficients(
         f;
         S = [],
-        algorithm = :depthfirst,
+        algorithm = :varbyvar,
+        dense_reduction = :akr_naive,
+        handoff_pole_order = 3,
         changef = false,
     )
 end

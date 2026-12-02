@@ -142,7 +142,7 @@ end
 const _EMPTY_SELECTION_DENSE_METHOD = :akr_levelbylevel
 
 _empty_selection_controlled(S, algorithm) =
-    algorithm in (:default, :depthfirst, :pchunk) && isempty(S)
+    algorithm in (:default, :depthfirst, :pchunk, :varbyvar) && isempty(S)
 
 function _minimum_controlled_handoff_order(fe, S, algorithm)
     order = terminal_pole_order(cohomology_quotient(fe))
@@ -320,7 +320,9 @@ function reduction_setup(
         policy, selected_S, selected_variable = algorithm, S, nothing
     end
 
-    if policy == :varbyvar && selected_S != required_S
+    if policy == :varbyvar &&
+       selected_S != required_S &&
+       !(fe isa ProjectiveHypersurface && isempty(selected_S))
         throw("S must be $required_S for varbyvar")
     end
 

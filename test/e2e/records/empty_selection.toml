@@ -8,6 +8,15 @@ p = 7
 parameters = { S = [], algorithm = "depthfirst" }
 
 [[test]]
+name = "empty_s_varbyvar_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 17.385
+example = "dim_1_deg_3_fermat_1"
+p = 7
+parameters = { S = [], algorithm = "varbyvar", changef = false }
+
+[[test]]
 name = "empty_s_depthfirst_plane_quartic_p7"
 type = "zeta_coefficients"
 tags = ["empty_selection"]
