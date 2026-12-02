@@ -90,10 +90,9 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
   cases, and `--tag=sextic_k3` for the degree-2 K3 sextic records. A `gpu` tag
   (or `parameters.use_gpu = true`) marks the record as requiring a functional
   CUDA device.
-- For `Lpoly`-derived records, common computation options are passed through as
-  keyword arguments to the selected DeRham invariant. `point_counts` and
-  `k3_picard_rank` also require a positive integer `k`; the notes-based
-  `a_number` and `artin_invariant` executors accept no parameters.
+- Use the record-specific parameters below. `point_counts` and `k3_picard_rank`
+  require a positive integer `k`. The notes-based `a_number` and
+  `artin_invariant` executors accept no parameters.
 
 ### Supported record types
 
@@ -132,8 +131,8 @@ these records.
 The `sperber_voight_frobenius` parameters must contain exactly
 `algorithm = "sperber_voight"` and an integer `algorithm_precision` of at
 least 2. Use a `plane_curve` or `projective_hypersurface` model with
-`coeff_domain.kind = "integer"`. The selected reduction must be smooth over
-an odd prime field of characteristic prime to the degree. Set
+`coeff_domain.kind = "integer"`. Use a smooth reduction of degree at least
+two over an odd prime field of characteristic prime to the degree. Set
 `non_middle_factors.kind = "projective_lefschetz"` and
 `middle_factor_content = "primitive"`. In odd dimension, `"full"` is also
 accepted because the full and primitive middle factors coincide. The executor
@@ -348,9 +347,14 @@ and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
 
-The Sperber–Voight records and the AKR and dense handoff records that use
-the shared cutoff table were timed together on source `4cf0e37` with Julia
-1.13.2 on the shared host. The targeted timing run completed the fixed
-priming set in 108.313 seconds and checked each selected record using the
-harness's post-priming `actual_runtime`. Bead `dr-ayb5j.2` records the
-commands and raw timing log.
+The AKR and dense handoff records that use the shared cutoff table were timed
+alongside the Sperber–Voight records on source `4cf0e37` with Julia 1.13.2 on
+the shared host. The targeted timing run completed the fixed priming set in
+108.313 seconds and checked each selected record using the harness's
+post-priming `actual_runtime`. Bead `dr-ayb5j.2` records the commands and raw
+timing log.
+
+The four Sperber–Voight declarations use the harness's post-priming
+`actual_runtime` from the same serial 23-record selection on source `958d1bf`
+with Julia 1.13.2 on the shared host. Fixed priming took 100.955 seconds.
+Bead `dr-ayb5j.3` records the command and raw timing log.
