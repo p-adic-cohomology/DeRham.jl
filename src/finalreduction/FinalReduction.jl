@@ -182,14 +182,14 @@ function _precomputed_dense_reduction(projection, source_order; max_cached_basis
     )
 end
 
-function _project_lower_numerator(projection, numerator, order)
+function _project_single_numerator(projection, numerator, order, max_cached_basis_order)
     order in pole_orders(cohomology_quotient(projection.fe)) ||
         throw(ArgumentError("source pole order is outside the cohomology quotient"))
     PR = projection.polynomial_ring_at_precision
     if parent(numerator) !== PR
         numerator = liftCoefficients(projection.ring, PR, numerator, false)
     end
-    return _project_numerators!(projection, [numerator], order, order)
+    return _project_numerators!(projection, [numerator], order, max_cached_basis_order)
 end
 
 function _project_numerator(T, numerator, ev, R, VS, vars_reversed)
@@ -337,10 +337,17 @@ function dense_reduce(
     _validate_dense_numerator_degree(numerator, degree)
     cache[degree] == reduction.source_exponents ||
         throw(ArgumentError("the projection cache must match the source monomial layout"))
-    for exponent in reduction.source_exponents
-        _validate_projection_exponent_length(exponent, cache.n)
-    end
+    _validate_projection_columns(reduction, cache.n)
     return _project_precomputed_numerator(reduction, numerator)
+end
+
+function _validate_projection_columns(reduction::PrecomputedDenseReduction, n)
+    length(reduction.column_exponents) == ncols(reduction.matrix) ||
+        throw(ArgumentError("the projection matrix must match the column exponent layout"))
+    for exponent in reduction.column_exponents
+        _validate_projection_exponent_length(exponent, n)
+    end
+    return nothing
 end
 
 function _frobenius_column_scale_exponents(fe::ZetaFrontend, p, N_m, Basis)
@@ -395,6 +402,7 @@ function compute_frobenius_matrix(
 )
     source_order = 0
     highest_lower_order = 0
+    source_count = 0
     for i in eachindex(Reductions)
         iszero(N_m[Basis[i][2]]) && continue
         for (numerator, order) in Reductions[i]
@@ -402,11 +410,16 @@ function compute_frobenius_matrix(
             if order > source_order
                 highest_lower_order = source_order
                 source_order = Int(order)
+                source_count = 1
+            elseif order == source_order
+                source_count += 1
             elseif highest_lower_order < order < source_order
                 highest_lower_order = Int(order)
             end
         end
     end
+    P = cohomology_quotient(fe)
+    rows = sum(m -> length(basis_by_order[m]), pole_orders(P))
     if iszero(source_order)
         base_modulus = BigInt(p)^M
         scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
@@ -415,13 +428,17 @@ function compute_frobenius_matrix(
             iszero(N_m[Basis[i][2]]) && continue
             _frobenius_output_ring(p, base_modulus, scale_exponents[i])
         end
-        rows = sum(m -> length(basis_by_order[m]), pole_orders(cohomology_quotient(fe)))
         return zero_matrix(output_ring, rows, length(Reductions))
     end
     basis_inverses = iszero(highest_lower_order) ? nothing : Dict{Int,MatElem}()
     projection =
         _cohomology_projection_context(fe, basis_by_order, M, params, cache; basis_inverses)
-    reduction = if 0 < params.verbose
+    terminal_only = source_order == terminal_pole_order(P) && iszero(highest_lower_order)
+    direct_projection =
+        source_count == 1 && (!terminal_only || params.dense_reduction !== nothing)
+    reduction = if direct_projection
+        nothing
+    elseif 0 < params.verbose
         println("Computing T matrix...")
         @time _precomputed_dense_reduction(
             projection,
@@ -435,11 +452,12 @@ function compute_frobenius_matrix(
             max_cached_basis_order = highest_lower_order,
         )
     end
-    (9 < params.verbose) && println("T matrix is $(reduction.matrix)")
+    (9 < params.verbose && reduction !== nothing) &&
+        println("T matrix is $(reduction.matrix)")
     project(numerator, order) =
-        order == reduction.source_order ?
+        reduction !== nothing && order == source_order ?
         _project_precomputed_numerator(reduction, numerator) :
-        _project_lower_numerator(projection, numerator, order)
+        _project_single_numerator(projection, numerator, order, highest_lower_order)
     return _assemble_frobenius_matrix(
         fe,
         p,
@@ -448,7 +466,7 @@ function compute_frobenius_matrix(
         Basis,
         params,
         projection.ring,
-        _projection_rows(reduction),
+        rows,
         project,
     )
 end
@@ -500,6 +518,7 @@ function compute_frobenius_matrix(
     cache,
 )
     _check_projection_model(reduction, fe)
+    _validate_projection_columns(reduction, nvars(parent(polynomial(fe))))
     function project(numerator, order)
         _check_projection_order(reduction, order)
         return _project_precomputed_numerator(reduction, numerator)

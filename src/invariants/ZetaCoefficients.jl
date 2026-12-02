@@ -63,6 +63,22 @@ function _maximum_frobenius_source_order(fe, Basis, N_m, P)
     return maximum_order
 end
 
+struct _RequestedRelativePrecision{T<:AbstractVector}
+    values::T
+end
+
+function _dense_handoff_basis(f, P, params)
+    degrees = _add_basis_cache_degrees!(Int[], P, P.d)
+    cache = PolyExpCache(P.n + 1, params.termorder, degrees, ())
+    basis = compute_monomial_bases(f, P, params, cache)
+    basis === nothing && return nothing, nothing, cache
+    flat_basis = Any[
+        [monomial, order] for (order, monomials) in zip(pole_orders(P), basis) for
+        monomial in monomials
+    ]
+    return basis, flat_basis, cache
+end
+
 """
     zeta_coefficients(fe::ZetaFrontend; ...)
 
@@ -240,8 +256,6 @@ function zeta_coefficients(
             P;
             context,
         )
-        basis_S = Int[]
-        cache = PolyExpCache(n+1, termorder, _add_basis_cache_degrees!(Int[], P, d), ())
     end
 
     (0 < verbose) && println("p = $p")
@@ -251,7 +265,7 @@ function zeta_coefficients(
         basis, Basis =
             get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
     else
-        basis = compute_monomial_bases(f, P, basis_params, cache)
+        basis, Basis, cache = _dense_handoff_basis(f, P, basis_params)
         if basis === nothing
             check_smoothness(f) && throw(
                 ArgumentError("cannot compute a cohomology basis for the dense handoff"),
@@ -259,15 +273,19 @@ function zeta_coefficients(
             changef && return false
             throw(ArgumentError("f is not smooth"))
         end
-        Basis = Any[
-            [monomial, m] for (i, m) in enumerate(pole_orders(P)) for monomial in basis[i]
-        ]
     end
 
     #println("Basis of cohomology is $Basis")
     (9 < verbose) && println("Basis of cohomology is $Basis")
 
-    if precision_info !== nothing
+    if precision_info isa _RequestedRelativePrecision
+        (hodge_polygon, r_m, N_m, M) = precision_information_max_auto_r_m(
+            f,
+            precision_info.values;
+            basis = Basis,
+            verbose,
+        )
+    elseif precision_info !== nothing
         (hodge_polygon, r_m, N_m, M) = precision_info
     elseif fe isa ProjectiveHypersurface
         (hodge_polygon, r_m, N_m, M) = calculate_precision_information(fe, Basis, verbose)
@@ -479,9 +497,11 @@ This polynomial convenience method wraps ``f`` in a ``ProjectiveHypersurface``
 and forwards the options to the frontend method. For descriptions of its keyword
 options, see [`zeta_coefficients`](@ref). The returned vector contains
 the coefficients of the middle-cohomology L-polynomial in descending powers of
-``T``, as `ZZRingElem`s, with constant coefficient `1` last. If the polynomial
-is not smooth, this method returns `false`. Explicit precision keywords are
-not supported for projective hypersurfaces.
+``T``, as `ZZRingElem`s, with constant coefficient `1` last. A nonsmooth
+polynomial generally yields `false`. An explicit dense handoff with
+`changef=false` raises `ArgumentError` when the defining model fails its
+smoothness check. See the frontend method for the handling of `changef` and
+the supported precision options.
 
 ### Examples
 
@@ -662,8 +682,10 @@ Compute the zeta coefficients for the hypersurface defined by ``f``, using ``r``
 as a requested relative ``p``-adic precision for the Frobenius matrix. This
 scalar overload applies the same request to every Hodge-filtered piece. The
 intermediate Frobenius matrix, or the returned matrix when `givefrobmat=true`,
-is computed to at least that relative precision and may use greater precision
-when needed for the zeta coefficients to be correct.
+is computed to at least that relative precision for proven algorithms and may
+use greater precision when needed for the zeta coefficients to be correct.
+For an experimental algorithm, including an explicit dense handoff, the request
+sets the working precision calculation. The resulting accuracy is uncertified.
 
 - `f`: homogeneous polynomial over a finite field.
 - `r`: requested relative precision, repeated across the Hodge-filtered pieces.
@@ -672,7 +694,8 @@ when needed for the zeta coefficients to be correct.
 - `kwargs...`: keywords forwarded to [`zeta_coefficients`](@ref).
 
 Returns the descending `ZZRingElem` coefficient vector, or `false` when no
-smooth model is found.
+smooth model is found. An explicit dense handoff with `changef=false` raises
+`ArgumentError` when the defining model fails its smoothness check.
 
 ### Examples
 
@@ -723,9 +746,11 @@ Vector-precision overload of [`zeta_coefficients_with_precision`](@ref).
 `r_m` gives one requested relative precision for the Frobenius matrix on each
 Hodge-filtered piece and must have the length required by the basis. The
 intermediate Frobenius matrix, or the returned matrix when `givefrobmat=true`,
-is computed to at least each requested relative precision and may use greater
-precision when needed for the zeta coefficients to be correct. The return value
-and other keywords are the same as for the scalar overload.
+is computed to at least each requested relative precision for proven algorithms
+and may use greater precision when needed for the zeta coefficients to be
+correct. For an experimental algorithm, including an explicit dense handoff,
+the requests set the working precision calculation. The resulting accuracy is
+uncertified. The return value and other keywords match the scalar overload.
 
 ### Examples
 
@@ -741,20 +766,17 @@ function zeta_coefficients_with_precision(
     r::AbstractVector;
     basis = nothing,
     verbose = 0,
+    handoff_pole_order = nothing,
     kwargs...,
 )
-    precision_info = precision_information_max_auto_r_m(
-        polynomial(fe),
-        r;
-        basis = basis,
-        verbose = verbose,
-    )
-    return zeta_coefficients(
-        fe;
-        precision_info = precision_info,
-        verbose = verbose,
-        kwargs...,
-    )
+    use_handoff_basis =
+        fe isa ProjectiveHypersurface && handoff_pole_order !== nothing && basis === nothing
+    precision_info = if use_handoff_basis
+        _RequestedRelativePrecision(r)
+    else
+        precision_information_max_auto_r_m(polynomial(fe), r; basis, verbose)
+    end
+    return zeta_coefficients(fe; precision_info, verbose, handoff_pole_order, kwargs...)
 end
 
 function zeta_coefficients_with_precision(

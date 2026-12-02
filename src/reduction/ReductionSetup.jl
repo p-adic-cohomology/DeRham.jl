@@ -22,8 +22,8 @@ Every order is at most `m_src`, and `terminal_order <= m_tgt <= m_src`.
 The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
 `terminal_order`. The cache supplies AKR relations for the steps above
 `m_tgt` required by nonzero input and must match the working model and variable
-selection. When every nonzero term is at or below `m_tgt`, the cache may be
-`nothing`.
+selection. A per-pole cache must also use `params.termorder`. When every
+nonzero term is at or below `m_tgt`, the cache may be `nothing`.
 The input is consumed once. The result groups numerators by
 ascending pole order.
 Input at or below the target contributes to the numerator at its own order.

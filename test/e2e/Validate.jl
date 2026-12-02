@@ -1,6 +1,3 @@
-# Validate.jl — validates the entire combined example + execution-record
-# catalogue before any selected case runs. Cheap: no Oscar objects are built
-# and no zeta computation happens here (see executors/ZetaCoefficients.jl).
 # Errors are aggregated across the whole catalogue and reported together,
 # each tagged with its source file and record/example id, rather than
 # failing on the first problem found.
@@ -40,6 +37,42 @@ function _canonical_priming_option(key::String, value)
     return value
 end
 
+"""
+Classify an explicit projective handoff for priming. Above the terminal order,
+a maximum Frobenius source pole is divisible by the characteristic. Candidate
+maxima are checked against the bound from the dense basis and series precision.
+"""
+function _priming_handoff_route(record, example)
+    handoff_order = get(record.parameters, "handoff_pole_order", nothing)
+    handoff_order === nothing && return nothing
+    Common.validate_geometry(example, record.type)
+    p = Common.resolve_prime(example, record)
+    n = length(example.variety["model"]["vars"]) - 1
+    if handoff_order > n && !iszero(rem(handoff_order, p))
+        return :controlled_to_dense
+    end
+
+    f = Common.build_input(example, record)
+    fe = DeRham.ProjectiveHypersurface(f)
+    P = DeRham.cohomology_quotient(fe)
+    termorder = Symbol(get(record.parameters, "termorder", "invlex"))
+    _, basis, _ = DeRham._dense_handoff_basis(f, P, (; termorder, verbose = 0))
+    basis === nothing &&
+        throw(ArgumentError("cannot compute a cohomology basis for the dense handoff"))
+
+    requested = get(record.parameters, "relative_precision", nothing)
+    _, _, series_precision, _ = if requested === nothing
+        DeRham.calculate_precision_information(fe, basis)
+    else
+        r_m = requested isa Integer ? fill(Int(requested), n) : Int.(requested)
+        DeRham.precision_information_max_auto_r_m(f, r_m; basis)
+    end
+    source_order = DeRham._maximum_frobenius_source_order(fe, basis, series_precision, P)
+    handoff_order <= source_order ||
+        throw(ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"))
+    return handoff_order == source_order ? :dense_only : :controlled_to_dense
+end
+
 function priming_configuration_key(record::ExecutionRecord, example::ExampleCase)
     parameters = record.parameters
     include_cutoff =
@@ -55,7 +88,8 @@ function priming_configuration_key(record::ExecutionRecord, example::ExampleCase
             get(parameters, key, default),
         ) for (key, default) in PRIMING_CODE_PATH_DEFAULTS
     )
-    return (Int(example.variety["dim"]), options)
+    route = _priming_handoff_route(record, example)
+    return (Int(example.variety["dim"]), (options..., "handoff_route" => route))
 end
 
 function _priming_configuration_label(key)
@@ -117,25 +151,26 @@ function priming_coverage_errors(
     records::Vector{ExecutionRecord},
     config::CatalogueConfig,
 )
-    records_by_name = Dict(record.name => record for record in records)
+    priming_names = Set(config.priming_records)
     primed_configurations = Set{Any}()
-    for name in config.priming_records
-        record = get(records_by_name, name, nothing)
-        record === nothing && continue
-        example = get(catalogue.examples, record.example, nothing)
-        example === nothing && continue
-        push!(primed_configurations, priming_configuration_key(record, example))
-    end
-
     configurations = Dict{Any,Vector{ExecutionRecord}}()
+    errors = String[]
     for record in records
         example = get(catalogue.examples, record.example, nothing)
         example === nothing && continue
-        key = priming_configuration_key(record, example)
+        key = try
+            priming_configuration_key(record, example)
+        catch e
+            push!(
+                errors,
+                "$(record.source_path) (record $(repr(record.name))): cannot determine the priming configuration: $(sprint(showerror, e))",
+            )
+            continue
+        end
+        record.name in priming_names && push!(primed_configurations, key)
         push!(get!(configurations, key, ExecutionRecord[]), record)
     end
 
-    errors = String[]
     for key in sort!(collect(keys(configurations)); by = repr)
         cheapest =
             first(sort(configurations[key]; by = record -> (record.runtime, record.name)))

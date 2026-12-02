@@ -346,6 +346,22 @@ end
     context =
         DeRham._prepare_akr_reduction_context(3, 2, 1, S, f, nothing, 2, cache, params)
     no_cache = merge(context, (; picache = nothing))
+    for mismatched_cache in (
+        DeRham.PolyExpCache(2, :lex),
+        DeRham.PolyExpCache(2, :invlex; vars_reversed = true),
+    )
+        @test_throws ArgumentError("AKR exponent cache must match the reduction term order") DeRham._prepare_akr_reduction_context(
+            3,
+            2,
+            1,
+            S,
+            f,
+            nothing,
+            2,
+            mismatched_cache,
+            params,
+        )
+    end
     for strategy in
         (DeRham.AKRNaiveDenseReduction(), DeRham.AKRLevelByLevelDenseReduction())
         @test_throws ArgumentError("AKR relation cache is missing pole order 2") DeRham.dense_reduce(
@@ -397,6 +413,25 @@ end
             target_order = 2,
         ) == [[[f, 2]]]
         @test isempty(first_stage_cache.exp_vec_pieces)
+    end
+end
+
+@testset "AKR cutoff cache matches the working modulus" begin
+    ring, _ = residue_ring(ZZ, 25)
+    _, (x, y, z) = polynomial_ring(ring, ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    picache = DeRham._build_akr_relation_table(f, 5, 1)
+    context =
+        (; S = 0:2, f, p = 5, picache, params = DeRham.default_params(), terminal_order = 2)
+    for strategy in
+        (DeRham.AKRNaiveDenseReduction(), DeRham.AKRLevelByLevelDenseReduction())
+        @test_throws ArgumentError("AKR relations must match the working modulus") DeRham.dense_reduce(
+            strategy,
+            [(5x^6, 3)],
+            3,
+            2,
+            context,
+        )
     end
 end
 

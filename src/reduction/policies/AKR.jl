@@ -622,6 +622,8 @@ function _build_akr_picache(
             always_use_bigints = params.always_use_bigints,
         )
     end
+    cache.termorder == params.termorder && !cache.vars_reversed ||
+        throw(ArgumentError("AKR exponent cache must match the reduction term order"))
     R = base_ring(parent(f))
     matrix_type =
         pseudoInverseMat === nothing ? Oscar.dense_matrix_type(R) : typeof(pseudoInverseMat)
@@ -941,6 +943,8 @@ end
 function _validate_akr_cache(picache::_AKRRelationTable, context, P)
     model = picache.model
     _check_akr_cache_model(model.polynomial, model.prime, context.f, context.p)
+    picache.modulus == BigInt(modulus(base_ring(parent(context.f)))) ||
+        throw(ArgumentError("AKR relations must match the working modulus"))
     _akr_cutoff_eligible(P.n, P.d, context.S, context.p) ||
         throw(ArgumentError("AKR cutoff relations require all projective variables"))
     return nothing

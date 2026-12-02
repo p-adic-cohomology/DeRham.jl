@@ -15,12 +15,20 @@ end
         dense_reduction = :akr,
         handoff_pole_order = 10,
     )
+    @test DeRham.zeta_coefficients(f; options..., changef = true) === false
+    @test DeRham.zeta_coefficients_with_precision(f, 1; options..., changef = true) ===
+          false
     @test_throws ArgumentError("f is not smooth") DeRham.zeta_coefficients(
         f;
         options...,
         changef = false,
     )
-    @test DeRham.zeta_coefficients(f; options..., changef = true) === false
+    @test_throws ArgumentError("f is not smooth") DeRham.zeta_coefficients_with_precision(
+        f,
+        1;
+        options...,
+        changef = false,
+    )
 end
 
 @testset "AKR plane curve known output" begin
@@ -80,13 +88,18 @@ end
 end
 
 @testset "handoff order is bounded before cache construction" begin
-    curve = DeRham.fermat_hypersurface(3, 3, 2)
-    @test_throws ArgumentError DeRham.zeta_coefficients(
-        curve;
+    options = (;
+        S = Int[],
         algorithm = :depthfirst,
         dense_reduction = :akr,
         handoff_pole_order = typemax(Int),
     )
+    message = ArgumentError("handoff_pole_order exceeds the Frobenius source pole order")
+    curve = DeRham.fermat_hypersurface(3, 3, 2)
+    @test_throws message DeRham.zeta_coefficients(curve; options...)
+
+    _, (x, y, z) = polynomial_ring(ZZ, ["x", "y", "z"])
+    @test_throws message DeRham.zeta_coefficients(x^3 + y^3 + z^3, 2; options...)
 end
 
 @testset "maximum handoff skips the controlled model" begin
@@ -101,6 +114,15 @@ end
         handoff_pole_order = 10,
         changef = false,
         precision_info,
+    ) == BigInt[2, 0, 1]
+    @test DeRham.zeta_coefficients_with_precision(
+        f,
+        2;
+        S = Int[],
+        algorithm = :depthfirst,
+        dense_reduction = :akr,
+        handoff_pole_order = 12,
+        changef = false,
     ) == BigInt[2, 0, 1]
 end
 
@@ -714,6 +736,22 @@ end
     @test size(output) == (2, 2)
     @test modulus(base_ring(output)) == 25
     @test iszero(output)
+
+    mixed = DeRham.compute_frobenius_matrix(
+        fe,
+        5,
+        [0, 1],
+        [empty(first(reductions)), [(one(lift_ring), 1)]],
+        basis,
+        basis_by_order,
+        1,
+        params,
+        cache,
+    )
+    @test size(mixed) == (2, 2)
+    @test modulus(base_ring(mixed)) == 5
+    @test [lift(ZZ, mixed[row, column]) for row = 1:2, column = 1:2] == [0 1; 0 0]
+
     @test_throws r"Frobenius precision must be positive" DeRham.compute_frobenius_matrix(
         fe,
         5,

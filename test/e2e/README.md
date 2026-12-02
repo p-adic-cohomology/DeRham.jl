@@ -239,7 +239,11 @@ counts as `default` in the key even when it selects VarByVar at runtime, as it
 can for a projective hypersurface with `S=[n]`. Executors share the compiled pipeline
 for a dimension and option set, so executor type does not split configurations.
 Integer `k` values are keyed by type, so `k=1` and `k=2` share a configuration
-while an absent `k` remains distinct. The handoff pole order and `S` do not
+while an absent `k` remains distinct. An explicit handoff keys the resolved
+route. Orders below the maximum source pole share the controlled-to-dense
+route, while a handoff at the maximum has a separate dense-only configuration.
+When the order can equal the maximum, catalogue validation computes the bound
+from the same dense basis and series precision as the frontend. `S` does not
 split configurations.
 
 When adding a record, check whether it creates a configuration that needs
@@ -306,13 +310,6 @@ earlier measurement and moves it into `full`. Records without a measurement
 retain their existing declaration. Seventeen formerly CI-eligible records cross
 the unchanged 30-second CI threshold into `full`.
 
-The five dense handoff declarations use the harness's post-priming
-`actual_runtime` on the shared host with Julia 1.13.2. The timing pass
-completed the fixed priming set in 121.410 seconds before measuring
-each record. The source was `624e10d` with diff `789f7c41` applied.
-Apply-fixes bead `dr-xa678` records the command, full source fingerprint,
-and log.
-
 The smoke pair `double_cover_conic_nonsplit_p3` and
 `double_cover_conic_split_p3` declares 14.574 and 12.009 seconds from the
 loaded-host presubmit run on source `87c4af3`. This replaces their older CI
@@ -325,10 +322,9 @@ tests: a broad CI prefix can hide substantial compilation cost. Slower files
 remain in CI/full and are available individually through `--unit=<file>`.
 The complete smoke-plus-unit budget is checked in every presubmit run.
 
-The sparse AKR integration remeasured the 20 AKR and dense handoff records
-on source `52a660c` with stock Julia 1.13.2 on the shared development host.
-The configured fixed priming set took 108.143 seconds. A separate
-measurement pass in the same process checked each affected record once,
-including the records used to prime its compiled configuration. The
-declarations use the harness's post-priming `actual_runtime` rounded to
-milliseconds. Work item `dr-p22w0` records the command and raw log.
+The 20 AKR and dense handoff declarations use the harness's post-priming
+`actual_runtime` from Julia 1.13.2 on the shared development host. The timing
+run used `b806eba` with diff `085a729f0dc6` applied. The fixed priming set
+took 80.398 seconds. The measurement pass checked each affected record
+once, including the records used during priming. Apply-fixes bead `dr-mssdo`
+records the command, full source fingerprint, and log.

@@ -678,6 +678,38 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         actual_config = E2E.load_config(joinpath(e2e_root, "config.toml"))
         actual_catalogue = E2E.load_example_catalogue(e2e_root)
         actual_records = E2E.load_execution_records(e2e_root)
+        dense_example = actual_catalogue.examples["dense_handoff_fermat_p2"]
+        dense_parameters = Dict{String,Any}(
+            "algorithm" => "depthfirst",
+            "dense_reduction" => "akr_levelbylevel",
+            "relative_precision" => 2,
+        )
+        controlled_handoff = record(
+            "controlled_handoff",
+            0.1,
+            merge(dense_parameters, Dict("handoff_pole_order" => 3));
+            example = dense_example.id,
+        )
+        dense_only = record(
+            "dense_only",
+            0.1,
+            merge(dense_parameters, Dict("handoff_pole_order" => 12));
+            example = dense_example.id,
+        )
+        @test E2E._priming_handoff_route(controlled_handoff, dense_example) ===
+              :controlled_to_dense
+        @test E2E._priming_handoff_route(dense_only, dense_example) === :dense_only
+        for (primer, unprimed) in
+            ((controlled_handoff, dense_only), (dense_only, controlled_handoff))
+            route_config = E2E.CatalogueConfig(0.1, 0.25, Set{String}(), [primer.name])
+            route_errors = E2E.priming_coverage_errors(
+                actual_catalogue,
+                [primer, unprimed],
+                route_config,
+            )
+            @test occursin(repr(unprimed.name), only(route_errors))
+        end
+
         @test !isempty(actual_config.priming_records)
         @test isempty(
             E2E.priming_record_errors(actual_config.priming_records, actual_records),
