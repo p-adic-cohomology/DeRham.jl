@@ -49,8 +49,9 @@ end
     @test !changed
     @test model == f
     @test setup.lifted == u^3 + v^3 - w^3
-    @test setup.right_inverse isa DeRham._SparseJacobianRightInverse
-    @test akr_relation_identities_hold(setup.right_inverse, setup.lifted)
+    @test setup.right_inverse isa DeRham._AKRModelInverse
+    inverse = setup.right_inverse.inverse
+    @test akr_relation_identities_hold(inverse, setup.lifted)
     picache = DeRham._build_akr_picache(
         3,
         P.n,
@@ -62,7 +63,7 @@ end
         params,
         p,
     )
-    @test picache.relations === setup.right_inverse.relations
+    @test picache.relations === inverse.relations
     bigint_params = (; params.termorder, always_use_bigints = true)
     bigint_table = DeRham._build_akr_picache(
         3,
@@ -75,7 +76,7 @@ end
         bigint_params,
         p,
     )
-    @test bigint_table.relations === setup.right_inverse.relations
+    @test bigint_table.relations === inverse.relations
     bigint_map = DeRham._akr_reduction_map(bigint_table, 3, setup.lifted, params.termorder)
     @test eltype(bigint_map.factors) === BigInt
 
@@ -289,7 +290,7 @@ end
     _, (x, y, z) = polynomial_ring(R, ["x", "y", "z"])
     f = x^3 + y^3 + z^3
     params = DeRham.default_params()
-    inverse = DeRham._build_sparse_jacobian_right_inverse(f, p, M)
+    inverse = DeRham._build_akr_relation_table(f, p, M).model
     input = [
         (z^3 - 560 * y^3, 2),
         (27 * x^12 + 54 * y^12 + 81 * z^12, 5),
@@ -307,14 +308,24 @@ end
             @test DeRham._reducepoly_akr_levelbylevel(terms, 0:2, f, p, table, params) ==
                   result
         end
+        @test DeRham._reducepoly_akr_levelbylevel(
+            vcat([(one(f), 1)], input),
+            0:2,
+            f,
+            p,
+            table,
+            params;
+            target_order = 4,
+        ) == [[one(f), 1], [z^3 - 560y^3, 2], [-210x^6, 3], [90x^9 + 180y^9 + 270z^9, 4]]
         @test isempty(table.reduction_maps)
         @test isempty(table.rejected_maps)
         @test iszero(table.cached_map_bytes)
+        @test DeRham._reducepoly_akr_naive(input, 0:2, f, p, table, params) == expected
     end
 
-    transform(FT) = DeRham.reducetransform_akr_levelbylevel(
+    transform(FT) = DeRham._reducetransform_akr(
+        DeRham.AKRLevelByLevelDenseReduction(),
         FT,
-        nothing,
         0:2,
         f,
         inverse,
@@ -324,6 +335,105 @@ end
     )
     @test transform(Any[]) == []
     @test transform(Any[input, []]) == [expected, zero_result]
+end
+
+@testset "AKR per-pole cache covers the needed reduction steps" begin
+    ring, _ = residue_ring(ZZ, 4)
+    PR, (u, v) = polynomial_ring(ring, ["u", "v"])
+    f = u * v
+    cache = DeRham.PolyExpCache(2, :invlex)
+    params = DeRham.default_params()
+    S = 0:1
+    context =
+        DeRham._prepare_akr_reduction_context(3, 2, 1, S, f, nothing, 2, cache, params)
+    no_cache = merge(context, (; picache = nothing))
+    for mismatched_cache in (
+        DeRham.PolyExpCache(2, :lex),
+        DeRham.PolyExpCache(2, :invlex; vars_reversed = true),
+    )
+        @test_throws ArgumentError("AKR exponent cache must match the reduction term order") DeRham._prepare_akr_reduction_context(
+            3,
+            2,
+            1,
+            S,
+            f,
+            nothing,
+            2,
+            mismatched_cache,
+            params,
+        )
+    end
+    for strategy in
+        (DeRham.AKRNaiveDenseReduction(), DeRham.AKRLevelByLevelDenseReduction())
+        @test_throws ArgumentError("AKR relation cache is missing pole order 2") DeRham.dense_reduce(
+            strategy,
+            [(f^2, 3)],
+            3,
+            1,
+            context,
+        )
+        @test_throws ArgumentError("AKR relation cache is missing pole order 4") DeRham.dense_reduce(
+            strategy,
+            [(f^3, 4)],
+            4,
+            2,
+            context,
+        )
+        @test_throws ArgumentError("AKR relation cache is missing pole order 2") DeRham.dense_reduce(
+            strategy,
+            [(f, 2)],
+            2,
+            1,
+            no_cache,
+        )
+        @test DeRham.dense_reduce(
+            strategy,
+            [(zero(PR), 3), (one(PR), 1)],
+            3,
+            1,
+            no_cache,
+        ) == [[one(PR), 1]]
+        @test_throws r"above the source pole order" DeRham.dense_reduce(
+            strategy,
+            [(zero(PR), 3)],
+            2,
+            1,
+            no_cache,
+        )
+
+        first_stage_cache = DeRham.PolyExpCache(2, :invlex)
+        @test DeRham._reducetransform_akr(
+            strategy,
+            Any[[(zero(PR), 4), (f, 2)]],
+            S,
+            f,
+            nothing,
+            2,
+            first_stage_cache,
+            params;
+            target_order = 2,
+        ) == [[[f, 2]]]
+        @test isempty(first_stage_cache.exp_vec_pieces)
+    end
+end
+
+@testset "AKR cutoff cache matches the working modulus" begin
+    ring, _ = residue_ring(ZZ, 25)
+    _, (x, y, z) = polynomial_ring(ring, ["x", "y", "z"])
+    f = x^3 + y^3 + z^3
+    picache = DeRham._build_akr_relation_table(f, 5, 1)
+    context =
+        (; S = 0:2, f, p = 5, picache, params = DeRham.default_params(), terminal_order = 2)
+    for strategy in
+        (DeRham.AKRNaiveDenseReduction(), DeRham.AKRLevelByLevelDenseReduction())
+        @test_throws ArgumentError("AKR relations must match the working modulus") DeRham.dense_reduce(
+            strategy,
+            [(5x^6, 3)],
+            3,
+            2,
+            context,
+        )
+    end
 end
 
 @testset "AKR uncached cutoff reduction" begin
@@ -347,8 +457,9 @@ end
         ),
     )
 
+    model = DeRham._AKRModelInverse(f, BigInt(p), inverse)
     for always_use_bigints in (false, true), termorder in (:lex, :neglex, :invlex)
-        table = DeRham._AKRRelationTable(inverse, always_use_bigints)
+        table = DeRham._AKRRelationTable(model, always_use_bigints)
         params = (; termorder)
         map = DeRham._akr_reduction_map(table, m, f, termorder)
         bytes = map_bytes(map)
@@ -395,20 +506,76 @@ end
 
 @testset "AKR partial-variable fallback" begin
     p = 2
-    coefficient_ring, = residue_ring(ZZ, p)
-    _, (x, y, z) = polynomial_ring(coefficient_ring, ["x", "y", "z"])
+    _, (x, y, z) = polynomial_ring(GF(p), ["x", "y", "z"])
     f = x^3 + y^3 + z^3
+    coefficient_ring, = residue_ring(ZZ, p)
+    precision_poly, (u, _, w) = polynomial_ring(coefficient_ring, ["x", "y", "z"])
     n = 2
     d = 3
     S = [0, 1]
     params = DeRham.default_params()
-    cache = DeRham.controlled_reduction_cache(n, d, S, params)
-    l = d * n - n + d - length(S)
-    pseudo_inverse = DeRham.pseudo_inverse_controlled_lifted(f, S, l, 1, params, cache)
-    picache = DeRham._build_akr_picache(n, n, d, S, f, pseudo_inverse, cache, params, p)
+    quotient = DeRham.HypersurfaceQuotient(n, d)
+    cache = DeRham.controlled_reduction_cache(n, d, S, params, quotient)
+    _, model, setup = DeRham._find_reduction_model(
+        Val(:akr_naive),
+        f,
+        quotient,
+        p,
+        1,
+        S,
+        params,
+        false,
+        cache,
+        precision_poly,
+    )
+    lifted = DeRham.liftCoefficients(coefficient_ring, precision_poly, model)
+    pseudo_inverse = setup.right_inverse
+    terminal_cache =
+        DeRham._build_akr_picache(n, n, d, S, lifted, pseudo_inverse, cache, params, p)
+    @test terminal_cache === nothing
 
-    @test !(picache isa DeRham._AKRRelationTable)
+    m = n + 1
+    picache =
+        DeRham._build_akr_picache(m, n, d, S, lifted, pseudo_inverse, cache, params, p)
+    @test picache isa AbstractVector
     @test picache[n] === pseudo_inverse
+    numerator = DeRham.polynomial_to_vector(u*w^5, n + 1, params.termorder)
+    expected = DeRham.polynomial_to_vector(u*w^2, n + 1, params.termorder)
+    @test DeRham._reduce_akr_level(numerator, m, lifted, picache, params, S) == expected
+
+    context = (; S, f = lifted, p, picache, params, terminal_order = n)
+    strategy = DeRham.AKRLevelByLevelDenseReduction()
+    input = [(u*w^5, m)]
+    @test DeRham.dense_reduce(strategy, input, m, n, context) == [[u*w^2, n]]
+    @test_throws r"AKR relations must match the defining model" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        merge(context, (; f = lifted + u^d)),
+    )
+    @test_throws r"AKR relations must match the selected variables" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        merge(context, (; S = [0, 2])),
+    )
+    @test_throws r"AKR relations must match the term order" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        merge(context, (; params = (; termorder = :lex))),
+    )
+    Oscar.setcoeff!(lifted, [d, 0, 0], coefficient_ring(2))
+    @test_throws r"AKR relations must match the defining model" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        context,
+    )
 end
 
 @testset "AKR interleaved cofactor blocks" begin

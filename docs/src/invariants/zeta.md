@@ -30,10 +30,12 @@ nonsmooth hypersurface currently produces `false`.
 ## API
 
 The relative precision passed to `DeRham.zeta_coefficients_with_precision` is
-the requested relative precision of the Frobenius matrix. The intermediate
-Frobenius matrix, or the returned matrix when `givefrobmat=true`, is computed to
-at least that precision on each Hodge-filtered piece and may use greater
-precision when needed for the zeta coefficients to be correct.
+the requested relative precision of the Frobenius matrix. With a proven
+algorithm, the intermediate matrix, or the returned matrix when
+`givefrobmat=true`, meets at least that precision on each Hodge-filtered piece.
+The computation may use greater precision to recover the zeta coefficients.
+See [Dense reduction handoff](@ref) for the precision status of the
+experimental options.
 
 ```@docs
 DeRham.zeta_coefficients

@@ -23,6 +23,7 @@ using Oscar:
     data,
     derivative,
     divexact,
+    elem_type,
     euler_phi,
     evaluate,
     exponent_vector,
@@ -186,6 +187,11 @@ public fermat_hypersurface,
     normalized_tate_twist,
     ibm_lattice_correction,
     pregen_default_context,
-    sqrt_linear_recurrence!
+    sqrt_linear_recurrence!,
+    AbstractDenseReduction,
+    dense_reduce,
+    PrecomputedDenseReduction,
+    AKRNaiveDenseReduction,
+    AKRLevelByLevelDenseReduction
 
 end

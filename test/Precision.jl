@@ -473,6 +473,17 @@ function test_certified_series_precision()
             DeRham.zeta_coefficients_with_precision(f, relative_precision)
         @test automatic_coefficients[1] == p^3
         @test automatic_coefficients[end] == 1
+        if p == 3
+            @test_throws ArgumentError(
+                "handoff_pole_order exceeds the Frobenius source pole order",
+            ) DeRham.zeta_coefficients_with_precision(
+                f,
+                relative_precision;
+                S = [3],
+                dense_reduction = :akr,
+                handoff_pole_order = typemax(Int),
+            )
+        end
 
         cutoffs = [
             DeRham._ibm_certified_tail_cutoff(
@@ -571,6 +582,25 @@ function test_certified_series_precision()
     zero_relative_request = zeros(Int, 2)
     elliptic_zero_frobenius =
         DeRham.frobenius_matrix_with_precision(elliptic_curve, zero_relative_request)
+    @test DeRham.frobenius_matrix_with_precision(
+        elliptic_curve,
+        0;
+        dense_reduction = nothing,
+        handoff_pole_order = nothing,
+    ) == elliptic_zero_frobenius
+    for request in (0, zero_relative_request)
+        for options in (
+            (; dense_reduction = :akr),
+            (; handoff_pole_order = 2),
+            (; dense_reduction = :akr, handoff_pole_order = typemax(Int)),
+        )
+            @test_throws r"all-zero relative precision" DeRham.frobenius_matrix_with_precision(
+                elliptic_curve,
+                request;
+                options...,
+            )
+        end
+    end
     elliptic_column_offsets = [1, 0]
     elliptic_column_precisions = BigInt[
         BigInt(elliptic_p)^(

@@ -1,4 +1,113 @@
 
+function _split_frobenius_at_handoff(FT, handoff_order)
+    controlled = similar(FT)
+    preserved = similar(FT)
+    for i in eachindex(FT)
+        controlled[i] = [term for term in FT[i] if Int(term[2]) > handoff_order]
+        preserved[i] = [term for term in FT[i] if Int(term[2]) <= handoff_order]
+    end
+    return controlled, preserved
+end
+
+function _reduce_handoff_terms!(
+    reductions,
+    method::Symbol,
+    handoff_order,
+    f,
+    P,
+    pseudoInverseMat,
+    p,
+    cache,
+    params,
+)
+    terminal_order = terminal_pole_order(P)
+    dense_strategy = _dense_reduction_strategy(method)
+    reduction_context = _prepare_dense_handoff_context(
+        dense_strategy,
+        reductions,
+        handoff_order,
+        f,
+        P,
+        pseudoInverseMat,
+        p,
+        cache,
+        params,
+    )
+    for i in eachindex(reductions)
+        reductions[i] = dense_reduce(
+            dense_strategy,
+            reductions[i],
+            handoff_order,
+            terminal_order,
+            reduction_context,
+        )
+    end
+    return reductions
+end
+
+function _reduce_frobenius_transform(
+    FT,
+    N_m,
+    f,
+    fe,
+    right_inverse,
+    p,
+    params,
+    cache,
+    context,
+    setup::ReductionSetup,
+)
+    P = cohomology_quotient(fe)
+    handoff_order = setup.handoff_pole_order
+    preserved = nothing
+    dense_only = setup.policy === :dense_handoff
+    if handoff_order !== nothing && !dense_only
+        max_source_order = _highest_akr_pole_order(FT, terminal_pole_order(P))
+        handoff_order <= max_source_order || throw(
+            ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
+        )
+        if _akr_preset_dense_method(setup.policy) === nothing
+            FT, preserved = _split_frobenius_at_handoff(FT, handoff_order)
+        end
+    end
+
+    if dense_only
+        reductions = copy(FT)
+    else
+        reductions = reducetransform(
+            FT,
+            N_m,
+            setup.S,
+            f,
+            P,
+            fe,
+            right_inverse,
+            p,
+            params,
+            cache,
+            context;
+            setup,
+        )
+        if preserved !== nothing
+            for i in eachindex(reductions)
+                append!(reductions[i], preserved[i])
+            end
+        end
+    end
+    handoff_order === nothing && return reductions
+    return _reduce_handoff_terms!(
+        reductions,
+        setup.dense_reduction,
+        handoff_order,
+        f,
+        P,
+        right_inverse,
+        p,
+        cache,
+        params,
+    )
+end
+
 function reducetransform(
     FT,
     N_m,
@@ -23,8 +132,11 @@ function reducetransform(
             always_use_bigints = params.always_use_bigints,
             fastevaluation = params.fastevaluation,
             context = context,
+            dense_reduction = params.dense_reduction,
+            handoff_pole_order = params.handoff_pole_order,
         )
     )
+    preset = _akr_preset_dense_method(setup.policy)
     if setup.policy == :pchunk
         reducetransform_pchunk(
             FT,
@@ -70,10 +182,18 @@ function reducetransform(
             fe,
             setup,
         )
-    elseif setup.policy == :akr || setup.policy == :akr_naive
-        reducetransform_akr_naive(FT, N_m, S, f, pseudoInverseMat, p, cache, params)
-    elseif setup.policy == :akr_levelbylevel
-        reducetransform_akr_levelbylevel(FT, N_m, S, f, pseudoInverseMat, p, cache, params)
+    elseif preset !== nothing
+        _reducetransform_akr(
+            _dense_reduction_strategy(preset),
+            FT,
+            S,
+            f,
+            pseudoInverseMat,
+            p,
+            cache,
+            params;
+            target_order = something(setup.handoff_pole_order, terminal_pole_order(P)),
+        )
     else
         println(setup.policy)
         throw(ArgumentError("Unsupported Algorithm: "))
@@ -200,7 +320,7 @@ function _matrix_reduction_runtime_factory(
         _configured_matrix_reduction_engine(
             execution_setup,
             fe,
-            P,
+            ReductionEngineGeometry(P, params),
             S,
             cache,
             params,
@@ -234,7 +354,7 @@ function _reducepoly_matrix_policy!(
             )
         end
     run_reduction_policy!(policy, runtime.engine, keys_by_order, directions, on_terminal)
-    return _finish_reduction_terminal_polynomial(fe, terminal_polynomial[], PR, S)
+    return _finish_reduction_terminal_polynomial(fe, terminal_polynomial[], PR, S, params)
 end
 
 function _reducetransform_matrix_policy(

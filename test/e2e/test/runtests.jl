@@ -1,9 +1,3 @@
-# test/e2e/test/runtests.jl — ordinary automated tests for the E2E harness
-# itself (selection, capability handling, and validation logic). These run
-# as part of the conventional test suite, independent of --workflow=/
-# --name=/--tag= selection of the E2E catalogue's own cases, and do not
-# execute any zeta_coefficients computation.
-
 using Test
 
 @testset "priming config validation" begin
@@ -563,6 +557,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             0.2,
             Dict{String,Any}(
                 "algorithm" => "default",
+                "dense_reduction" => nothing,
                 "linear_recurrence_algorithm" => "finitediff",
                 "sqrt_linear_recurrence_min_length" => nothing,
                 "fastevaluation" => true,
@@ -581,6 +576,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
 
         for (option, value) in (
             "algorithm" => "pchunk",
+            "dense_reduction" => "akr_levelbylevel",
             "linear_recurrence_algorithm" => "sqrt",
             "fastevaluation" => false,
             "changef" => false,
@@ -676,6 +672,108 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         actual_config = E2E.load_config(joinpath(e2e_root, "config.toml"))
         actual_catalogue = E2E.load_example_catalogue(e2e_root)
         actual_records = E2E.load_execution_records(e2e_root)
+        dense_example = actual_catalogue.examples["dense_handoff_fermat_p2"]
+        dense_parameters = Dict{String,Any}(
+            "algorithm" => "depthfirst",
+            "dense_reduction" => "akr",
+            "handoff_source_order" => 12,
+            "relative_precision" => 2,
+        )
+        controlled_handoff = record(
+            "controlled_handoff",
+            0.1,
+            merge(dense_parameters, Dict("handoff_pole_order" => 3));
+            example = dense_example.id,
+        )
+        dense_only = record(
+            "dense_only",
+            0.1,
+            merge(dense_parameters, Dict("handoff_pole_order" => 12));
+            example = dense_example.id,
+        )
+        terminal_handoff = record(
+            "terminal_handoff",
+            0.1,
+            merge(dense_parameters, Dict("handoff_pole_order" => 2));
+            example = dense_example.id,
+        )
+        alias_handoff = record(
+            "alias_handoff",
+            0.1,
+            merge(controlled_handoff.parameters, Dict("dense_reduction" => "akr_naive"));
+            example = dense_example.id,
+        )
+        @test E2E.priming_configuration_key(controlled_handoff, dense_example) ==
+              E2E.priming_configuration_key(alias_handoff, dense_example)
+        @test E2E._priming_handoff_route(controlled_handoff, dense_example) ===
+              :controlled_to_dense
+        @test E2E._priming_handoff_route(dense_only, dense_example) === :dense_only
+        for (primer, unprimed) in (
+            (controlled_handoff, dense_only),
+            (dense_only, controlled_handoff),
+            (terminal_handoff, controlled_handoff),
+        )
+            route_config = E2E.CatalogueConfig(0.1, 0.25, Set{String}(), [primer.name])
+            route_errors = E2E.priming_coverage_errors(
+                actual_catalogue,
+                [primer, unprimed],
+                route_config,
+            )
+            @test occursin(repr(unprimed.name), only(route_errors))
+        end
+
+        for (order, message) in (
+            (1, r"handoff_pole_order=1 is below the terminal pole order"),
+            (13, r"handoff_pole_order=13 exceeds handoff_source_order=12"),
+        )
+            invalid = record(
+                "invalid_handoff",
+                0.1,
+                merge(dense_parameters, Dict("handoff_pole_order" => order));
+                example = dense_example.id,
+            )
+            route_config = E2E.CatalogueConfig(0.1, 0.25, Set{String}(), [invalid.name])
+            @test_throws message E2E.validate_catalogue(
+                actual_catalogue,
+                [invalid],
+                route_config,
+            )
+        end
+
+        point_record = record(
+            "unsupported_point_counts_precision",
+            0.1,
+            merge(dense_only.parameters, Dict("k" => 1));
+            example = dense_example.id,
+            type = "point_counts",
+        )
+        route_config = E2E.CatalogueConfig(0.1, 0.25, Set{String}(), [point_record.name])
+        @test_throws r"relative_precision is unsupported for point_counts handoffs" E2E.validate_catalogue(
+            actual_catalogue,
+            [point_record],
+            route_config,
+        )
+
+        matrix_record = only(
+            filter(
+                r -> r.name == "akr_nonfermat_k3_p7_matrix_akr_levelbylevel",
+                actual_records,
+            ),
+        )
+        matrix_executor = E2E.EXECUTOR_REGISTRY[matrix_record.type]
+        matrix_input = E2E.Common.build_input(
+            actual_catalogue.examples[matrix_record.example],
+            matrix_record,
+        )
+        matrix_parameters = merge(
+            matrix_record.parameters,
+            Dict("handoff_pole_order" => 21, "handoff_source_order" => 35),
+        )
+        @test_throws r"handoff_source_order=35 must match the maximum Frobenius source pole order 21" matrix_executor.execute(
+            matrix_input,
+            matrix_parameters,
+        )
+
         @test !isempty(actual_config.priming_records)
         @test isempty(
             E2E.priming_record_errors(actual_config.priming_records, actual_records),
@@ -954,8 +1052,21 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         override = Dict("algorithm" => "akr", "algorithm_precision" => 12)
         @test E2E.validate_catalogue(catalogue, [record(; params = override)], config)["rec1"] ==
               BigInt[7, 1, 1]
+        handoff = Dict(
+            "algorithm" => "depthfirst",
+            "dense_reduction" => "akr",
+            "handoff_pole_order" => 3,
+            "handoff_source_order" => 21,
+            "relative_precision" => 1,
+        )
+        @test E2E.validate_catalogue(catalogue, [record(; params = handoff)], config)["rec1"] ==
+              BigInt[7, 1, 1]
         for (params, expected_message) in (
             (merge(override, Dict("algorithm" => "depthfirst")), r"only for AKR"),
+            (
+                merge(handoff, Dict("series_precision" => 1)),
+                r"only accept the AKR algorithm_precision override",
+            ),
             (merge(override, Dict("algorithm_precision" => 0)), r"must be positive"),
             (merge(override, Dict("algorithm_precision" => -1)), r"must be positive"),
             (
@@ -1120,6 +1231,68 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             @test isnothing(validate("shared", params))
             @test E2E.Common.parse_kwargs(params) ==
                   Dict{Symbol,Any}(:algorithm => Symbol(algorithm))
+        end
+        dense_parameters = Dict{String,Any}(
+            "dense_reduction" => "akr_levelbylevel",
+            "handoff_pole_order" => 3,
+            "handoff_source_order" => 12,
+        )
+        @test isnothing(validate("shared", dense_parameters))
+        @test E2E.Common.parse_kwargs(dense_parameters) == Dict{Symbol,Any}(
+            :dense_reduction => :akr_levelbylevel,
+            :handoff_pole_order => DeRham._DenseHandoffRequest(3, 12),
+        )
+        @test_throws r"execution record .*missing order.*: handoff_pole_order is required" validate(
+            "missing order",
+            Dict("algorithm" => "depthfirst", "dense_reduction" => "akr"),
+        )
+        @test_throws r"execution record .*missing method.*: handoff_pole_order requires dense_reduction" validate(
+            "missing method",
+            Dict{String,Any}(
+                "algorithm" => "depthfirst",
+                "handoff_pole_order" => 3,
+                "handoff_source_order" => 12,
+            ),
+        )
+        @test_throws r"execution record .*mismatched preset.*: algorithm=akr selects dense_reduction=akr_naive" validate(
+            "mismatched preset",
+            Dict("algorithm" => "akr", "dense_reduction" => "akr_levelbylevel"),
+        )
+        @test isnothing(
+            validate(
+                "matching preset",
+                Dict("algorithm" => "akr", "dense_reduction" => "akr_naive"),
+            ),
+        )
+        @test isnothing(
+            validate(
+                "implicit method",
+                Dict{String,Any}(
+                    "algorithm" => "akr",
+                    "handoff_pole_order" => 3,
+                    "handoff_source_order" => 12,
+                ),
+            ),
+        )
+        @test_throws r"requires a positive integer handoff_source_order" validate(
+            "missing source order",
+            Dict{String,Any}("algorithm" => "akr", "handoff_pole_order" => 3),
+        )
+        @test_throws r"handoff_source_order requires handoff_pole_order" validate(
+            "source order without handoff",
+            Dict("handoff_source_order" => 12),
+        )
+        for invalid_method in ("precomputed", 1, true)
+            @test_throws r"dense_reduction must be a string" validate(
+                "shared",
+                Dict{String,Any}("dense_reduction" => invalid_method),
+            )
+        end
+        for invalid_handoff in (true, 3.0, "3")
+            @test_throws r"handoff_pole_order must be an integer" validate(
+                "shared",
+                Dict{String,Any}("handoff_pole_order" => invalid_handoff),
+            )
         end
         @test_throws r"unknown parameter" validate(
             "shared",

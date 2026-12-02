@@ -40,3 +40,104 @@ In earlier runs, entry `(21, 1)` was 18 modulo 27 with level-by-level AKR and
 9 with default and chain-by-chain reduction. The original per-pole-order loop
 and the earlier cutoff loop both skipped the terminal-pole input. The original
 full-matrix calculation reached the time limit, leaving its entry unverified.
+
+## Dense reduction handoff
+
+Projective hypersurfaces also accept the experimental keywords
+`dense_reduction` and `handoff_pole_order`. The controlled policy reduces to the
+handoff order. Terms at or below the handoff bypass the controlled policy
+and join its output before the selected AKR method reduces to the terminal
+pole order. This dense stage uses all projective variables, regardless of
+the `S` used earlier, so it can use the cutoff path when the characteristic
+is coprime to the degree. Explicitly setting `handoff_pole_order` to the
+maximum source order selects the dense model setup and bypasses the controlled
+policy and its `S` validation. With both handoff keywords omitted, an AKR
+preset still validates `S` and uses it to select the cutoff or per-pole setup.
+If an explicit handoff finds a nonsmooth model, it raises
+`ArgumentError` with `changef=false` and returns `false` with `changef=true`.
+The per-pole dense fallback requires the partial derivatives to span the
+numerator space through the Jacobian reduction map. When the characteristic
+divides the degree, a smooth hypersurface can have a common projective zero
+of the partial derivatives outside the hypersurface. At a maximum handoff
+above the terminal order, model setup rejects this case with an
+`ArgumentError`. The final stage projects
+each numerator to cohomology at its actual pole order and adds the prescaled
+projections in the working ring. It then removes the common prescale from the
+combined Frobenius column. The handoff order ranges from the terminal pole
+order to the greatest pole order among the generated Frobenius source terms.
+Dense reduction projects the returned numerators directly and reuses basis
+inverses and cofactor monomials when multiple contributions visit the same
+pole order within one Frobenius matrix. The controlled-only path can
+precompute a projection matrix for the highest pole order.
+
+Both the scalar and vector overloads of [`frobenius_matrix_with_precision`](@ref)
+accept the dense handoff keywords when at least one Hodge-filtered piece
+requests positive relative precision. Any zero entry requires
+`p ≥ nvars(parent(f)) - 1`. An all-zero request requires both handoff
+keywords to be `nothing`. With an experimental reduction, the requested
+relative precision sets the working precision and the accuracy of the
+returned Frobenius matrix is uncertified.
+
+`dense_reduction` accepts `:akr_naive` or `:akr_levelbylevel`; `:akr` is an
+alias for `:akr_naive`. A controlled policy requires an explicit
+`handoff_pole_order` when `dense_reduction` is specified. An AKR `algorithm`
+preset selects its dense method implicitly. If you also supply an explicit
+method, it must match the preset after alias resolution. With an explicit
+`handoff_pole_order`, the preset first reduces to that intermediate order and
+then continues to the terminal pole order. A preconfigured `context` allows
+only the terminal handoff order.
+
+With both handoff keywords omitted, `algorithm` selects these stages.
+
+| `algorithm` | Controlled policy | Handoff | Dense method | Final step |
+| --- | --- | --- | --- | --- |
+| `:default` | Existing automatic policy | Terminal order | None | Cohomology projection |
+| `:pchunk`, `:depthfirst`, `:varbyvar` | Selected policy | Terminal order | None | Cohomology projection |
+| `:akr`, `:akr_naive` | None | Top source order | `:akr_naive` | Cohomology projection |
+| `:akr_levelbylevel` | None | Top source order | `:akr_levelbylevel` | Cohomology projection |
+
+Use `zeta_coefficients(f; algorithm=:depthfirst,
+dense_reduction=:akr_levelbylevel, handoff_pole_order=4)` to start from a
+defining polynomial, run controlled reduction to pole order 4, and continue
+with level-by-level AKR reduction.
+
+For dense-only execution, take the maximum of
+the terminal order and `p * (m + N_m[m] - 1)` over the cohomology basis
+pole orders `m` whose effective series precision `N_m[m]` is positive.
+This example computes the maximum using the same relative precision as the
+coefficient calculation. The cubic has basis elements at orders 1 and 2,
+with terminal order 2.
+
+```julia
+using DeRham, Oscar
+
+_, (x, y, z) = polynomial_ring(GF(2), ["x", "y", "z"])
+f = x^2*y + y^2*z + z^2*x
+relative_precision = 2
+_, _, N_m, _ = DeRham.precision_information_max_auto_r(f, relative_precision)
+handoff = maximum((2 * (m + N_m[m] - 1) for m in (1, 2) if N_m[m] > 0); init = 2)
+DeRham.zeta_coefficients_with_precision(
+    f,
+    relative_precision;
+    algorithm = :depthfirst,
+    dense_reduction = :akr_levelbylevel,
+    handoff_pole_order = handoff,
+    changef = false,
+)
+```
+
+Here the maximum is 12 and the coefficients are `ZZRingElem[2, 0, 1]`.
+
+The reduction pipeline prepares the working-ring numerators and context for
+`dense_reduce`. Direct calls use these prepared inputs, including the AKR
+relation cache for pole reduction or the exponent cache for final projection.
+These methods have no proof of correctness and their precision choices are
+not certified.
+
+```@docs
+DeRham.AbstractDenseReduction
+DeRham.dense_reduce
+DeRham.AKRNaiveDenseReduction
+DeRham.AKRLevelByLevelDenseReduction
+DeRham.PrecomputedDenseReduction
+```

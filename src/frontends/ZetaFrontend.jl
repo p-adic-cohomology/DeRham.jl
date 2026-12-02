@@ -165,7 +165,7 @@ function reduction_terminal_polynomial(fe::ZetaFrontend, chains, PR, S, params)
     for chain in chains
         result = reduction_add_terminal_chain(fe, result, chain, PR, params)
     end
-    return _finish_reduction_terminal_polynomial(fe, result, PR, S)
+    return _finish_reduction_terminal_polynomial(fe, result, PR, S, params)
 end
 
 """
@@ -184,9 +184,9 @@ function reduction_add_terminal_chain(fe::ZetaFrontend, result, chain, PR, param
     return result + prod(vars .^ u) * g
 end
 
-function _finish_reduction_terminal_polynomial(fe::ZetaFrontend, result, PR, S)
+function _finish_reduction_terminal_polynomial(fe::ZetaFrontend, result, PR, S, params)
     P = cohomology_quotient(fe)
     vars = gens(PR)
     XS = prod(PR(vars[i+1]) for i in S; init = PR(1))
-    return [[div(result, XS), terminal_pole_order(P)]]
+    return [[div(result, XS), _reduction_handoff_order(P, params)]]
 end

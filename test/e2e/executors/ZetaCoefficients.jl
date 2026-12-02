@@ -18,8 +18,8 @@ validate_parameters(name::AbstractString, params::AbstractDict) =
 
 function _projective_precision_override(kwargs)
     has_algorithm_precision = haskey(kwargs, :algorithm_precision)
-    has_other_precision =
-        haskey(kwargs, :relative_precision) || haskey(kwargs, :series_precision)
+    has_relative_precision = haskey(kwargs, :relative_precision)
+    has_series_precision = haskey(kwargs, :series_precision)
     if has_algorithm_precision
         algorithm = get(kwargs, :algorithm, :default)
         algorithm in (:akr, :akr_naive, :akr_levelbylevel) || throw(
@@ -27,21 +27,29 @@ function _projective_precision_override(kwargs)
                 "projective zeta records can override algorithm_precision only for AKR",
             ),
         )
-        has_other_precision && throw(
+        (has_relative_precision || has_series_precision) && throw(
             ArgumentError(
                 "projective zeta records with algorithm_precision use automatic relative and series precisions",
             ),
         )
         kwargs[:algorithm_precision] > 0 ||
             throw(ArgumentError("projective AKR algorithm_precision must be positive"))
-    elseif has_other_precision
-        throw(
-            ArgumentError(
-                "projective zeta records only accept the AKR algorithm_precision override",
-            ),
-        )
+        return :algorithm_precision
     end
-    return has_algorithm_precision
+
+    if has_relative_precision &&
+       !has_series_precision &&
+       haskey(kwargs, :dense_reduction) &&
+       haskey(kwargs, :handoff_pole_order)
+        return :relative_precision
+    end
+
+    (has_relative_precision || has_series_precision) && throw(
+        ArgumentError(
+            "projective zeta records only accept the AKR algorithm_precision override or relative_precision with an explicit dense handoff",
+        ),
+    )
+    return nothing
 end
 
 function expected(example::ExampleCase, record::ExecutionRecord)
@@ -73,8 +81,14 @@ end
 
 function execute(F, params::AbstractDict)
     kwargs = Common.parse_kwargs(params)
-    if F isa DeRham.DoubleCover || !_projective_precision_override(kwargs)
+    F isa DeRham.DoubleCover && return DeRham.zeta_coefficients(F; kwargs...)
+
+    precision_override = _projective_precision_override(kwargs)
+    if precision_override === nothing
         return DeRham.zeta_coefficients(F; kwargs...)
+    elseif precision_override === :relative_precision
+        relative_precision = pop!(kwargs, :relative_precision)
+        return DeRham.zeta_coefficients_with_precision(F, relative_precision; kwargs...)
     end
 
     algorithm_precision = pop!(kwargs, :algorithm_precision)::Int

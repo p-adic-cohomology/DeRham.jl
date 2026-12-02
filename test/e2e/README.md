@@ -118,7 +118,9 @@ relative precision 1. Use a fixed model
 `F` that is already smooth for the selected `S`, and set `changef=false`
 in the record and in the reference computation. Generate the reference with
 `DeRham.frobenius_matrix_with_precision(F, 1; algorithm = :default, changef = false, termorder = :invlex)`
-and the same remaining options as the record. Lift and store each row in the
+and the same remaining computation options as the record. Omit
+`dense_reduction`, `handoff_pole_order`, and the catalogue-only
+`handoff_source_order` from the reference. Lift and store each row in the
 returned order. The record accepts `akr`, `akr_naive`, or `akr_levelbylevel`
 as the algorithm. The executor fixes the basis order, precision request and
 return type. For a column whose basis vector has pole order `m`, the
@@ -128,10 +130,22 @@ these records.
 
 All `Lpoly`-derived record types accept the shared DeRham computation options
 recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
-`algorithm`, `termorder`, `vars_reversed`, `fastevaluation`,
-`always_use_bigints`, `use_gpu`, `use_threads`, `linear_recurrence_algorithm`,
-and `sqrt_linear_recurrence_min_length`. `algorithm` accepts `default`,
-`depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`, or `akr_levelbylevel`.
+`algorithm`, `dense_reduction`, `handoff_pole_order`, `termorder`, `vars_reversed`,
+`fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
+`linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
+`algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
+or `akr_levelbylevel`. The two handoff options apply to projective
+hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
+`akr_levelbylevel`. `handoff_pole_order` must be an integer between the quotient's
+terminal pole order and the maximum generated Frobenius source pole order.
+It requires a dense method, which an AKR preset can select implicitly.
+An explicit dense method must agree with the AKR preset.
+A controlled policy with a dense method requires an explicit handoff order.
+Every explicit handoff also supplies `handoff_source_order`, the maximum
+Frobenius source pole order at the executor's series precision. Catalogue
+validation checks that the handoff lies between the terminal and declared
+source orders. Execution checks the declaration against the generated bound
+before reduction.
 `S` must be an array and `termorder` must be a string.
 `linear_recurrence_algorithm` accepts `"finitediff"` or `"sqrt"`. Set
 `sqrt_linear_recurrence_min_length` to a positive integer to enable the
@@ -144,8 +158,9 @@ zeta record, `series_precision` and `algorithm_precision` are required;
 `relative_precision` defaults to the existing Weil-bound formula.
 For a projective `zeta_coefficients` record with `akr`, `akr_naive`, or
 `akr_levelbylevel`, a positive `algorithm_precision` overrides working precision and
-the executor computes the relative and series precisions automatically. Use
-only `algorithm_precision` when setting a projective precision override.
+the executor computes the relative and series precisions automatically.
+A projective `zeta_coefficients` record with both `dense_reduction` and
+`handoff_pole_order` can specify `relative_precision` by itself.
 
 ## Reference an example from the pinned artifact
 
@@ -221,7 +236,7 @@ Keep the complete priming set under five minutes in one fresh Julia 1.13.2
 process. A validation guard requires a priming record for every configuration
 whose cheapest catalogue record has `runtime < ci_seconds`; configurations
 whose records all meet or exceed that threshold are exempt. A configuration
-uses variety dimension and the code-path options `algorithm`,
+uses variety dimension and the code-path options `algorithm`, `dense_reduction`,
 `linear_recurrence_algorithm`, `sqrt_linear_recurrence_min_length`,
 `fastevaluation`, `changef`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `termorder`, and `k`. The cutoff contributes when the record requests
@@ -231,8 +246,13 @@ counts as `default` in the key even when it selects VarByVar at runtime, as it
 can for a projective hypersurface with `S=[n]`. Executors share the compiled pipeline
 for a dimension and option set, so executor type does not split configurations.
 Integer `k` values are keyed by type, so `k=1` and `k=2` share a configuration
-while an absent `k` remains distinct. `S` is record data and does not split
-configurations.
+while an absent `k` remains distinct. The priming key uses the resolved dense
+method, so `akr` and `akr_naive` share a configuration when used as
+`dense_reduction`. For explicit handoffs, the key distinguishes terminal
+controlled reduction, intermediate controlled-to-dense reduction, and
+dense-only reduction at the maximum. It derives the route from the record's
+orders. The executor verifies the bound at its effective precision during the
+timed run. `S` does not split configurations.
 
 When adding a record, check whether it creates a configuration that needs
 priming. Add the shortest suitable existing record for that configuration to
@@ -309,3 +329,10 @@ Admit files using their timings after presubmit's own priming and preceding
 tests: a broad CI prefix can hide substantial compilation cost. Slower files
 remain in CI/full and are available individually through `--unit=<file>`.
 The complete smoke-plus-unit budget is checked in every presubmit run.
+
+The 20 AKR and dense handoff declarations use the harness's post-priming
+actual_runtime from Julia 1.13.2 on the shared development host. The
+measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
+and completed the fixed priming set in 81.204 seconds.
+Each affected record ran once after priming. Bead `dr-qxllg` records
+the command, source fingerprint, and timing log.

@@ -1,6 +1,3 @@
-# Validate.jl — validates the entire combined example + execution-record
-# catalogue before any selected case runs. Cheap: no Oscar objects are built
-# and no zeta computation happens here (see executors/ZetaCoefficients.jl).
 # Errors are aggregated across the whole catalogue and reported together,
 # each tagged with its source file and record/example id, rather than
 # failing on the first problem found.
@@ -39,6 +36,33 @@ function _canonical_priming_option(key::String, value)
     return value
 end
 
+function _priming_handoff_route(record, example)
+    parameters = record.parameters
+    handoff_order = get(parameters, "handoff_pole_order", nothing)
+    handoff_order === nothing && return nothing
+    Common.validate_geometry(example, record.type)
+    if haskey(parameters, "relative_precision") &&
+       record.type ∉ ("zeta_coefficients", "akr_frobenius_matrix")
+        throw(
+            ArgumentError("relative_precision is unsupported for $(record.type) handoffs"),
+        )
+    end
+    terminal_order = length(example.variety["model"]["vars"]) - 1
+    source_order = parameters["handoff_source_order"]
+    handoff_order >= terminal_order || throw(
+        ArgumentError(
+            "handoff_pole_order=$handoff_order is below the terminal pole order $terminal_order",
+        ),
+    )
+    handoff_order <= source_order || throw(
+        ArgumentError(
+            "handoff_pole_order=$handoff_order exceeds handoff_source_order=$source_order",
+        ),
+    )
+    handoff_order == source_order && return :dense_only
+    return handoff_order == terminal_order ? :controlled_to_terminal : :controlled_to_dense
+end
+
 function priming_configuration_key(record::ExecutionRecord, example::ExampleCase)
     parameters = record.parameters
     include_cutoff =
@@ -54,7 +78,17 @@ function priming_configuration_key(record::ExecutionRecord, example::ExampleCase
             get(parameters, key, default),
         ) for (key, default) in PRIMING_CODE_PATH_DEFAULTS
     )
-    return (Int(example.variety["dim"]), options)
+    route = _priming_handoff_route(record, example)
+    dense_option = get(parameters, "dense_reduction", nothing)
+    dense_method = if dense_option === nothing
+        DeRham._akr_preset_dense_method(Symbol(get(parameters, "algorithm", "default")))
+    else
+        DeRham._normalize_dense_reduction_method(Symbol(dense_option))
+    end
+    return (
+        Int(example.variety["dim"]),
+        (options..., "dense_reduction" => dense_method, "handoff_route" => route),
+    )
 end
 
 function _priming_configuration_label(key)
@@ -116,25 +150,26 @@ function priming_coverage_errors(
     records::Vector{ExecutionRecord},
     config::CatalogueConfig,
 )
-    records_by_name = Dict(record.name => record for record in records)
+    priming_names = Set(config.priming_records)
     primed_configurations = Set{Any}()
-    for name in config.priming_records
-        record = get(records_by_name, name, nothing)
-        record === nothing && continue
-        example = get(catalogue.examples, record.example, nothing)
-        example === nothing && continue
-        push!(primed_configurations, priming_configuration_key(record, example))
-    end
-
     configurations = Dict{Any,Vector{ExecutionRecord}}()
+    errors = String[]
     for record in records
         example = get(catalogue.examples, record.example, nothing)
         example === nothing && continue
-        key = priming_configuration_key(record, example)
+        key = try
+            priming_configuration_key(record, example)
+        catch e
+            push!(
+                errors,
+                "$(record.source_path) (record $(repr(record.name))): cannot determine the priming configuration: $(sprint(showerror, e))",
+            )
+            continue
+        end
+        record.name in priming_names && push!(primed_configurations, key)
         push!(get!(configurations, key, ExecutionRecord[]), record)
     end
 
-    errors = String[]
     for key in sort!(collect(keys(configurations)); by = repr)
         cheapest =
             first(sort(configurations[key]; by = record -> (record.runtime, record.name)))

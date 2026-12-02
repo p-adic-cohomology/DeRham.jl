@@ -20,6 +20,9 @@ const COMMON_PARAMETERS = Set([
     "changef",
     "givefrobmat",
     "algorithm",
+    "dense_reduction",
+    "handoff_pole_order",
+    "handoff_source_order",
     "termorder",
     "vars_reversed",
     "fastevaluation",
@@ -61,6 +64,40 @@ function validate_common_parameters(name::AbstractString, params::AbstractDict)
         params["algorithm"] in COMMON_ALGORITHMS || error(
             "execution record $(repr(name)): unknown algorithm $(repr(get(params, "algorithm", nothing)))",
         )
+    end
+    if haskey(params, "dense_reduction")
+        value = params["dense_reduction"]
+        value isa AbstractString && value in ("akr", "akr_naive", "akr_levelbylevel") ||
+            error(
+                "execution record $(repr(name)): dense_reduction must be a string naming akr, akr_naive, or akr_levelbylevel",
+            )
+    end
+    if haskey(params, "handoff_pole_order")
+        value = params["handoff_pole_order"]
+        value isa Integer && !(value isa Bool) ||
+            error("execution record $(repr(name)): handoff_pole_order must be an integer")
+        source_order = get(params, "handoff_source_order", nothing)
+        source_order isa Integer &&
+        !(source_order isa Bool) &&
+        1 <= source_order <= typemax(Int) || error(
+            "execution record $(repr(name)): an explicit handoff_pole_order requires a positive integer handoff_source_order",
+        )
+    elseif haskey(params, "handoff_source_order")
+        error(
+            "execution record $(repr(name)): handoff_source_order requires handoff_pole_order",
+        )
+    end
+    if haskey(params, "dense_reduction") || haskey(params, "handoff_pole_order")
+        algorithm = Symbol(get(params, "algorithm", "default"))
+        method =
+            haskey(params, "dense_reduction") ? Symbol(params["dense_reduction"]) : nothing
+        order = get(params, "handoff_pole_order", nothing)
+        try
+            DeRham._resolve_dense_reduction_options(algorithm, method, order)
+        catch err
+            err isa ArgumentError || rethrow()
+            error("execution record $(repr(name)): $(err.msg)")
+        end
     end
     if haskey(params, "termorder") && !(params["termorder"] isa AbstractString)
         error("execution record $(repr(name)): termorder must be a string")
@@ -257,16 +294,21 @@ end
 function parse_kwargs(params::AbstractDict)
     kwargs = Dict{Symbol,Any}()
     for (k, v) in params
+        k == "handoff_source_order" && continue
         sym = Symbol(k)
-        kwargs[sym] = if sym in (:algorithm, :termorder, :linear_recurrence_algorithm)
-            Symbol(v)
-        elseif sym in (:S, :sqrt_linear_recurrence_min_length)
-            Int.(v)
-        elseif sym in (:relative_precision, :series_precision, :algorithm_precision)
-            v isa AbstractVector ? Int.(v) : Int(v)
-        else
-            v
-        end
+        kwargs[sym] =
+            if sym in
+               (:algorithm, :dense_reduction, :termorder, :linear_recurrence_algorithm)
+                Symbol(v)
+            elseif sym in (:S, :sqrt_linear_recurrence_min_length)
+                Int.(v)
+            elseif sym == :handoff_pole_order
+                DeRham._DenseHandoffRequest(Int(v), Int(params["handoff_source_order"]))
+            elseif sym in (:relative_precision, :series_precision, :algorithm_precision)
+                v isa AbstractVector ? Int.(v) : Int(v)
+            else
+                v
+            end
     end
     return kwargs
 end

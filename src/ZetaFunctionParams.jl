@@ -10,6 +10,8 @@ struct ZetaFunctionParams
     use_threads::Bool
     linear_recurrence_algorithm::Symbol
     sqrt_linear_recurrence_min_length::Union{Nothing,Int}
+    dense_reduction::Union{Nothing,Symbol}
+    handoff_pole_order::Union{Nothing,Int}
 end
 
 const _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH = Val{:unspecified}()
@@ -43,6 +45,8 @@ ZetaFunctionParams(
     always_use_bigints,
     use_gpu,
     use_threads,
+    linear_recurrence_algorithm = :finitediff,
+    sqrt_linear_recurrence_min_length = nothing,
 ) = ZetaFunctionParams(
     verbose,
     givefrobmat,
@@ -53,7 +57,9 @@ ZetaFunctionParams(
     always_use_bigints,
     use_gpu,
     use_threads,
-    :finitediff,
+    linear_recurrence_algorithm,
+    sqrt_linear_recurrence_min_length,
+    nothing,
     nothing,
 )
 

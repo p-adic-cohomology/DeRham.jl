@@ -49,11 +49,12 @@ function random_change_of_variables(f)
 end
 
 """
-    find_Ssmooth_model(f, M, S_target, params)
-Find a change of variable that makes f S_target-smooth
+    find_Ssmooth_model(f, P, M, S_target, params, changef, cache)
+Find a change of variable that makes f S_target-smooth for controlled reduction.
 
 Inputs:
 * "f" -- Oscar polynomial (should be homogeneous)
+* "P" -- the cohomology quotient
 * "M" -- integer, algorithm precision
 * "S_target" -- list, target S-smoothness
 * "params" -- the ControlledReductionParamaters

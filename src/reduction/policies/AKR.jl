@@ -1,3 +1,25 @@
+"""
+    AKRNaiveDenseReduction()
+
+Experimental dense reduction that applies each AKR pole-reduction chain
+independently.
+"""
+struct AKRNaiveDenseReduction <: AbstractDenseReduction end
+
+"""
+    AKRLevelByLevelDenseReduction()
+
+Experimental dense reduction that combines terms at each pole order before
+applying the next AKR reduction step.
+"""
+struct AKRLevelByLevelDenseReduction <: AbstractDenseReduction end
+
+function _dense_reduction_strategy(method::Symbol)
+    method === :akr_naive && return AKRNaiveDenseReduction()
+    method === :akr_levelbylevel && return AKRLevelByLevelDenseReduction()
+    throw(ArgumentError("unsupported dense reduction method $method"))
+end
+
 struct _AKRReductionMap{T<:Integer}
     cofactor_length::Int
     reduced_length::Int
@@ -10,7 +32,26 @@ end
 
 const _AKR_REDUCTION_MAP_CACHE_BYTES = 64 * 1024^2
 
-mutable struct _AKRRelationTable{T<:Integer,N}
+struct _AKRModelInverse{F,N}
+    polynomial::F
+    prime::BigInt
+    inverse::_SparseJacobianRightInverse{N}
+end
+
+struct _AKRPerPoleCache{T,F} <: AbstractVector{T}
+    polynomial::F
+    prime::BigInt
+    S::Tuple{Vararg{Int}}
+    termorder::Symbol
+    inverses::Vector{T}
+end
+
+Base.size(cache::_AKRPerPoleCache) = size(cache.inverses)
+Base.getindex(cache::_AKRPerPoleCache, i::Int) = cache.inverses[i]
+Base.IndexStyle(::Type{<:_AKRPerPoleCache}) = IndexLinear()
+
+mutable struct _AKRRelationTable{T<:Integer,N,F}
+    const model::_AKRModelInverse{F,N}
     cutoff::Int
     modulus::BigInt
     relations::Dict{NTuple{N,Int},Vector{Tuple{Int,NTuple{N,Int},BigInt}}}
@@ -19,12 +60,11 @@ mutable struct _AKRRelationTable{T<:Integer,N}
     cached_map_bytes::Int
 end
 
-function _AKRRelationTable(
-    inverse::_SparseJacobianRightInverse{N},
-    always_use_bigints,
-) where {N}
+function _AKRRelationTable(model::_AKRModelInverse{F,N}, always_use_bigints) where {F,N}
+    inverse = model.inverse
     T = always_use_bigints || inverse.modulus > typemax(UInt64) ? BigInt : UInt64
-    return _AKRRelationTable{T,N}(
+    return _AKRRelationTable{T,N,F}(
+        model,
         inverse.cutoff,
         inverse.modulus,
         inverse.relations,
@@ -44,7 +84,15 @@ function _build_akr_relation_table(f, p, M; always_use_bigints = false)
             ),
         )
     end
-    return _AKRRelationTable(inverse, always_use_bigints)
+    model = _AKRModelInverse(deepcopy(f), BigInt(p), inverse)
+    return _AKRRelationTable(model, always_use_bigints)
+end
+
+function _check_akr_cache_model(model, prime, f, p)
+    parent(model) === parent(f) && model == f ||
+        throw(ArgumentError("AKR relations must match the defining model and working ring"))
+    prime == p || throw(ArgumentError("AKR relations must match the characteristic"))
+    return nothing
 end
 
 function _akr_cutoff_split(exponent, cutoff, ::Val{N}) where {N}
@@ -360,12 +408,20 @@ function _akr_pseudoinverse_derivative(gtemp, m, f, S, params)
     return reduced_vector
 end
 
-function _reducechain_akr_naive(g, m, f, p, picache, S, params)
+function _reducechain_akr_naive(
+    g,
+    m,
+    f,
+    p,
+    picache,
+    S,
+    params;
+    target_order = nvars(parent(f)) - 1,
+)
     if picache isa _AKRRelationTable{UInt64}
-        n = nvars(parent(f)) - 1
         current = _akr_initial_residues(g)
         modulus = UInt64(picache.modulus)
-        while m > n
+        while m > target_order
             current = _akr_reduce_level_residues(
                 current,
                 m,
@@ -379,8 +435,7 @@ function _reducechain_akr_naive(g, m, f, p, picache, S, params)
         return _akr_residues_to_ring(current, f)
     end
 
-    n = nvars(parent(f)) - 1
-    while m > n
+    while m > target_order
         g = _reduce_akr_level(g, m, f, picache, params, S)
         m = m - 1
     end
@@ -388,22 +443,68 @@ function _reducechain_akr_naive(g, m, f, p, picache, S, params)
     return g
 end
 
-function _reducepoly_akr_naive(pol, S, f, p, picache, params)
+function _add_akr_numerator!(numerators, order, numerator)
+    iszero(numerator) && return nothing
+    order = Int(order)
+    numerators[order] =
+        haskey(numerators, order) ? numerators[order] + numerator : numerator
+    return nothing
+end
+
+function _ordered_akr_terms(numerators, PR, target_order)
+    isempty(numerators) && return [[PR(), target_order]]
+    return [[numerators[order], order] for order in sort!(collect(keys(numerators)))]
+end
+
+function _reducepoly_akr_naive(pol, S, f, p, picache, params; target_order = nothing)
     n = nvars(parent(f)) - 1
     d = total_degree(f)
     PR = parent(f)
-    result = PR()
-    for term in pol
-        terms = termsoforder(pol, term[2])
-        for t in terms
-            g = polynomial_to_vector(t[1], n+1, params.termorder)
-            reduced = _reducechain_akr_naive(g, t[2], f, p, picache, S, params)
-            reduced_poly = vector_to_polynomial(reduced, n, d*n-n-1, PR, params.termorder)
-            result += reduced_poly
+    target_order === nothing && (target_order = n)
+    target_order >= n ||
+        throw(ArgumentError("target order is below the terminal pole order"))
+    result_by_order = Dict{Int,typeof(f)}()
+    reduced_coefficients = nothing
+
+    for (numerator, order) in pol
+        if order <= target_order
+            _add_akr_numerator!(result_by_order, order, numerator)
+            continue
+        end
+        for monomial in Oscar.terms(numerator)
+            g = polynomial_to_vector(monomial, n + 1, params.termorder)
+            reduced = _reducechain_akr_naive(
+                g,
+                Int(order),
+                f,
+                p,
+                picache,
+                S,
+                params;
+                target_order = target_order,
+            )
+            if reduced_coefficients === nothing
+                reduced_coefficients = reduced
+            else
+                for i in eachindex(reduced)
+                    iszero(reduced[i]) && continue
+                    reduced_coefficients[i] += reduced[i]
+                end
+            end
         end
     end
 
-    return [[result, n]]
+    if reduced_coefficients !== nothing
+        reduced_poly = vector_to_polynomial(
+            reduced_coefficients,
+            n,
+            d * target_order - n - 1,
+            PR,
+            params.termorder,
+        )
+        _add_akr_numerator!(result_by_order, target_order, reduced_poly)
+    end
+    return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
 _akr_cutoff_eligible(n, d, S, p) = length(S) == n + 1 && all(in(S), 0:n) && mod(d, p) != 0
@@ -440,7 +541,51 @@ function _find_reduction_model(
         changef && return false, false, nothing
         throw(ArgumentError("f is not smooth"))
     end
-    return false, f, (; lifted, right_inverse)
+    model_inverse = _AKRModelInverse(deepcopy(lifted), BigInt(p), right_inverse)
+    return false, f, (; lifted, right_inverse = model_inverse)
+end
+
+function _find_reduction_model(
+    ::Val{:dense_handoff},
+    f,
+    P,
+    p,
+    M,
+    S,
+    params,
+    changef,
+    cache,
+    precision_poly,
+)
+    dense_S = 0:P.n
+    if _akr_cutoff_eligible(P.n, P.d, dense_S, p)
+        return _find_reduction_model(
+            Val(params.dense_reduction),
+            f,
+            P,
+            p,
+            M,
+            dense_S,
+            params,
+            changef,
+            cache,
+            precision_poly,
+        )
+    end
+
+    partials = [derivative(f, i) for i = 1:(P.n+1)]
+    needs_reduction = params.handoff_pole_order != terminal_pole_order(P)
+    full_rank = needs_reduction && Oscar.dim(Oscar.ideal(parent(f), partials)) == 0
+    if !full_rank
+        if Oscar.dim(Oscar.ideal(parent(f), [f; partials])) != 0
+            changef && return false, false, nothing
+            throw(ArgumentError("f is not smooth"))
+        end
+        needs_reduction && throw(
+            ArgumentError("dense handoff requires a full-rank Jacobian reduction map"),
+        )
+    end
+    return false, f, (; lifted = nothing, right_inverse = nothing)
 end
 
 function _build_akr_picache(
@@ -449,15 +594,36 @@ function _build_akr_picache(
     d,
     S,
     f,
-    inverse::_SparseJacobianRightInverse,
+    inverse::_AKRModelInverse,
     cache,
     params,
-    p,
+    p;
+    target_order = n,
 )
+    target_order >= n ||
+        throw(ArgumentError("target order is below the terminal pole order"))
+    highm <= target_order && return nothing
+    _check_akr_cache_model(inverse.polynomial, inverse.prime, f, p)
+    _akr_cutoff_eligible(n, d, S, p) ||
+        throw(ArgumentError("AKR cutoff relations require all projective variables"))
     return _AKRRelationTable(inverse, params.always_use_bigints)
 end
 
-function _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, p)
+function _build_akr_picache(
+    highm,
+    n,
+    d,
+    S,
+    f,
+    pseudoInverseMat,
+    cache,
+    params,
+    p;
+    target_order = n,
+)
+    target_order >= n ||
+        throw(ArgumentError("target order is below the terminal pole order"))
+    highm <= target_order && return nothing
     M = factor(modulus(base_ring(parent(f))))[p]
     if _akr_cutoff_eligible(n, d, S, p)
         return _build_akr_relation_table(
@@ -467,15 +633,20 @@ function _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, 
             always_use_bigints = params.always_use_bigints,
         )
     end
-    picache = Vector{typeof(pseudoInverseMat)}(undef, highm)
-    picache[n] = pseudoInverseMat
-    for i = (n+1):highm
+    cache.termorder == params.termorder && !cache.vars_reversed ||
+        throw(ArgumentError("AKR exponent cache must match the reduction term order"))
+    R = base_ring(parent(f))
+    matrix_type =
+        pseudoInverseMat === nothing ? Oscar.dense_matrix_type(R) : typeof(pseudoInverseMat)
+    picache = Vector{matrix_type}(undef, highm)
+    pseudoInverseMat === nothing || (picache[n] = pseudoInverseMat)
+    for i = max(n+1, target_order+1):highm
         l = d*i - n - 1
         generate_degree_forward(cache, l)
         generate_degree_forward(cache, l-(d-1))
         generate_degree_forward(cache, l-d)
         pi_new = pseudo_inverse_controlled_lifted(f, S, l, M, params, cache)
-        MS = matrix_space(base_ring(parent(f)), nrows(pi_new), ncols(pi_new))
+        MS = matrix_space(R, nrows(pi_new), ncols(pi_new))
         pseudo_inverse_mat = MS()
         for i = 1:nrows(pi_new)
             for j = 1:ncols(pi_new)
@@ -484,23 +655,115 @@ function _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, 
         end
         picache[i] = pseudo_inverse_mat
     end
-    return picache
+    return _AKRPerPoleCache(
+        deepcopy(f),
+        BigInt(p),
+        Tuple(Int.(S)),
+        params.termorder,
+        picache,
+    )
 end
 
-function _highest_akr_pole_order(FT)
-    return FT[length(FT)][length(FT[length(FT)])][2]
+function _prepare_akr_reduction_context(
+    highm,
+    target_order,
+    terminal_order,
+    S,
+    f,
+    inverse,
+    p,
+    cache,
+    params,
+)
+    picache = _build_akr_picache(
+        highm,
+        terminal_order,
+        total_degree(f),
+        S,
+        f,
+        inverse,
+        cache,
+        params,
+        p;
+        target_order,
+    )
+    return (; S, f, p, picache, params, terminal_order)
 end
 
-function reducetransform_akr_naive(FT, N_m, S, f, pseudoInverseMat, p, cache, params)
-    d = total_degree(f)
+function _highest_akr_pole_order(FT, target_order; nonzero_only = false)
+    orders = (
+        Int(order) for column in FT for
+        (numerator, order) in column if !nonzero_only || !iszero(numerator)
+    )
+    return maximum(orders; init = target_order)
+end
+
+function _prepare_dense_handoff_context(
+    ::Union{AKRNaiveDenseReduction,AKRLevelByLevelDenseReduction},
+    reductions,
+    handoff_order,
+    f,
+    P,
+    right_inverse,
+    p,
+    cache,
+    params,
+)
+    terminal_order = terminal_pole_order(P)
+    highest_order = _highest_akr_pole_order(reductions, terminal_order; nonzero_only = true)
+    dense_inverse = right_inverse isa _AKRModelInverse ? right_inverse : nothing
+    return _prepare_akr_reduction_context(
+        min(highest_order, handoff_order),
+        terminal_order,
+        terminal_order,
+        0:P.n,
+        f,
+        dense_inverse,
+        p,
+        cache,
+        params,
+    )
+end
+
+function _reducetransform_akr(
+    reduction,
+    FT,
+    S,
+    f,
+    pseudoInverseMat,
+    p,
+    cache,
+    params;
+    target_order = nvars(parent(f)) - 1,
+)
     n = nvars(parent(f)) - 1
-    highm = _highest_akr_pole_order(FT)
+    source_order = _highest_akr_pole_order(FT, target_order)
+    cache_order = _highest_akr_pole_order(FT, target_order; nonzero_only = true)
     if 0 < params.verbose
         println("Building AKR relation table/cache")
-        @time picache =
-            _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, p)
+        @time context = _prepare_akr_reduction_context(
+            cache_order,
+            target_order,
+            n,
+            S,
+            f,
+            pseudoInverseMat,
+            p,
+            cache,
+            params,
+        )
     else
-        picache = _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, p)
+        context = _prepare_akr_reduction_context(
+            cache_order,
+            target_order,
+            n,
+            S,
+            f,
+            pseudoInverseMat,
+            p,
+            cache,
+            params,
+        )
     end
 
     result = similar(FT)
@@ -509,11 +772,12 @@ function reducetransform_akr_naive(FT, N_m, S, f, pseudoInverseMat, p, cache, pa
         pol = FT[i]
         if 0 < params.verbose
             println("Reducing vector $i")
-            @time reduction = _reducepoly_akr_naive(pol, S, f, p, picache, params)
+            @time reduced =
+                dense_reduce(reduction, pol, source_order, target_order, context)
         else
-            reduction = _reducepoly_akr_naive(pol, S, f, p, picache, params)
+            reduced = dense_reduce(reduction, pol, source_order, target_order, context)
         end
-        result[i] = reduction
+        result[i] = reduced
     end
     0 < params.verbose &&
         println("AKR reduction loop: ", (time_ns() - reduction_loop_start) / 1e9, " s")
@@ -623,7 +887,7 @@ end
 
 """
 Reduce the support at each pole order with the lifted cutoff relations. A
-derivative can populate a pole order absent from the input. The terminal
+derivative can populate a pole order absent from the input. The target
 dictionary includes any input terms already at that pole.
 """
 function _reducepoly_akr_levelbylevel(
@@ -632,24 +896,30 @@ function _reducepoly_akr_levelbylevel(
     f,
     p,
     table::_AKRRelationTable{T,N},
-    params,
+    params;
+    target_order = N - 1,
 ) where {T,N}
-    n = N - 1
+    target_order >= N - 1 ||
+        throw(ArgumentError("target order is below the terminal pole order"))
     modulus = convert(T, table.modulus)
     layers = Dict{Int,Dict{NTuple{N,Int},T}}()
+    result_by_order = Dict{Int,typeof(f)}()
     for (numerator, m) in pol
-        m < n && continue
         iszero(numerator) && continue
-        level = get!(Dict{NTuple{N,Int},T}, layers, Int(m))
-        _akr_add_numerator!(level, numerator, modulus)
+        if m < target_order
+            _add_akr_numerator!(result_by_order, m, numerator)
+        else
+            level = get!(Dict{NTuple{N,Int},T}, layers, Int(m))
+            _akr_add_numerator!(level, numerator, modulus)
+        end
     end
 
-    highm = maximum(keys(layers); init = n)
-    for m = highm:-1:(n+1)
-        level = pop!(layers, m, nothing)
+    highm = maximum(keys(layers); init = target_order)
+    for lower_order = (highm-1):-1:target_order
+        level = pop!(layers, lower_order + 1, nothing)
         level === nothing && continue
         isempty(level) && continue
-        lower = get!(Dict{NTuple{N,Int},T}, layers, m - 1)
+        lower = get!(Dict{NTuple{N,Int},T}, layers, lower_order)
         for (exponent, coefficient) in level
             h, shift = _akr_cutoff_split(exponent, table.cutoff, Val(N))
             _accumulate_shifted_jacobian_derivatives!(
@@ -663,62 +933,142 @@ function _reducepoly_akr_levelbylevel(
     end
 
     PR = parent(f)
-    terminal = get(layers, n, nothing)
-    result = terminal === nothing ? PR() : _akr_sparse_polynomial(terminal, PR)
-    return [[result, n]]
+    target = get(layers, target_order, nothing)
+    if target !== nothing && !isempty(target)
+        result_by_order[target_order] = _akr_sparse_polynomial(target, PR)
+    end
+    return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
-function _reducepoly_akr_levelbylevel(pol, S, f, p, picache::AbstractVector, params)
+"""
+    _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_order=nothing)
+
+Collect numerators by pole order. Reduce each order above the target together,
+and preserve the orders at or below the target in the result.
+"""
+function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_order = nothing)
     n = nvars(parent(f)) - 1
     d = total_degree(f)
     PR = parent(f)
-    R = coefficient_ring(parent(f))
-    isempty(pol) && return [[PR(), n]]
-    highm = maximum((Int(term[2]) for term in pol); init = n)
-    degree = d*highm - n - 1
-    g = fill(R(0), binomial(degree + n, n))
+    R = coefficient_ring(PR)
+    target_order === nothing && (target_order = n)
+    target_order >= n ||
+        throw(ArgumentError("target order is below the terminal pole order"))
+    input_by_order = Dict{Int,typeof(f)}()
+    result_by_order = Dict{Int,typeof(f)}()
+    for (numerator, order) in pol
+        numerators = order <= target_order ? result_by_order : input_by_order
+        _add_akr_numerator!(numerators, order, numerator)
+    end
 
-    for m = highm:-1:(n+1)
-        for term in termsoforder(pol, m)
-            g .+= polynomial_to_vector(term[1], n + 1, params.termorder)
+    isempty(input_by_order) && return _ordered_akr_terms(result_by_order, PR, target_order)
+    highm = maximum(keys(input_by_order))
+    degree = d * highm - n - 1
+
+    g = fill(R(0), binomial(degree + n, n))
+    for m = highm:-1:(target_order+1)
+        if haskey(input_by_order, m) && !iszero(input_by_order[m])
+            g .+= polynomial_to_vector(input_by_order[m], n + 1, params.termorder)
         end
         g = _reduce_akr_level(g, m, f, picache, params, S)
     end
 
-    result = vector_to_polynomial(g, n, d*n-n-1, PR, params.termorder)
-    for (numerator, m) in pol
-        m == n && (result += numerator)
-    end
-    return [[result, n]]
+    result = vector_to_polynomial(g, n, d * target_order - n - 1, PR, params.termorder)
+    _add_akr_numerator!(result_by_order, target_order, result)
+    return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
-function reducetransform_akr_levelbylevel(FT, N_m, S, f, pseudoInverseMat, p, cache, params)
-    result = similar(FT)
-    isempty(FT) && return result
-    d = total_degree(f)
-    n = nvars(parent(f)) - 1
-    highm = maximum((Int(m) for pol in FT for (_, m) in pol); init = n)
-    if 0 < params.verbose
-        println("Building AKR relation table/cache")
-        @time picache =
-            _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, p)
-    else
-        picache = _build_akr_picache(highm, n, d, S, f, pseudoInverseMat, cache, params, p)
-    end
+function _validate_akr_cache(picache::_AKRRelationTable, context, P)
+    model = picache.model
+    _check_akr_cache_model(model.polynomial, model.prime, context.f, context.p)
+    picache.modulus == BigInt(modulus(base_ring(parent(context.f)))) ||
+        throw(ArgumentError("AKR relations must match the working modulus"))
+    _akr_cutoff_eligible(P.n, P.d, context.S, context.p) ||
+        throw(ArgumentError("AKR cutoff relations require all projective variables"))
+    return nothing
+end
 
-    reduction_loop_start = time_ns()
-    for i = 1:length(FT)
-        pol = FT[i]
-        if 0 < params.verbose
-            println("Reducing vector $i")
-            @time reduction = _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params)
-        else
-            reduction = _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params)
-        end
-        result[i] = reduction
-    end
-    0 < params.verbose &&
-        println("AKR reduction loop: ", (time_ns() - reduction_loop_start) / 1e9, " s")
+function _validate_akr_cache(picache::_AKRPerPoleCache, context, P)
+    _check_akr_cache_model(picache.polynomial, picache.prime, context.f, context.p)
+    _validate_controlled_selection(P.n, context.S)
+    issetequal(picache.S, context.S) ||
+        throw(ArgumentError("AKR relations must match the selected variables"))
+    picache.termorder == context.params.termorder ||
+        throw(ArgumentError("AKR relations must match the term order"))
+    return nothing
+end
 
-    return result
+_validate_akr_cache(::Nothing, context, P) = nothing
+_validate_akr_cache(picache, context, P) =
+    throw(ArgumentError("AKR needs a relation cache prepared for the working model"))
+
+_require_akr_cache_orders(::_AKRRelationTable, orders) = nothing
+_require_akr_cache_orders(::Nothing, orders) =
+    throw(ArgumentError("AKR relation cache is missing pole order $(first(orders))"))
+
+function _require_akr_cache_orders(picache::_AKRPerPoleCache, orders)
+    for order in orders
+        isassigned(picache.inverses, order) ||
+            throw(ArgumentError("AKR relation cache is missing pole order $order"))
+    end
+    return nothing
+end
+
+function _validated_akr_terms(pol, m_src, m_tgt, context)
+    m_tgt >= context.terminal_order ||
+        throw(ArgumentError("target order is below the terminal pole order"))
+    m_src >= m_tgt || throw(ArgumentError("source order must be at least the target order"))
+    PR = parent(context.f)
+    P = HypersurfaceQuotient(nvars(PR) - 1, total_degree(context.f))
+    _validate_akr_cache(context.picache, context, P)
+    return (_validate_akr_term(term, m_src, m_tgt, PR, P, context.picache) for term in pol)
+end
+
+function _validate_akr_term((numerator, pole_order), m_src, m_tgt, PR, P, picache)
+    numerator isa MPolyRingElem && parent(numerator) === PR ||
+        throw(ArgumentError("AKR input numerators must use the working polynomial ring"))
+    order = Int(pole_order)
+    order <= m_src ||
+        throw(ArgumentError("input contains a term above the source pole order"))
+    _validate_dense_numerator_degree(numerator, numerator_degree(P, widen(order)))
+    if order > m_tgt && !iszero(numerator)
+        _require_akr_cache_orders(picache, (Int(m_tgt)+1):order)
+    end
+    return numerator, order
+end
+
+function dense_reduce(
+    reduction::AKRNaiveDenseReduction,
+    pol,
+    m_src::Integer,
+    m_tgt::Integer,
+    context::NamedTuple,
+)
+    return _reducepoly_akr_naive(
+        _validated_akr_terms(pol, m_src, m_tgt, context),
+        context.S,
+        context.f,
+        context.p,
+        context.picache,
+        context.params;
+        target_order = Int(m_tgt),
+    )
+end
+
+function dense_reduce(
+    reduction::AKRLevelByLevelDenseReduction,
+    pol,
+    m_src::Integer,
+    m_tgt::Integer,
+    context::NamedTuple,
+)
+    return _reducepoly_akr_levelbylevel(
+        _validated_akr_terms(pol, m_src, m_tgt, context),
+        context.S,
+        context.f,
+        context.p,
+        context.picache,
+        context.params;
+        target_order = Int(m_tgt),
+    )
 end

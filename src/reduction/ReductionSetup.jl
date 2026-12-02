@@ -1,6 +1,121 @@
+"""
+    AbstractDenseReduction
+
+A dense reduction strategy that maps polynomial data from one pole order to a
+lower pole order or to the cohomology basis.
+"""
+abstract type AbstractDenseReduction end
+
+"""
+    dense_reduce(reduction, input, m_src, m_tgt, context)
+
+Apply an experimental dense reduction strategy.
+
+The reduction pipeline prepares the working-ring inputs and context for
+this interface. To start from a defining polynomial, call `zeta_coefficients`
+with `algorithm`, `dense_reduction`, and `handoff_pole_order`.
+
+For `AKRNaiveDenseReduction` and `AKRLevelByLevelDenseReduction`, `input`
+contains `(numerator, pole_order)` pairs. The projective numerators are
+homogeneous of degree `d * pole_order - n - 1` in the working ring of `f`.
+Every order is at most `m_src`, and `terminal_order <= m_tgt <= m_src`.
+The context is a named tuple with `S`, `f`, `p`, `picache`, `params`, and
+`terminal_order`. The cache supplies AKR relations for the steps above
+`m_tgt` required by nonzero input and must match the working model and variable
+selection. A cutoff cache must use the working ring's modulus, and a per-pole
+cache must use `params.termorder`. When every
+nonzero term is at or below `m_tgt`, the cache may be `nothing`.
+The input is consumed once. The result groups numerators by
+ascending pole order.
+Input at or below the target contributes to the numerator at its own order.
+The input and output use the same common prescale. In the Frobenius pipeline,
+each input numerator includes the ratio of the prescale at the last original
+source pole to the prescale at its own pole. Preserve that normalization
+when continuing reduction from an intermediate order.
+
+For `PrecomputedDenseReduction`, use the map's exact source order, target
+`:basis`, and the corresponding numerator (optionally paired with its order).
+The numerator's generators must be in the defining model's variable order.
+The map applies the coefficient layout chosen at construction.
+The named tuple contains `fe` (the frontend for the defining model) and
+`cache` (an exponent cache with the column layout used to construct the map).
+The result is a prescaled cohomology column in the map's working ring.
+For a Frobenius column, add the projections of all pole orders in that ring
+before removing the common source-column prescale.
+"""
+function dense_reduce end
+
+"""
+    PrecomputedDenseReduction(matrix, source_order, fe, cache; vars_reversed=cache.vars_reversed)
+
+A precomputed map from homogeneous numerators at `source_order` to the
+cohomology basis. The matrix incorporates the prescale for that pole order,
+and the map snapshots the defining polynomial. Its columns follow the exponent
+vectors in `cache` for the corresponding graded piece of `fe`. The map uses
+those vectors as written with `vars_reversed=false` and reverses their
+coordinates with `vars_reversed=true` for legacy matrices.
+"""
+struct PrecomputedDenseReduction{T,F<:ZetaFrontend,P} <: AbstractDenseReduction
+    matrix::T
+    source_order::Int
+    source_exponents::Vector{Vector{Int}}
+    column_exponents::Vector{Vector{Int}}
+    frontend::F
+    model::P
+
+    function PrecomputedDenseReduction(
+        matrix::T,
+        source_order::Integer,
+        fe::F,
+        cache;
+        vars_reversed::Bool = cache.vars_reversed,
+    ) where {T,F<:ZetaFrontend}
+        P = cohomology_quotient(fe)
+        cache.n == P.n + 1 || throw(
+            ArgumentError("the projection cache must match the frontend's variable count"),
+        )
+        source_order in pole_orders(P) ||
+            throw(ArgumentError("source pole order is outside the cohomology quotient"))
+        order = Int(source_order)
+        exponents = cache[numerator_degree(P, order)]
+        ncols(matrix) == length(exponents) ||
+            throw(ArgumentError("the projection matrix must match the source graded piece"))
+        source_exponents = map(exponents) do exponent
+            _validate_projection_exponent_length(exponent, cache.n)
+            copy(exponent)
+        end
+        column_exponents = vars_reversed ? reverse.(source_exponents) : source_exponents
+        model = deepcopy(polynomial(fe))
+        return new{T,F,typeof(model)}(
+            matrix,
+            order,
+            source_exponents,
+            column_exponents,
+            fe,
+            model,
+        )
+    end
+end
+
+function _validate_projection_exponent_length(exponent, n)
+    length(exponent) == n ||
+        throw(ArgumentError("projection exponent vectors must have $n entries"))
+    return nothing
+end
+
+function _validate_dense_numerator_degree(numerator, degree)
+    iszero(numerator) && return nothing
+    total_degree(numerator) == degree && is_homogeneous(numerator) || throw(
+        ArgumentError("dense reduction numerator must be homogeneous of degree $degree"),
+    )
+    return nothing
+end
+
 struct ReductionSetup{F,S}
     frontend::F
     policy::Symbol
+    dense_reduction::Union{Nothing,Symbol}
+    handoff_pole_order::Union{Nothing,Int}
     S::S
     selected_variable::Union{Nothing,Int}
     required_S::Vector{Int}
@@ -10,6 +125,80 @@ struct ReductionSetup{F,S}
     use_threads::Bool
     always_use_bigints::Bool
     fastevaluation::Bool
+end
+
+function _normalize_dense_reduction_method(method)
+    method === nothing && return nothing
+    method === :akr && return :akr_naive
+    (method === :akr_naive || method === :akr_levelbylevel) && return method
+    throw(ArgumentError("dense_reduction must be :akr, :akr_naive, or :akr_levelbylevel"))
+end
+
+function _akr_preset_dense_method(algorithm)
+    algorithm in (:akr, :akr_naive, :akr_levelbylevel) || return nothing
+    return _normalize_dense_reduction_method(algorithm)
+end
+
+function _resolve_dense_reduction_options(algorithm, dense_reduction, handoff_pole_order)
+    method = _normalize_dense_reduction_method(dense_reduction)
+    preset = _akr_preset_dense_method(algorithm)
+    if preset !== nothing
+        method !== nothing &&
+            method !== preset &&
+            throw(ArgumentError("algorithm=$algorithm selects dense_reduction=$preset"))
+        method = preset
+    end
+
+    if handoff_pole_order !== nothing
+        handoff_pole_order isa Integer && !(handoff_pole_order isa Bool) ||
+            throw(ArgumentError("handoff_pole_order must be an integer"))
+        typemin(Int) <= handoff_pole_order <= typemax(Int) ||
+            throw(ArgumentError("handoff_pole_order is outside the supported range"))
+        method !== nothing ||
+            throw(ArgumentError("handoff_pole_order requires dense_reduction"))
+    end
+
+    order = if handoff_pole_order !== nothing
+        Int(handoff_pole_order)
+    elseif method !== nothing && preset === nothing
+        throw(
+            ArgumentError(
+                "handoff_pole_order is required when dense_reduction is used with a non-AKR algorithm",
+            ),
+        )
+    else
+        nothing
+    end
+    return method, order
+end
+
+function _resolve_dense_reduction_options(
+    fe,
+    algorithm,
+    dense_reduction,
+    handoff_pole_order,
+    P;
+    context = nothing,
+)
+    method, order =
+        _resolve_dense_reduction_options(algorithm, dense_reduction, handoff_pole_order)
+    order === nothing ||
+        order >= terminal_pole_order(P) ||
+        throw(ArgumentError("handoff_pole_order is below the terminal pole order"))
+    method === nothing ||
+        fe isa ProjectiveHypersurface ||
+        throw(
+            ArgumentError("dense_reduction is only supported for projective hypersurfaces"),
+        )
+    context === nothing ||
+        order === nothing ||
+        order == terminal_pole_order(P) ||
+        throw(
+            ArgumentError(
+                "handoff_pole_order is not supported with a preconfigured context",
+            ),
+        )
+    return method, order
 end
 
 struct ReductionExecutionSetup{C}
@@ -27,12 +216,18 @@ struct ReductionExecutionSetup{C}
     preconfigured_engine::Any
 end
 
-function _validate_reduction_setup(fe, algorithm; use_gpu = false, context = nothing)
+function _validate_reduction_setup(
+    fe,
+    algorithm;
+    use_gpu = false,
+    context = nothing,
+    controlled = true,
+)
     if !_supports_reduction_algorithm(fe, algorithm)
         throw(ArgumentError("algorithm $algorithm is not yet supported for $(typeof(fe))"))
     end
 
-    if algorithm == :pchunk
+    if controlled && algorithm == :pchunk
         use_gpu && throw(ArgumentError("pchunk currently supports only CPU execution"))
         context === nothing ||
             throw(ArgumentError("custom reduction contexts are not supported for pchunk"))
@@ -55,11 +250,12 @@ end
 """
     reduction_setup(fe, S, algorithm; kwargs...)
 
-Resolve the frontend's allowed policy, automatic policy and variable selection,
-and policy-specific R_uv storage strategy. `reduction_execution_setup` completes
-the runtime choices once the precision ring is available. The runtime setup
-preserves the existing PEP and evaluation-kernel selectors, including their
-different GPU Karatsuba eligibility rules.
+Resolve the frontend's controlled policy, dense-reduction method and handoff
+order, automatic policy and variable selection, and policy-specific R_uv
+storage strategy. `reduction_execution_setup` completes the runtime choices
+once the precision ring is available. The runtime setup preserves the existing
+PEP and evaluation-kernel selectors, including their different GPU Karatsuba
+eligibility rules.
 """
 function reduction_setup(
     fe::ZetaFrontend,
@@ -70,26 +266,39 @@ function reduction_setup(
     always_use_bigints = false,
     fastevaluation = true,
     context = nothing,
+    dense_reduction = nothing,
+    handoff_pole_order = nothing,
+    dense_only = false,
 )
     allowed_policies = _reduction_allowed_policies(fe)
-    _validate_reduction_setup(fe, algorithm; use_gpu = use_gpu, context = context)
+    _validate_reduction_setup(fe, algorithm; use_gpu, context, controlled = !dense_only)
+    P = cohomology_quotient(fe)
+    selected_dense_reduction, selected_handoff_order = _resolve_dense_reduction_options(
+        fe,
+        algorithm,
+        dense_reduction,
+        handoff_pole_order,
+        P;
+        context,
+    )
+    d = P.d
+    n = P.n
+    required_S = [n]
 
-    if algorithm == :default
+    if dense_only
+        selected_handoff_order === nothing &&
+            throw(ArgumentError("dense-only reduction requires a handoff pole order"))
+        policy, selected_S, selected_variable = :dense_handoff, Int[], nothing
+    elseif algorithm == :default
         policy, selected_S, selected_variable, required_S = varbyvar_reduction_setup(fe, S)
     else
-        policy = algorithm
-        selected_S = S
-        selected_variable = nothing
-        required_S = [cohomology_quotient(fe).n]
+        policy, selected_S, selected_variable = algorithm, S, nothing
     end
 
     if policy == :varbyvar && selected_S != required_S
         throw("S must be $required_S for varbyvar")
     end
 
-    P = cohomology_quotient(fe)
-    d = P.d
-    n = P.n
     lazy_Ruv = if policy == :varbyvar
         true
     elseif policy == :depthfirst
@@ -101,6 +310,8 @@ function reduction_setup(
     return ReductionSetup(
         fe,
         policy,
+        selected_dense_reduction,
+        selected_handoff_order,
         selected_S,
         selected_variable,
         required_S,
@@ -143,6 +354,21 @@ function _validate_reduction_execution_setup(configuration, fe, params)
         throw(ArgumentError("the frontend does not match the reduction setup"))
     params.algorithm == configuration.policy ||
         throw(ArgumentError("the algorithm does not match the reduction setup"))
+    implicit_dense_preset =
+        params.dense_reduction === nothing &&
+        _akr_preset_dense_method(configuration.policy) !== nothing
+    (params.dense_reduction == configuration.dense_reduction || implicit_dense_preset) ||
+        throw(
+            ArgumentError("the dense-reduction method does not match the reduction setup"),
+        )
+    effective_params_handoff =
+        something(params.handoff_pole_order, terminal_pole_order(cohomology_quotient(fe)))
+    effective_setup_handoff = something(
+        configuration.handoff_pole_order,
+        terminal_pole_order(cohomology_quotient(fe)),
+    )
+    effective_params_handoff == effective_setup_handoff ||
+        throw(ArgumentError("the handoff pole order does not match the reduction setup"))
     params.use_gpu == configuration.use_gpu ||
         throw(ArgumentError("the GPU option does not match the reduction setup"))
     params.use_threads == configuration.use_threads ||

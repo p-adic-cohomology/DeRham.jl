@@ -40,6 +40,50 @@ function _default_reduction_selection(f, P, S)
     return _default_reduction_selection(fe, S)
 end
 
+function _resolve_controlled_selection(S, n, d)
+    S == [-1] && (S = collect(0:n))
+    _validate_controlled_selection(n, S)
+    length(S) <= d || error("Length of S must be <= $d")
+    return S
+end
+
+function _maximum_frobenius_source_order(fe, Basis, N_m, P)
+    maximum_order = terminal_pole_order(P)
+    for basis_entry in Basis
+        pole_order = Int(basis_entry[2])
+        pole_order in eachindex(N_m) ||
+            throw(ArgumentError("series precision is missing pole order $pole_order"))
+        precision = Int(N_m[pole_order])
+        precision > 0 || continue
+        maximum_order = max(
+            maximum_order,
+            Int(frobenius_term_pole_order(fe, pole_order, precision - 1)),
+        )
+    end
+    return maximum_order
+end
+
+struct _RequestedRelativePrecision{T<:AbstractVector}
+    values::T
+end
+
+struct _DenseHandoffRequest
+    order::Int
+    source_order::Int
+end
+
+function _dense_handoff_basis(f, P, params)
+    degrees = _add_basis_cache_degrees!(Int[], P, P.d)
+    cache = PolyExpCache(P.n + 1, params.termorder, degrees, ())
+    basis = compute_monomial_bases(f, P, params, cache)
+    basis === nothing && return nothing, nothing, cache
+    flat_basis = Any[
+        [monomial, order] for (order, monomials) in zip(pole_orders(P), basis) for
+        monomial in monomials
+    ]
+    return basis, flat_basis, cache
+end
+
 """
     zeta_coefficients(fe::ZetaFrontend; ...)
 
@@ -47,8 +91,9 @@ Computes the zeta coefficients for a supported ``ZetaFrontend`` over a finite
 field. Supported frontends are ``ProjectiveHypersurface`` and ``DoubleCover``.
 The returned vector contains the coefficients of the middle-cohomology
 L-polynomial in descending powers of ``T``, as `ZZRingElem`s, with constant
-coefficient `1` last. If the frontend is not smooth, this method returns
-`false`.
+coefficient `1` last. A nonsmooth frontend generally returns `false`. An
+explicit dense handoff with `changef=false` raises `ArgumentError` when the
+defining model fails its smoothness check.
 
 Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
@@ -57,8 +102,8 @@ Keyword arguments:
 - `verbose=0`: controls diagnostic output; zero prints nothing and larger
   values print progressively more detail.
 - `changef=true`: if the input is not an S-smooth model, allows the algorithm
-  to try a random change of variables to find one. With `false`, or if no
-  suitable model is found, the method returns `false`.
+  to try a random change of variables to find one. The controlled
+  model search returns `false` if it finds no suitable model.
 - `givefrobmat=false`: if true, returns `(F, coeffs)`, the Frobenius matrix
   and the coefficient vector, instead of just the coefficient vector.
 - `algorithm=:default`: selects the controlled-reduction algorithm; `:default`
@@ -78,6 +123,18 @@ Keyword arguments:
   values are not accepted for any explicit precision keyword.
 - `use_gpu=false`: enables GPU execution for supported operations.
 - `use_threads=false`: enables threaded execution for supported operations.
+- `dense_reduction=nothing` selects an experimental AKR method for
+  projective hypersurfaces. It accepts `:akr`, `:akr_naive`, or
+  `:akr_levelbylevel` (`:akr` aliases `:akr_naive`). An explicit method must
+  match the AKR preset selected by `algorithm`.
+- `handoff_pole_order=nothing` specifies the experimental intermediate pole
+  order. A controlled policy requires this order when `dense_reduction` is
+  specified and hands off to the dense method there. An AKR `algorithm` preset
+  selects its dense method implicitly and can use this order as its first target
+  before continuing to the terminal pole order. The order must lie between the
+  quotient's terminal pole order and the maximum generated Frobenius pole order,
+  inclusive. A preconfigured `context` permits only the terminal handoff order.
+  See [Dense reduction handoff](@ref) for the stage inputs.
 - `linear_recurrence_algorithm=:finitediff` selects finite differences or the
   experimental square-root method (`:sqrt`) for linear recurrence evaluation
   in CPU DepthFirst and PChunk reductions with `fastevaluation=true`.
@@ -130,13 +187,26 @@ function zeta_coefficients(
     use_threads = false,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
+    dense_reduction = nothing,
+    handoff_pole_order = nothing,
     context = nothing,
     precision_info = nothing,
     relative_precision = nothing,
     series_precision = nothing,
     algorithm_precision = nothing,
 )
-    _validate_reduction_setup(fe, algorithm; use_gpu = use_gpu, context = context)
+    expected_source_order = nothing
+    if handoff_pole_order isa _DenseHandoffRequest
+        expected_source_order = handoff_pole_order.source_order
+        handoff_pole_order = handoff_pole_order.order
+    end
+    _validate_reduction_setup(
+        fe,
+        algorithm;
+        use_gpu,
+        context,
+        controlled = handoff_pole_order === nothing,
+    )
     linear_recurrence_algorithm, sqrt_linear_recurrence_min_length =
         _resolve_linear_recurrence_options(
             context,
@@ -171,27 +241,107 @@ function zeta_coefficients(
     q = p
     n = P.n
     d = P.d
-
-    if S == [-1]
-        S = collect(0:n)
-    end
-    _validate_controlled_selection(n, S)
-
-    if length(S) > d
-        error("Length of S must be <= $d")
-    end
-
-    configuration = reduction_setup(
-        fe,
-        S,
-        algorithm;
-        use_gpu = use_gpu,
-        use_threads = use_threads,
-        always_use_bigints = always_use_bigints,
-        fastevaluation = fastevaluation,
-        context = context,
+    reduction_options = (;
+        use_gpu,
+        use_threads,
+        always_use_bigints,
+        fastevaluation,
+        context,
+        dense_reduction,
+        handoff_pole_order,
     )
+    basis_params = (; termorder, verbose)
+    if handoff_pole_order === nothing
+        S = _resolve_controlled_selection(S, n, d)
+        configuration = reduction_setup(fe, S, algorithm; reduction_options...)
+        basis_S = configuration.S
+        handoff_order = nothing
+        cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
+    else
+        _, handoff_order = _resolve_dense_reduction_options(
+            fe,
+            algorithm,
+            dense_reduction,
+            handoff_pole_order,
+            P;
+            context,
+        )
+    end
+
+    (0 < verbose) && println("p = $p")
+    (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
+
+    if handoff_order === nothing
+        basis, Basis =
+            get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+    else
+        basis, Basis, cache = _dense_handoff_basis(f, P, basis_params)
+        if basis === nothing
+            check_smoothness(f) && throw(
+                ArgumentError("cannot compute a cohomology basis for the dense handoff"),
+            )
+            changef && return false
+            throw(ArgumentError("f is not smooth"))
+        end
+    end
+
+    #println("Basis of cohomology is $Basis")
+    (9 < verbose) && println("Basis of cohomology is $Basis")
+
+    if precision_info isa _RequestedRelativePrecision
+        (hodge_polygon, r_m, N_m, M) = precision_information_max_auto_r_m(
+            f,
+            precision_info.values;
+            basis = Basis,
+            verbose,
+        )
+    elseif precision_info !== nothing
+        (hodge_polygon, r_m, N_m, M) = precision_info
+    elseif fe isa ProjectiveHypersurface
+        (hodge_polygon, r_m, N_m, M) = calculate_precision_information(fe, Basis, verbose)
+    else
+        hodge_polygon = _hodge_polygon(Basis, P)
+        (hodge_polygon, r_m, N_m, M) = _explicit_precision_information(
+            P,
+            hodge_polygon,
+            weight(fe),
+            p;
+            relative_precision = relative_precision,
+            series_precision = series_precision,
+            algorithm_precision = algorithm_precision,
+        )
+    end
+
+    if handoff_order !== nothing
+        max_source_order_bound = _maximum_frobenius_source_order(fe, Basis, N_m, P)
+        handoff_order <= max_source_order_bound || throw(
+            ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
+        )
+        if expected_source_order !== nothing &&
+           expected_source_order != max_source_order_bound
+            throw(
+                ArgumentError(
+                    "handoff_source_order=$expected_source_order must match the maximum Frobenius source pole order $max_source_order_bound",
+                ),
+            )
+        end
+        dense_only = handoff_order == max_source_order_bound
+        dense_only || (S = _resolve_controlled_selection(S, n, d))
+        configuration = reduction_setup(fe, S, algorithm; reduction_options..., dense_only)
+        if !dense_only
+            controlled_reduction_cache(
+                n,
+                d,
+                configuration.S,
+                basis_params,
+                P;
+                basis_cache = cache,
+            )
+        end
+    end
+
     algorithm = configuration.policy
+    dense_method = configuration.dense_reduction
     S = configuration.S
     if configuration.selected_variable !== nothing
         selected_variable = configuration.selected_variable
@@ -218,34 +368,9 @@ function zeta_coefficients(
         use_threads,
         linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length,
+        dense_method,
+        handoff_order,
     )
-
-    cache = controlled_reduction_cache(n, d, S, params, P)
-
-    (0 < verbose) && println("p = $p")
-    (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
-
-    (basis, Basis) = get_basis_of_cohomology_twoflavors(f, P, S, params, cache)
-
-    #println("Basis of cohomology is $Basis")
-    (9 < verbose) && println("Basis of cohomology is $Basis")
-
-    if precision_info !== nothing
-        (hodge_polygon, r_m, N_m, M) = precision_info
-    elseif fe isa ProjectiveHypersurface
-        (hodge_polygon, r_m, N_m, M) = calculate_precision_information(fe, Basis, verbose)
-    else
-        hodge_polygon = _hodge_polygon(Basis, P)
-        (hodge_polygon, r_m, N_m, M) = _explicit_precision_information(
-            P,
-            hodge_polygon,
-            weight(fe),
-            p;
-            relative_precision = relative_precision,
-            series_precision = series_precision,
-            algorithm_precision = algorithm_precision,
-        )
-    end
 
     (1 < verbose) && println("N_m=$N_m")
 
@@ -260,11 +385,31 @@ function zeta_coefficients(
 
     if (0 < verbose)
         println("Computing reduction setup...")
-        @time f_changed, f, model_setup =
-            _find_reduction_model(f, P, p, M, S, params, changef, cache, precisionringpoly)
+        @time f_changed, f, model_setup = _find_reduction_model(
+            Val(algorithm),
+            f,
+            P,
+            p,
+            M,
+            S,
+            params,
+            changef,
+            cache,
+            precisionringpoly,
+        )
     else
-        f_changed, f, model_setup =
-            _find_reduction_model(f, P, p, M, S, params, changef, cache, precisionringpoly)
+        f_changed, f, model_setup = _find_reduction_model(
+            Val(algorithm),
+            f,
+            P,
+            p,
+            M,
+            S,
+            params,
+            changef,
+            cache,
+            precisionringpoly,
+        )
     end
 
     # For large examples, force a GC here; Julia's GC doesn't seem to automatically cause the
@@ -325,35 +470,22 @@ function zeta_coefficients(
         FBasis = applyFrobeniusToBasis(Basis, fe, N_m, p, params)
     end
 
-    if (0 < verbose)
-        println("Computing T matrix...")
-        @time T = computeT(fe, basis, M, params, cache)
-    else
-        T = computeT(fe, basis, M, params, cache)
-    end
-    (9 < verbose) && println("T matrix is $T")
-
-    #TODO: check which algorithm we're using
-    (0 < verbose) && println("\nStarting controlled reduction...")
-    Reductions = reducetransform(
+    (0 < verbose) && println("\nStarting pole reduction...")
+    Reductions = _reduce_frobenius_transform(
         FBasis,
         N_m,
-        S,
         fLift,
-        P,
         fe,
         right_inverse,
         p,
         params,
         cache,
         context,
-        setup = configuration,
+        configuration,
     )
     (2 < verbose) && println(Reductions)
 
-    ev = cache[numerator_degree(P, terminal_pole_order(P))]
-    (9 < verbose) && println(convert_p_to_m([Reductions[1][1][1], Reductions[2][1][1]], ev))
-    FM = compute_frobenius_matrix(fe, p, N_m, Reductions, T, Basis, params, cache)
+    FM = compute_frobenius_matrix(fe, p, N_m, Reductions, Basis, basis, M, params, cache)
     (9 < verbose) && println("The Frobenius matrix is $FM")
 
     if givefrobmat
@@ -383,9 +515,11 @@ This polynomial convenience method wraps ``f`` in a ``ProjectiveHypersurface``
 and forwards the options to the frontend method. For descriptions of its keyword
 options, see [`zeta_coefficients`](@ref). The returned vector contains
 the coefficients of the middle-cohomology L-polynomial in descending powers of
-``T``, as `ZZRingElem`s, with constant coefficient `1` last. If the polynomial
-is not smooth, this method returns `false`. Explicit precision keywords are
-not supported for projective hypersurfaces.
+``T``, as `ZZRingElem`s, with constant coefficient `1` last. A nonsmooth
+polynomial generally yields `false`. An explicit dense handoff with
+`changef=false` raises `ArgumentError` when the defining model fails its
+smoothness check. See the frontend method for the handling of `changef` and
+the supported precision options.
 
 ### Examples
 
@@ -414,6 +548,8 @@ function zeta_coefficients(
     use_threads = false,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
+    dense_reduction = nothing,
+    handoff_pole_order = nothing,
     context = nothing,
     precision_info = nothing,
     relative_precision = nothing,
@@ -435,6 +571,8 @@ function zeta_coefficients(
         use_threads = use_threads,
         linear_recurrence_algorithm = linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length = sqrt_linear_recurrence_min_length,
+        dense_reduction = dense_reduction,
+        handoff_pole_order = handoff_pole_order,
         context = context,
         precision_info = precision_info,
         relative_precision = relative_precision,
@@ -471,6 +609,8 @@ function zeta_coefficients(
     use_threads = false,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
+    dense_reduction = nothing,
+    handoff_pole_order = nothing,
     context = nothing,
     relative_precision = nothing,
     series_precision = nothing,
@@ -495,6 +635,8 @@ function zeta_coefficients(
         use_threads = use_threads,
         linear_recurrence_algorithm = linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length = sqrt_linear_recurrence_min_length,
+        dense_reduction = dense_reduction,
+        handoff_pole_order = handoff_pole_order,
         context = context,
         relative_precision = relative_precision,
         series_precision = series_precision,
@@ -518,6 +660,8 @@ function zeta_coefficients(
     use_threads = false,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
+    dense_reduction = nothing,
+    handoff_pole_order = nothing,
     context = nothing,
     relative_precision = nothing,
     series_precision = nothing,
@@ -539,6 +683,8 @@ function zeta_coefficients(
         use_threads = use_threads,
         linear_recurrence_algorithm = linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length = sqrt_linear_recurrence_min_length,
+        dense_reduction = dense_reduction,
+        handoff_pole_order = handoff_pole_order,
         context = context,
         relative_precision = relative_precision,
         series_precision = series_precision,
@@ -554,8 +700,10 @@ Compute the zeta coefficients for the hypersurface defined by ``f``, using ``r``
 as a requested relative ``p``-adic precision for the Frobenius matrix. This
 scalar overload applies the same request to every Hodge-filtered piece. The
 intermediate Frobenius matrix, or the returned matrix when `givefrobmat=true`,
-is computed to at least that relative precision and may use greater precision
-when needed for the zeta coefficients to be correct.
+is computed to at least that relative precision for proven algorithms and may
+use greater precision when needed for the zeta coefficients to be correct.
+For an experimental algorithm, including an explicit dense handoff, the request
+sets the working precision calculation. The resulting accuracy is uncertified.
 
 - `f`: homogeneous polynomial over a finite field.
 - `r`: requested relative precision, repeated across the Hodge-filtered pieces.
@@ -564,7 +712,8 @@ when needed for the zeta coefficients to be correct.
 - `kwargs...`: keywords forwarded to [`zeta_coefficients`](@ref).
 
 Returns the descending `ZZRingElem` coefficient vector, or `false` when no
-smooth model is found.
+smooth model is found. An explicit dense handoff with `changef=false` raises
+`ArgumentError` when the defining model fails its smoothness check.
 
 ### Examples
 
@@ -615,9 +764,11 @@ Vector-precision overload of [`zeta_coefficients_with_precision`](@ref).
 `r_m` gives one requested relative precision for the Frobenius matrix on each
 Hodge-filtered piece and must have the length required by the basis. The
 intermediate Frobenius matrix, or the returned matrix when `givefrobmat=true`,
-is computed to at least each requested relative precision and may use greater
-precision when needed for the zeta coefficients to be correct. The return value
-and other keywords are the same as for the scalar overload.
+is computed to at least each requested relative precision for proven algorithms
+and may use greater precision when needed for the zeta coefficients to be
+correct. For an experimental algorithm, including an explicit dense handoff,
+the requests set the working precision calculation. The resulting accuracy is
+uncertified. The return value and other keywords match the scalar overload.
 
 ### Examples
 
@@ -633,20 +784,17 @@ function zeta_coefficients_with_precision(
     r::AbstractVector;
     basis = nothing,
     verbose = 0,
+    handoff_pole_order = nothing,
     kwargs...,
 )
-    precision_info = precision_information_max_auto_r_m(
-        polynomial(fe),
-        r;
-        basis = basis,
-        verbose = verbose,
-    )
-    return zeta_coefficients(
-        fe;
-        precision_info = precision_info,
-        verbose = verbose,
-        kwargs...,
-    )
+    use_handoff_basis =
+        fe isa ProjectiveHypersurface && handoff_pole_order !== nothing && basis === nothing
+    precision_info = if use_handoff_basis
+        _RequestedRelativePrecision(r)
+    else
+        precision_information_max_auto_r_m(polynomial(fe), r; basis, verbose)
+    end
+    return zeta_coefficients(fe; precision_info, verbose, handoff_pole_order, kwargs...)
 end
 
 function zeta_coefficients_with_precision(
