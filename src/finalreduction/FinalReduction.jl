@@ -87,7 +87,7 @@ function _project_numerators!(projection, numerators, source_order)
             exp_vec = cache[l]
             if (l-(d-1)) >= 0
                 function build_standard_reduction()
-                    monomials_domain = compute_monomials(
+                    cofactor_monomials = compute_monomials(
                         n+1,
                         l-(d-1),
                         precisionringpoly,
@@ -97,7 +97,7 @@ function _project_numerators!(projection, numerators, source_order)
                     inverse = last(
                         monomial_change_basis_inverse_lifted(f, l, basis, M, params, cache),
                     )
-                    return inverse, monomials_domain
+                    return inverse, cofactor_monomials
                 end
                 change_basis_inverse, monomials_domain =
                     if standard_reductions === nothing || m > max_cached_order

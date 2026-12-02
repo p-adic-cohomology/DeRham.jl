@@ -331,7 +331,7 @@ The complete smoke-plus-unit budget is checked in every presubmit run.
 
 The 20 AKR and dense handoff declarations use the harness's post-priming
 actual_runtime from Julia 1.13.2 on the shared development host. The
-measurement used source tree `1cba822f73a030393af38dcd9a2266e8a2aeac46`
-and completed the fixed priming set in 97.678 seconds.
-Each affected record ran once after priming. Bead `dr-xi9i5` records
+measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
+and completed the fixed priming set in 81.204 seconds.
+Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
