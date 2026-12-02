@@ -970,7 +970,8 @@ end
         first_column = DeRham._project_single_numerator(repeated.projection, terminal, 3)
         inverse, monomials = repeated.projection.standard_reductions[3]
         numerator_degrees = [
-            DeRham.numerator_degree(quotient, order) for order in DeRham.pole_orders(quotient)
+            DeRham.numerator_degree(quotient, order) for
+            order in DeRham.pole_orders(quotient)
         ]
         numerator_cache = DeRham.PolyExpCache(4, params.termorder, numerator_degrees, ())
         cached_projection = merge(repeated.projection, (; cache = numerator_cache))
