@@ -101,6 +101,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 | --- | --- | --- |
 | `zeta_coefficients` | Stored `Lpoly`; plane curves or projective hypersurfaces | None required |
 | `akr_frobenius_matrix` | Frobenius matrix stored in `derham-invariants` notes; quartic K3 | `algorithm`, `relative_precision = 1`, `changef = false` |
+| `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; projective hypersurfaces | `algorithm = "sperber_voight"`, `algorithm_precision` |
 | `newton_polygon` | Stored `Lpoly` and the example polynomial | None required |
 | `point_counts` | Stored `Lpoly` and the example dimension | `k`: positive extension degree |
 | `picard_rank_bound` | Stored `Lpoly`; projective surface | None required |

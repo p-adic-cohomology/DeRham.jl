@@ -41,6 +41,7 @@ makedocs(
             "Experimental algorithms" => "experimental/index.md",
             "Double covers" => "experimental/double_covers.md",
             "Square-root linear recurrence evaluation" => "experimental/sqrt_linear_recurrence.md",
+            "Sperber–Voight Frobenius" => "experimental/sperber_voight.md",
         ],
     ],
     format = Documenter.HTML(
