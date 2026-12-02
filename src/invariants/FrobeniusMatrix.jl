@@ -60,8 +60,9 @@ end
     )
 
 Vector-precision overload of [`frobenius_matrix_with_precision`](@ref).
-`r_m` gives one requested relative ``p``-adic precision for each
-Hodge-filtered piece and must have the length required by the selected basis.
+Let `n = nvars(parent(f)) - 1`. The vector `r_m` has `n` entries in
+ascending pole order. Entry `r_m[m]` requests the relative ``p``-adic
+precision for pole order `m`, including orders with no basis columns.
 With a proven algorithm the returned matrix meets at least these relative
 precisions. See [Dense reduction handoff](@ref) for the precision status
 of the experimental options. Any zero entry requires

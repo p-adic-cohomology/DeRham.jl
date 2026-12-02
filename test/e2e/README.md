@@ -118,8 +118,9 @@ relative precision 1. Use a fixed model
 `F` that is already smooth for the selected `S`, and set `changef=false`
 in the record and in the reference computation. Generate the reference with
 `DeRham.frobenius_matrix_with_precision(F, 1; algorithm = :default, changef = false, termorder = :invlex)`
-and the same remaining options as the record, omitting `dense_reduction` and
-`handoff_pole_order` from the reference. Lift and store each row in the
+and the same remaining computation options as the record. Omit
+`dense_reduction`, `handoff_pole_order`, and the catalogue-only
+`handoff_source_order` from the reference. Lift and store each row in the
 returned order. The record accepts `akr`, `akr_naive`, or `akr_levelbylevel`
 as the algorithm. The executor fixes the basis order, precision request and
 return type. For a column whose basis vector has pole order `m`, the
