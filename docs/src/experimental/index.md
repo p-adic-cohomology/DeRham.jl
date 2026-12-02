@@ -8,11 +8,17 @@ precision choices are not certified. Their symbols are public but not exported.
 Projective hypersurfaces accept three experimental AKR algorithm symbols:
 `:akr`, `:akr_naive`, and `:akr_levelbylevel`. The first two select the
 original method, which reduces each monomial's pole-order chain separately.
-`:akr_levelbylevel` combines terms at each pole order before applying the
-reduction map. Cached UInt64 maps differentiate coefficient vectors. When a
-cutoff map exceeds the remaining cache budget, both integer representations
-differentiate shifted monomials directly. Cached BigInt maps and the
-pseudo-inverse path differentiate polynomials.
+`:akr_levelbylevel` combines terms at each pole order. It stores the nonzero
+working-ring residues by exponent tuple when cutoff relations are available.
+It applies the shifted relations and their derivatives to active monomials
+and combines the results with any terms already at the next pole. Coefficients
+that cancel disappear from the dictionary. This works with UInt64 and BigInt
+and can use storage proportional to the full graded dimension on dense inputs.
+
+In the original method, cached UInt64 maps differentiate coefficient vectors
+and cached BigInt maps differentiate polynomials. Both integer representations
+differentiate shifted monomials directly when a cutoff map exceeds the cache
+budget.
 
 These algorithms are selected with `zeta_coefficients(...; algorithm=...)`.
 They are not part of the default reduction heuristic.
@@ -21,11 +27,12 @@ When `S` contains all variables and the characteristic does not divide the
 hypersurface degree, AKR builds one Jacobian relation table at degree
 `(n + 1)(d - 2) + 1` and obtains higher-degree relations by multiplying those
 cutoff relations by monomials. For a proper variable subset or a characteristic
-dividing the degree, AKR keeps the per-pole-order pseudo-inverse path.
+dividing the degree, AKR keeps the per-pole-order pseudo-inverse path, which
+differentiates polynomials.
 
-The level-by-level schedule adds input terms already at the terminal pole to
-the reduced numerator. The catalogue compares both AKR schedules against the
-default reduction on the fixed Fermat quartic over `F₃` with
+The level-by-level schedule converts the terminal dictionary, including input
+terms at that pole, to a polynomial. The catalogue compares both AKR schedules
+against the default reduction on the fixed Fermat quartic over `F₃` with
 `changef=false`, `termorder=:invlex`, and requested relative precision 1.
 The comparison uses the requested absolute precision of each column.
 

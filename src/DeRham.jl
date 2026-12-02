@@ -26,6 +26,7 @@ using Oscar:
     euler_phi,
     evaluate,
     exponent_vector,
+    exponent_vector!,
     factor,
     finish,
     fraction_field,

@@ -354,19 +354,6 @@ function _akr_reduce_level_residues(
     return _akr_derivative_residues(cofactors, reduction_map, modulus)
 end
 
-function _akr_add_residues!(accumulator::Vector{UInt64}, values, modulus::UInt64)
-    length(accumulator) == length(values) ||
-        error("AKR residue vector has the wrong length")
-    for i in eachindex(accumulator)
-        value = values[i]
-        iszero(value) && continue
-        residue = _akr_residue_uint64(value)
-        accumulator[i] =
-            UInt64(rem(UInt128(accumulator[i]) + UInt128(residue), UInt128(modulus)))
-    end
-    return accumulator
-end
-
 function _akr_cofactor_vector(
     g,
     f,
@@ -784,6 +771,129 @@ function _reduce_akr_level(g, m, f, picache, params, S = 0:(nvars(parent(f))-1))
     return _akr_pseudoinverse_derivative(gtemp, m, f, S, params)
 end
 
+_akr_add_residues(a::UInt64, b::UInt64, modulus::UInt64) =
+    UInt64(rem(UInt128(a) + UInt128(b), UInt128(modulus)))
+_akr_add_residues(a::BigInt, b::BigInt, modulus::BigInt) = mod(a + b, modulus)
+
+function _akr_store_residue!(level, exponent, residue)
+    if iszero(residue)
+        delete!(level, exponent)
+    else
+        level[exponent] = residue
+    end
+    return nothing
+end
+
+function _akr_add_numerator!(
+    level::Dict{NTuple{N,Int},T},
+    numerator,
+    modulus::T,
+) where {N,T}
+    exponents = Vector{Int}(undef, N)
+    zero_residue = zero(T)
+    for j = 1:length(numerator)
+        residue = _akr_residue(coeff(numerator, j), T)
+        iszero(residue) && continue
+        exponent_vector!(exponents, numerator, j)
+        exponent = ntuple(i -> exponents[i], Val(N))
+        value = _akr_add_residues(get(level, exponent, zero_residue), residue, modulus)
+        _akr_store_residue!(level, exponent, value)
+    end
+    return nothing
+end
+
+"""
+Accumulate the derivatives of shifted Jacobian cofactors in a monomial dictionary,
+scaled by the source coefficient in the working residue ring.
+"""
+function _accumulate_shifted_jacobian_derivatives!(
+    lower::Dict{NTuple{N,Int},T},
+    coefficient::T,
+    shift::NTuple{N,Int},
+    cofactors,
+    modulus::T,
+) where {N,T}
+    zero_residue = zero(T)
+    for (i, cofactor, factor) in cofactors
+        power = shift[i] + cofactor[i]
+        iszero(power) && continue
+        target = ntuple(j -> shift[j] + cofactor[j] - (j == i), Val(N))
+        scaled_factor = _akr_scale_factor(factor, power, modulus)
+        value = _akr_add_product(
+            get(lower, target, zero_residue),
+            coefficient,
+            scaled_factor,
+            modulus,
+        )
+        _akr_store_residue!(lower, target, value)
+    end
+    return nothing
+end
+
+function _akr_sparse_polynomial(level, PR)
+    builder = MPolyBuildCtx(PR)
+    R = coefficient_ring(PR)
+    for (exponent, residue) in level
+        push_term!(builder, R(residue), collect(exponent))
+    end
+    return finish(builder)
+end
+
+"""
+Reduce the support at each pole order with the lifted cutoff relations. A
+derivative can populate a pole order absent from the input. The target
+dictionary includes any input terms already at that pole.
+"""
+function _reducepoly_akr_levelbylevel(
+    pol,
+    S,
+    f,
+    p,
+    table::_AKRRelationTable{T,N},
+    params;
+    target_order = N - 1,
+) where {T,N}
+    target_order >= N - 1 ||
+        throw(ArgumentError("target order is below the terminal pole order"))
+    modulus = convert(T, table.modulus)
+    layers = Dict{Int,Dict{NTuple{N,Int},T}}()
+    result_by_order = Dict{Int,typeof(f)}()
+    for (numerator, m) in pol
+        iszero(numerator) && continue
+        if m < target_order
+            _add_akr_numerator!(result_by_order, m, numerator)
+        else
+            level = get!(Dict{NTuple{N,Int},T}, layers, Int(m))
+            _akr_add_numerator!(level, numerator, modulus)
+        end
+    end
+
+    highm = maximum(keys(layers); init = target_order)
+    for m = highm:-1:(target_order+1)
+        level = pop!(layers, m, nothing)
+        level === nothing && continue
+        isempty(level) && continue
+        lower = get!(Dict{NTuple{N,Int},T}, layers, m - 1)
+        for (exponent, coefficient) in level
+            h, shift = _akr_cutoff_split(exponent, table.cutoff, Val(N))
+            _accumulate_shifted_jacobian_derivatives!(
+                lower,
+                coefficient,
+                shift,
+                table.relations[h],
+                modulus,
+            )
+        end
+    end
+
+    PR = parent(f)
+    target = get(layers, target_order, nothing)
+    if target !== nothing && !isempty(target)
+        result_by_order[target_order] = _akr_sparse_polynomial(target, PR)
+    end
+    return _ordered_akr_terms(result_by_order, PR, target_order)
+end
+
 """
     _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_order=nothing)
 
@@ -809,32 +919,12 @@ function _reducepoly_akr_levelbylevel(pol, S, f, p, picache, params; target_orde
     highm = maximum(keys(input_by_order))
     degree = d * highm - n - 1
 
-    if picache isa _AKRRelationTable{UInt64}
-        modulus = UInt64(picache.modulus)
-        g = zeros(UInt64, binomial(degree + n, n))
-
-        for m = highm:-1:(target_order+1)
-            if haskey(input_by_order, m) && !iszero(input_by_order[m])
-                numerator = input_by_order[m]
-                _akr_add_residues!(
-                    g,
-                    polynomial_to_vector(numerator, n + 1, params.termorder),
-                    modulus,
-                )
-            end
-            g = _akr_reduce_level_residues(g, m, f, picache, params.termorder, modulus)
+    g = fill(R(0), binomial(degree + n, n))
+    for m = highm:-1:(target_order+1)
+        if haskey(input_by_order, m) && !iszero(input_by_order[m])
+            g .+= polynomial_to_vector(input_by_order[m], n + 1, params.termorder)
         end
-
-        g = _akr_residues_to_ring(g, f)
-    else
-        g = fill(R(0), binomial(degree + n, n))
-
-        for m = highm:-1:(target_order+1)
-            if haskey(input_by_order, m) && !iszero(input_by_order[m])
-                g .+= polynomial_to_vector(input_by_order[m], n + 1, params.termorder)
-            end
-            g = _reduce_akr_level(g, m, f, picache, params, S)
-        end
+        g = _reduce_akr_level(g, m, f, picache, params, S)
     end
 
     result = vector_to_polynomial(g, n, d * target_order - n - 1, PR, params.termorder)
