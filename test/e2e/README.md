@@ -139,6 +139,11 @@ terminal pole order and the maximum generated Frobenius source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
 An explicit dense method must agree with the AKR preset.
 A controlled policy with a dense method requires an explicit handoff order.
+Every explicit handoff also supplies `handoff_source_order`, the maximum
+Frobenius source pole order at the executor's series precision. Catalogue
+validation checks that the handoff lies between the terminal and declared
+source orders. Execution checks the declaration against the generated bound
+before reduction.
 `S` must be an array and `termorder` must be a string.
 `linear_recurrence_algorithm` accepts `"finitediff"` or `"sqrt"`. Set
 `sqrt_linear_recurrence_min_length` to a positive integer to enable the
@@ -239,12 +244,13 @@ counts as `default` in the key even when it selects VarByVar at runtime, as it
 can for a projective hypersurface with `S=[n]`. Executors share the compiled pipeline
 for a dimension and option set, so executor type does not split configurations.
 Integer `k` values are keyed by type, so `k=1` and `k=2` share a configuration
-while an absent `k` remains distinct. An explicit handoff keys the resolved
-route. Orders below the maximum source pole share the controlled-to-dense
-route, while a handoff at the maximum has a separate dense-only configuration.
-When the order can equal the maximum, catalogue validation computes the bound
-from the same dense basis and series precision as the frontend. `S` does not
-split configurations.
+while an absent `k` remains distinct. The priming key uses the resolved dense
+method, so `akr` and `akr_naive` share a configuration when used as
+`dense_reduction`. For explicit handoffs, the key distinguishes terminal
+controlled reduction, intermediate controlled-to-dense reduction, and
+dense-only reduction at the maximum. It derives the route from the record's
+orders. The executor verifies the bound at its effective precision during the
+timed run. `S` does not split configurations.
 
 When adding a record, check whether it creates a configuration that needs
 priming. Add the shortest suitable existing record for that configuration to
@@ -323,8 +329,8 @@ remain in CI/full and are available individually through `--unit=<file>`.
 The complete smoke-plus-unit budget is checked in every presubmit run.
 
 The 20 AKR and dense handoff declarations use the harness's post-priming
-`actual_runtime` from Julia 1.13.2 on the shared development host. The timing
-run used `b806eba` with diff `085a729f0dc6` applied. The fixed priming set
-took 80.398 seconds. The measurement pass checked each affected record
-once, including the records used during priming. Apply-fixes bead `dr-mssdo`
-records the command, full source fingerprint, and log.
+actual_runtime from Julia 1.13.2 on the shared development host. The timing
+run used `65ce150` with source diff `b2550d1a400c`. The fixed priming set
+took 98.021 seconds. The measurement pass checked each affected record
+once. Apply-fixes bead `dr-thygl` records the command, full source fingerprint,
+and log.

@@ -4,10 +4,6 @@
 Compute the T matrix of Costa's thesis for numerators at `source_order`.
 It includes a row for each cohomology basis vector and incorporates the
 pole-dependent prescale at the starting order.
-Share `basis_inverses` across source pole orders for the same model, ordered
-cohomology basis, working ring and precision, and exponent layout. The cache
-is keyed by basis pole order. `max_cached_basis_order` bounds both lookup
-and insertion.
 
 fields
 ------
@@ -24,11 +20,9 @@ function computeT(
     params,
     cache;
     source_order = terminal_pole_order(cohomology_quotient(fe)),
-    basis_inverses = nothing,
-    max_cached_basis_order = source_order,
 )
-    projection = _cohomology_projection_context(fe, Basis, M, params, cache; basis_inverses)
-    return _compute_projection_matrix(projection, source_order, max_cached_basis_order)
+    projection = _cohomology_projection_context(fe, Basis, M, params, cache)
+    return _compute_projection_matrix(projection, source_order)
 end
 
 function _cohomology_projection_context(
@@ -37,13 +31,14 @@ function _cohomology_projection_context(
     M,
     params,
     cache;
-    basis_inverses,
+    max_cached_basis_order = 0,
 )
     f = polynomial(fe)
     p = characteristic(parent(f))
     n = nvars(parent(f)) - 1
     ring, = residue_ring(ZZ, p^M)
     polynomial_ring_at_precision, = polynomial_ring(ring, ["x$i" for i = 0:n])
+    basis_inverses = iszero(max_cached_basis_order) ? nothing : Dict{Int,MatElem}()
     return (;
         fe,
         basis_by_order,
@@ -51,22 +46,24 @@ function _cohomology_projection_context(
         params,
         cache,
         basis_inverses,
+        max_cached_basis_order,
         ring,
         polynomial_ring_at_precision,
     )
 end
 
-function _compute_projection_matrix(projection, source_order, max_cached_basis_order)
+function _compute_projection_matrix(projection, source_order)
     P = cohomology_quotient(projection.fe)
     source_order in pole_orders(P) ||
         throw(ArgumentError("source pole order is outside the cohomology quotient"))
     exponents = projection.cache[numerator_degree(P, source_order)]
     monomials = gen_mon(exponents, projection.polynomial_ring_at_precision)
-    return _project_numerators!(projection, monomials, source_order, max_cached_basis_order)
+    return _project_numerators!(projection, monomials, source_order)
 end
 
-function _project_numerators!(projection, numerators, source_order, max_cached_basis_order)
-    (; fe, basis_by_order, M, params, cache, basis_inverses) = projection
+function _project_numerators!(projection, numerators, source_order)
+    (; fe, basis_by_order, M, params, cache, basis_inverses, max_cached_basis_order) =
+        projection
     precisionring = projection.ring
     precisionringpoly = projection.polynomial_ring_at_precision
     f = polynomial(fe)
@@ -164,15 +161,13 @@ function _precomputed_dense_reduction(
     params,
     cache;
     source_order = terminal_pole_order(cohomology_quotient(fe)),
-    basis_inverses = nothing,
-    max_cached_basis_order = source_order,
 )
-    projection = _cohomology_projection_context(fe, Basis, M, params, cache; basis_inverses)
-    return _precomputed_dense_reduction(projection, source_order; max_cached_basis_order)
+    projection = _cohomology_projection_context(fe, Basis, M, params, cache)
+    return _precomputed_dense_reduction(projection, source_order)
 end
 
-function _precomputed_dense_reduction(projection, source_order; max_cached_basis_order)
-    T = _compute_projection_matrix(projection, source_order, max_cached_basis_order)
+function _precomputed_dense_reduction(projection, source_order)
+    T = _compute_projection_matrix(projection, source_order)
     return PrecomputedDenseReduction(
         T,
         source_order,
@@ -182,14 +177,14 @@ function _precomputed_dense_reduction(projection, source_order; max_cached_basis
     )
 end
 
-function _project_single_numerator(projection, numerator, order, max_cached_basis_order)
+function _project_single_numerator(projection, numerator, order)
     order in pole_orders(cohomology_quotient(projection.fe)) ||
         throw(ArgumentError("source pole order is outside the cohomology quotient"))
     PR = projection.polynomial_ring_at_precision
     if parent(numerator) !== PR
         numerator = liftCoefficients(projection.ring, PR, numerator, false)
     end
-    return _project_numerators!(projection, [numerator], order, max_cached_basis_order)
+    return _project_numerators!(projection, [numerator], order)
 end
 
 function _project_numerator(T, numerator, ev, R, VS, vars_reversed)
@@ -430,34 +425,32 @@ function compute_frobenius_matrix(
         end
         return zero_matrix(output_ring, rows, length(Reductions))
     end
-    basis_inverses = iszero(highest_lower_order) ? nothing : Dict{Int,MatElem}()
-    projection =
-        _cohomology_projection_context(fe, basis_by_order, M, params, cache; basis_inverses)
     terminal_only = source_order == terminal_pole_order(P) && iszero(highest_lower_order)
-    direct_projection =
-        source_count == 1 && (!terminal_only || params.dense_reduction !== nothing)
+    direct_projection = params.dense_reduction !== nothing || !terminal_only
+    max_cached_basis_order =
+        direct_projection && source_count > 1 ? source_order : highest_lower_order
+    projection = _cohomology_projection_context(
+        fe,
+        basis_by_order,
+        M,
+        params,
+        cache;
+        max_cached_basis_order,
+    )
     reduction = if direct_projection
         nothing
     elseif 0 < params.verbose
         println("Computing T matrix...")
-        @time _precomputed_dense_reduction(
-            projection,
-            source_order;
-            max_cached_basis_order = highest_lower_order,
-        )
+        @time _precomputed_dense_reduction(projection, source_order)
     else
-        _precomputed_dense_reduction(
-            projection,
-            source_order;
-            max_cached_basis_order = highest_lower_order,
-        )
+        _precomputed_dense_reduction(projection, source_order)
     end
     (9 < params.verbose && reduction !== nothing) &&
         println("T matrix is $(reduction.matrix)")
     project(numerator, order) =
         reduction !== nothing && order == source_order ?
         _project_precomputed_numerator(reduction, numerator) :
-        _project_single_numerator(projection, numerator, order, highest_lower_order)
+        _project_single_numerator(projection, numerator, order)
     return _assemble_frobenius_matrix(
         fe,
         p,

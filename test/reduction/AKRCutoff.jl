@@ -567,6 +567,14 @@ end
         n,
         merge(context, (; params = (; termorder = :lex))),
     )
+    Oscar.setcoeff!(lifted, [d, 0, 0], coefficient_ring(2))
+    @test_throws r"AKR relations must match the defining model" DeRham.dense_reduce(
+        strategy,
+        input,
+        m,
+        n,
+        context,
+    )
 end
 
 @testset "AKR interleaved cofactor blocks" begin

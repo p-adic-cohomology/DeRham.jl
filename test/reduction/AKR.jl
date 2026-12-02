@@ -89,7 +89,7 @@ end
 
 @testset "handoff order is bounded before cache construction" begin
     options = (;
-        S = Int[],
+        S = [3],
         algorithm = :depthfirst,
         dense_reduction = :akr,
         handoff_pole_order = typemax(Int),
@@ -100,6 +100,22 @@ end
 
     _, (x, y, z) = polynomial_ring(ZZ, ["x", "y", "z"])
     @test_throws message DeRham.zeta_coefficients(x^3 + y^3 + z^3, 2; options...)
+end
+
+@testset "controlled model change before dense handoff" begin
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    f = (x+y)^3 - y^3 - z^3
+    S = [2]
+    @test !DeRham.is_Ssmooth(f, S)
+    Oscar.randseed!(4242)
+    @test DeRham.zeta_coefficients(
+        f;
+        S,
+        algorithm = :depthfirst,
+        dense_reduction = :akr_levelbylevel,
+        handoff_pole_order = 3,
+        changef = true,
+    ) == BigInt[7, 1, 1]
 end
 
 @testset "maximum handoff skips the controlled model" begin
@@ -233,6 +249,22 @@ end
     input = [[x_lift^9 + z_lift^9, 4], [y_lift^6, 3], [x_lift^3, 2], [z_lift^3, 2]]
     expected_handoff = [[x_lift^3 + z_lift^3, 2], [4x_lift^6 + y_lift^6 + 4z_lift^6, 3]]
     expected_terminal = [[3x_lift^3 + 3y_lift^3 + 3z_lift^3, 2]]
+
+    @testset "cached level-by-level reduction at the largest target" begin
+        target = typemax(Int)
+        reduction = DeRham.AKRLevelByLevelDenseReduction()
+        @test picache isa DeRham._AKRRelationTable
+        @test DeRham.dense_reduce(reduction, [(x_lift^3, 2)], target, target, context) ==
+              [[x_lift^3, 2]]
+        zero_numerator = zero(f_lift)
+        @test DeRham.dense_reduce(
+            reduction,
+            [(zero_numerator, target)],
+            target,
+            target,
+            context,
+        ) == [[zero_numerator, target]]
+    end
 
     @testset "one-shot and split reductions agree" begin
         for reduction in
@@ -660,7 +692,16 @@ end
     params = DeRham.default_params()
     cache = DeRham.controlled_reduction_cache(2, 3, 0:2, params, P)
     basis = DeRham.compute_monomial_bases(f, P, params, cache)
-    projection = DeRham._precomputed_dense_reduction(fe, basis, 1, params, cache)
+    new_context(basis) = DeRham._cohomology_projection_context(
+        fe,
+        basis,
+        1,
+        params,
+        cache;
+        max_cached_basis_order = 2,
+    )
+    old_context = new_context(basis)
+    projection = DeRham._precomputed_dense_reduction(old_context, 2)
     ring, _ = residue_ring(ZZ, 5)
     _, (u, _, _) = polynomial_ring(ring, ["x", "y", "z"])
     project(reduction) = DeRham.dense_reduce(reduction, u^3, 2, :basis, (; fe, cache))
@@ -671,7 +712,9 @@ end
     @test_throws r"projection frontend must match its defining model" project(projection)
 
     basis = DeRham.compute_monomial_bases(f, P, params, cache)
-    fresh = DeRham._precomputed_dense_reduction(fe, basis, 1, params, cache)
+    fresh_context = new_context(basis)
+    @test fresh_context.basis_inverses !== old_context.basis_inverses
+    fresh = DeRham._precomputed_dense_reduction(fresh_context, 2)
     column = project(fresh)
     @test [lift(ZZ, column[row, 1]) for row = 1:2] == [ZZ(1), ZZ(0)]
 end
@@ -704,6 +747,17 @@ end
     pop!(projection.source_exponents[1])
     @test_throws r"exponent vectors must have 3 entries" DeRham.dense_reduce(
         projection,
+        zero(lift_ring),
+        2,
+        :basis,
+        (; fe, cache),
+    )
+
+    cache = DeRham.PolyExpCache(3, :invlex, [3], []; vars_reversed = true)
+    reversed = DeRham.PrecomputedDenseReduction(projection_matrix, 2, fe, cache)
+    pop!(reversed.column_exponents[1])
+    @test_throws r"exponent vectors must have 3 entries" DeRham.dense_reduce(
+        reversed,
         zero(lift_ring),
         2,
         :basis,
@@ -863,17 +917,19 @@ end
         end
     end
 
-    basis_inverses = Dict{Int,Oscar.MatElem}()
-    DeRham._precomputed_dense_reduction(
+    projection_context = DeRham._cohomology_projection_context(
         fe,
         basis_by_order,
         3,
         params,
         cache;
-        basis_inverses,
         max_cached_basis_order = 2,
     )
-    @test collect(keys(basis_inverses)) == [2]
+    DeRham._precomputed_dense_reduction(projection_context, 3)
+    @test collect(keys(projection_context.basis_inverses)) == [2]
+    cached_inverse = projection_context.basis_inverses[2]
+    DeRham._project_single_numerator(projection_context, lower, 2)
+    @test projection_context.basis_inverses[2] === cached_inverse
 
     terminal_exponents = cache[DeRham.numerator_degree(quotient, 3)]
     terminal_column = findfirst(==(exponent_vector(terminal, 1)), terminal_exponents)

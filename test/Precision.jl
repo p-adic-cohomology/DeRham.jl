@@ -479,7 +479,7 @@ function test_certified_series_precision()
             ) DeRham.zeta_coefficients_with_precision(
                 f,
                 relative_precision;
-                S = Int[],
+                S = [3],
                 dense_reduction = :akr,
                 handoff_pole_order = typemax(Int),
             )

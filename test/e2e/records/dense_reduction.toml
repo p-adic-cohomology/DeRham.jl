@@ -2,39 +2,39 @@
 name = "dense_depthfirst_levelby_h3__dim_1_deg_3_fermat_p7"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.330
+runtime = 0.550
 example = "dim_1_deg_3_fermat_1"
-parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3 }
+parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3, handoff_source_order = 21 }
 
 [[test]]
 name = "dense_depthfirst_levelby_h3__dim_1_deg_4_fermat_p7"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.364
+runtime = 0.614
 example = "dim_1_deg_4_fermat_1"
-parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3 }
+parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3, handoff_source_order = 28 }
 
 [[test]]
 name = "dense_depthfirst_levelby_h3__dim_1_deg_4_fermat_p11"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.376
+runtime = 0.674
 example = "dim_1_deg_4_fermat_2"
-parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3 }
+parameters = { algorithm = "depthfirst", dense_reduction = "akr_levelbylevel", handoff_pole_order = 3, handoff_source_order = 44 }
 
 [[test]]
 name = "dense_depthfirst_naive_h3__dim_1_deg_4_fermat_p7"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.568
+runtime = 0.860
 example = "dim_1_deg_4_fermat_1"
-parameters = { algorithm = "depthfirst", dense_reduction = "akr_naive", handoff_pole_order = 3 }
+parameters = { algorithm = "depthfirst", dense_reduction = "akr_naive", handoff_pole_order = 3, handoff_source_order = 28 }
 
 [[test]]
 name = "dense_depthfirst_akr_h3__dim_1_deg_3_fermat_p2"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.580
+runtime = 4.285
 example = "dense_handoff_fermat_p2"
 p = 2
-parameters = { S = [], algorithm = "depthfirst", dense_reduction = "akr", handoff_pole_order = 3, relative_precision = 1 }
+parameters = { S = [], algorithm = "depthfirst", dense_reduction = "akr", handoff_pole_order = 3, handoff_source_order = 12, relative_precision = 1 }

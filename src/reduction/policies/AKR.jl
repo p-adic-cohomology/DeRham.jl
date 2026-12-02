@@ -464,6 +464,7 @@ function _reducepoly_akr_naive(pol, S, f, p, picache, params; target_order = not
     target_order >= n ||
         throw(ArgumentError("target order is below the terminal pole order"))
     result_by_order = Dict{Int,typeof(f)}()
+    reduced_coefficients = nothing
 
     for (numerator, order) in pol
         if order <= target_order
@@ -482,17 +483,27 @@ function _reducepoly_akr_naive(pol, S, f, p, picache, params; target_order = not
                 params;
                 target_order = target_order,
             )
-            reduced_poly = vector_to_polynomial(
-                reduced,
-                n,
-                d * target_order - n - 1,
-                PR,
-                params.termorder,
-            )
-            _add_akr_numerator!(result_by_order, target_order, reduced_poly)
+            if reduced_coefficients === nothing
+                reduced_coefficients = reduced
+            else
+                for i in eachindex(reduced)
+                    iszero(reduced[i]) && continue
+                    reduced_coefficients[i] += reduced[i]
+                end
+            end
         end
     end
 
+    if reduced_coefficients !== nothing
+        reduced_poly = vector_to_polynomial(
+            reduced_coefficients,
+            n,
+            d * target_order - n - 1,
+            PR,
+            params.termorder,
+        )
+        _add_akr_numerator!(result_by_order, target_order, reduced_poly)
+    end
     return _ordered_akr_terms(result_by_order, PR, target_order)
 end
 
@@ -877,11 +888,11 @@ function _reducepoly_akr_levelbylevel(
     end
 
     highm = maximum(keys(layers); init = target_order)
-    for m = highm:-1:(target_order+1)
-        level = pop!(layers, m, nothing)
+    for lower_order = (highm-1):-1:target_order
+        level = pop!(layers, lower_order + 1, nothing)
         level === nothing && continue
         isempty(level) && continue
-        lower = get!(Dict{NTuple{N,Int},T}, layers, m - 1)
+        lower = get!(Dict{NTuple{N,Int},T}, layers, lower_order)
         for (exponent, coefficient) in level
             h, shift = _akr_cutoff_split(exponent, table.cutoff, Val(N))
             _accumulate_shifted_jacobian_derivatives!(

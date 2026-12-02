@@ -67,6 +67,11 @@ struct _RequestedRelativePrecision{T<:AbstractVector}
     values::T
 end
 
+struct _DenseHandoffRequest
+    order::Int
+    source_order::Int
+end
+
 function _dense_handoff_basis(f, P, params)
     degrees = _add_basis_cache_degrees!(Int[], P, P.d)
     cache = PolyExpCache(P.n + 1, params.termorder, degrees, ())
@@ -190,6 +195,11 @@ function zeta_coefficients(
     series_precision = nothing,
     algorithm_precision = nothing,
 )
+    expected_source_order = nothing
+    if handoff_pole_order isa _DenseHandoffRequest
+        expected_source_order = handoff_pole_order.source_order
+        handoff_pole_order = handoff_pole_order.order
+    end
     _validate_reduction_setup(
         fe,
         algorithm;
@@ -307,6 +317,14 @@ function zeta_coefficients(
         handoff_order <= max_source_order_bound || throw(
             ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
         )
+        if expected_source_order !== nothing &&
+           expected_source_order != max_source_order_bound
+            throw(
+                ArgumentError(
+                    "handoff_source_order=$expected_source_order must match the maximum Frobenius source pole order $max_source_order_bound",
+                ),
+            )
+        end
         dense_only = handoff_order == max_source_order_bound
         dense_only || (S = _resolve_controlled_selection(S, n, d))
         configuration = reduction_setup(fe, S, algorithm; reduction_options..., dense_only)

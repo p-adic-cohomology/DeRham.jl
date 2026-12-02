@@ -65,6 +65,14 @@ each numerator to cohomology at its actual pole order and adds the prescaled
 projections in the working ring. It then removes the common prescale from the
 combined Frobenius column. The handoff order ranges from the terminal pole
 order to the greatest pole order among the generated Frobenius source terms.
+Dense reduction projects the returned numerators directly and reuses basis
+inverses within one Frobenius matrix. The controlled-only path can precompute
+a projection matrix for the highest pole order.
+
+Both the scalar and vector overloads of [`frobenius_matrix_with_precision`](@ref)
+accept the dense handoff keywords. With an experimental reduction, the
+requested relative precision sets the working precision and the accuracy of
+the returned Frobenius matrix is uncertified.
 
 `dense_reduction` accepts `:akr_naive` or `:akr_levelbylevel`; `:akr` is an
 alias for `:akr_naive`. A controlled policy requires an explicit
@@ -79,10 +87,10 @@ With both handoff keywords omitted, `algorithm` selects these stages.
 
 | `algorithm` | Controlled policy | Handoff | Dense method | Final step |
 | --- | --- | --- | --- | --- |
-| `:default` | Existing automatic policy | Terminal order | None | Precomputed |
-| `:pchunk`, `:depthfirst`, `:varbyvar` | Selected policy | Terminal order | None | Precomputed |
-| `:akr`, `:akr_naive` | None | Top source order | `:akr_naive` | Precomputed |
-| `:akr_levelbylevel` | None | Top source order | `:akr_levelbylevel` | Precomputed |
+| `:default` | Existing automatic policy | Terminal order | None | Cohomology projection |
+| `:pchunk`, `:depthfirst`, `:varbyvar` | Selected policy | Terminal order | None | Cohomology projection |
+| `:akr`, `:akr_naive` | None | Top source order | `:akr_naive` | Cohomology projection |
+| `:akr_levelbylevel` | None | Top source order | `:akr_levelbylevel` | Cohomology projection |
 
 Use `zeta_coefficients(f; algorithm=:depthfirst,
 dense_reduction=:akr_levelbylevel, handoff_pole_order=4)` to start from a

@@ -15,7 +15,6 @@ end
 
 const PRIMING_CODE_PATH_DEFAULTS = (
     "algorithm" => "default",
-    "dense_reduction" => nothing,
     "linear_recurrence_algorithm" => "finitediff",
     "sqrt_linear_recurrence_min_length" => nothing,
     "fastevaluation" => true,
@@ -37,40 +36,31 @@ function _canonical_priming_option(key::String, value)
     return value
 end
 
-"""
-Classify an explicit projective handoff for priming. Above the terminal order,
-a maximum Frobenius source pole is divisible by the characteristic. Candidate
-maxima are checked against the bound from the dense basis and series precision.
-"""
 function _priming_handoff_route(record, example)
-    handoff_order = get(record.parameters, "handoff_pole_order", nothing)
+    parameters = record.parameters
+    handoff_order = get(parameters, "handoff_pole_order", nothing)
     handoff_order === nothing && return nothing
     Common.validate_geometry(example, record.type)
-    p = Common.resolve_prime(example, record)
-    n = length(example.variety["model"]["vars"]) - 1
-    if handoff_order > n && !iszero(rem(handoff_order, p))
-        return :controlled_to_dense
+    if haskey(parameters, "relative_precision") &&
+       record.type ∉ ("zeta_coefficients", "akr_frobenius_matrix")
+        throw(
+            ArgumentError("relative_precision is unsupported for $(record.type) handoffs"),
+        )
     end
-
-    f = Common.build_input(example, record)
-    fe = DeRham.ProjectiveHypersurface(f)
-    P = DeRham.cohomology_quotient(fe)
-    termorder = Symbol(get(record.parameters, "termorder", "invlex"))
-    _, basis, _ = DeRham._dense_handoff_basis(f, P, (; termorder, verbose = 0))
-    basis === nothing &&
-        throw(ArgumentError("cannot compute a cohomology basis for the dense handoff"))
-
-    requested = get(record.parameters, "relative_precision", nothing)
-    _, _, series_precision, _ = if requested === nothing
-        DeRham.calculate_precision_information(fe, basis)
-    else
-        r_m = requested isa Integer ? fill(Int(requested), n) : Int.(requested)
-        DeRham.precision_information_max_auto_r_m(f, r_m; basis)
-    end
-    source_order = DeRham._maximum_frobenius_source_order(fe, basis, series_precision, P)
-    handoff_order <= source_order ||
-        throw(ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"))
-    return handoff_order == source_order ? :dense_only : :controlled_to_dense
+    terminal_order = length(example.variety["model"]["vars"]) - 1
+    source_order = parameters["handoff_source_order"]
+    handoff_order >= terminal_order || throw(
+        ArgumentError(
+            "handoff_pole_order=$handoff_order is below the terminal pole order $terminal_order",
+        ),
+    )
+    handoff_order <= source_order || throw(
+        ArgumentError(
+            "handoff_pole_order=$handoff_order exceeds handoff_source_order=$source_order",
+        ),
+    )
+    handoff_order == source_order && return :dense_only
+    return handoff_order == terminal_order ? :controlled_to_terminal : :controlled_to_dense
 end
 
 function priming_configuration_key(record::ExecutionRecord, example::ExampleCase)
@@ -89,7 +79,16 @@ function priming_configuration_key(record::ExecutionRecord, example::ExampleCase
         ) for (key, default) in PRIMING_CODE_PATH_DEFAULTS
     )
     route = _priming_handoff_route(record, example)
-    return (Int(example.variety["dim"]), (options..., "handoff_route" => route))
+    dense_option = get(parameters, "dense_reduction", nothing)
+    dense_method = if dense_option === nothing
+        DeRham._akr_preset_dense_method(Symbol(get(parameters, "algorithm", "default")))
+    else
+        DeRham._normalize_dense_reduction_method(Symbol(dense_option))
+    end
+    return (
+        Int(example.variety["dim"]),
+        (options..., "dense_reduction" => dense_method, "handoff_route" => route),
+    )
 end
 
 function _priming_configuration_label(key)
