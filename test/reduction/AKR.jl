@@ -70,9 +70,7 @@ end
         BigInt(lift(levelbylevel_lex_matrix[i, j])) for
         i in axes(levelbylevel_lex_matrix, 1), j in axes(levelbylevel_lex_matrix, 2)
     ] == expected_lex_matrix
-    handoff_matrix = DeRham.frobenius_matrix_with_precision(
-        curve_p2,
-        1;
+    handoff_options = (;
         S = Int[],
         algorithm = :depthfirst,
         dense_reduction = :akr,
@@ -80,11 +78,20 @@ end
         termorder = :lex,
         changef = false,
     )
+    handoff_matrix = DeRham.frobenius_matrix_with_precision(curve_p2, 1; handoff_options...)
     @test size(handoff_matrix) == size(expected_lex_matrix)
     @test [
         mod(BigInt(lift(handoff_matrix[i, j])), 4) for
         i in axes(handoff_matrix, 1), j in axes(handoff_matrix, 2)
     ] == expected_lex_matrix
+
+    mixed_precision_matrix =
+        DeRham.frobenius_matrix_with_precision(curve_p2, [0, 1]; handoff_options...)
+    @test size(mixed_precision_matrix) == size(expected_lex_matrix)
+    @test [
+        mod(BigInt(lift(mixed_precision_matrix[row, 2])), 2) for
+        row in axes(mixed_precision_matrix, 1)
+    ] == mod.(expected_lex_matrix[:, 2], 2)
 end
 
 @testset "handoff order is bounded before cache construction" begin
@@ -951,9 +958,15 @@ end
 
         repeated = prepare(repeated_terms)
         @test repeated.reduction === nothing
-        DeRham._project_single_numerator(repeated.projection, terminal, 3)
+        first_column = DeRham._project_single_numerator(repeated.projection, terminal, 3)
         inverse, monomials = repeated.projection.standard_reductions[3]
-        DeRham._project_single_numerator(repeated.projection, 2 * terminal, 3)
+        numerator_degrees = [
+            DeRham.numerator_degree(quotient, order) for order in DeRham.pole_orders(quotient)
+        ]
+        numerator_cache = DeRham.PolyExpCache(4, params.termorder, numerator_degrees, ())
+        cached_projection = merge(repeated.projection, (; cache = numerator_cache))
+        @test DeRham._project_single_numerator(cached_projection, 2 * terminal, 3) ==
+              2 * first_column
         @test repeated.projection.standard_reductions[3][1] === inverse
         @test repeated.projection.standard_reductions[3][2] === monomials
     end
