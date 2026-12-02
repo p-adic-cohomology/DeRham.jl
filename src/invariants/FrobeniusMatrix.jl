@@ -6,20 +6,24 @@
 Compute the Frobenius matrix for the smooth hypersurface defined by ``f`` to
 the requested relative ``p``-adic precision ``r``. The scalar request is applied
 to every Hodge-filtered piece. With a proven algorithm the returned matrix
-meets at least this relative precision for each piece, and an automatic
-table floor can provide more. See [Dense reduction handoff](@ref) for the
-precision status of the experimental options.
+meets at least this relative precision for each piece. See
+[Dense reduction handoff](@ref) for the precision status of the experimental
+options.
 Unless `basis` is supplied,
 the matrix is expressed in the internal cohomology basis computed by
 `get_basis_of_cohomology(f)`;
-that helper and its basis ordering are not public API. Additional keywords
-are forwarded to [`zeta_coefficients`](@ref).
+that helper and its basis ordering are not public API.
+
+A request of zero returns the Hodge-bound zero matrix and requires
+`p ≥ nvars(parent(f)) - 1` and both `dense_reduction` and
+`handoff_pole_order` to be `nothing`.
 
 - `f`: homogeneous polynomial defining the hypersurface.
 - `r`: requested relative ``p``-adic precision for each Hodge-filtered piece.
 - `basis`: optional basis to use instead of computing the default basis.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
-- `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref).
+- `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
+  when `r > 0`.
 
 Returns the Frobenius matrix, or `false` if the input does not meet the
 required smoothness condition.
@@ -59,20 +63,19 @@ Vector-precision overload of [`frobenius_matrix_with_precision`](@ref).
 `r_m` gives one requested relative ``p``-adic precision for each
 Hodge-filtered piece and must have the length required by the selected basis.
 With a proven algorithm the returned matrix meets at least these relative
-precisions, and an automatic table floor can provide more. See
-[Dense reduction handoff](@ref) for the precision status of the experimental
-options. An all-zero request returns the Hodge-bound zero matrix and requires
-`p ≥ nvars(parent(f)) - 1` and both handoff keywords (`dense_reduction` and
-`handoff_pole_order`) to have their default value of `nothing`. The matrix
-is expressed in that basis, which defaults to DeRham's internal
-`get_basis_of_cohomology(f)` basis. Additional keywords are forwarded to
-[`zeta_coefficients`](@ref).
+precisions. See [Dense reduction handoff](@ref) for the precision status
+of the experimental options. Any zero entry requires
+`p ≥ nvars(parent(f)) - 1`. An all-zero request returns the Hodge-bound
+zero matrix and requires both `dense_reduction` and `handoff_pole_order`
+to be `nothing`. The matrix is expressed in that basis, which defaults
+to DeRham's internal `get_basis_of_cohomology(f)` basis.
 
 - `f`: homogeneous polynomial defining the hypersurface.
 - `r_m`: vector of requested relative precisions, one per Hodge-filtered piece.
 - `basis`: optional basis to use instead of computing the default basis.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
-- `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref).
+- `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
+  when any entry of `r_m` is positive.
 
 """
 function frobenius_matrix_with_precision(

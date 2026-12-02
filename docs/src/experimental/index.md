@@ -71,11 +71,12 @@ pole order within one Frobenius matrix. The controlled-only path can
 precompute a projection matrix for the highest pole order.
 
 Both the scalar and vector overloads of [`frobenius_matrix_with_precision`](@ref)
-accept the dense handoff keywords for requests with positive relative
-precision in at least one Hodge-filtered piece. An all-zero request requires
-both handoff keywords to have their default value of `nothing`. With an
-experimental reduction, the requested relative precision sets the working
-precision and the accuracy of the returned Frobenius matrix is uncertified.
+accept the dense handoff keywords when at least one Hodge-filtered piece
+requests positive relative precision. Any zero entry requires
+`p ≥ nvars(parent(f)) - 1`. An all-zero request requires both handoff
+keywords to be `nothing`. With an experimental reduction, the requested
+relative precision sets the working precision and the accuracy of the
+returned Frobenius matrix is uncertified.
 
 `dense_reduction` accepts `:akr_naive` or `:akr_levelbylevel`; `:akr` is an
 alias for `:akr_naive`. A controlled policy requires an explicit

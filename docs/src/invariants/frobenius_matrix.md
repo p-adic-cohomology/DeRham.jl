@@ -40,11 +40,11 @@ With a proven algorithm, each column's precision is relative to the $p$-adic val
 The result is an ordinary Oscar matrix over $\mathbb{Z}/p^m$, where $m$ is at least the largest absolute precision needed by its columns. The common matrix ring can represent more digits than are known for some columns; those higher digits are not meaningful.
 
 With a proven algorithm, `DeRham.frobenius_matrix_with_precision` meets at
-least the requested relative precision for each Hodge-filtered piece. An
-automatic table floor can provide more. See [Dense reduction handoff](@ref)
-for the precision status of the experimental options. An all-zero request
-uses the Hodge-bound zero matrix and requires `dense_reduction` and
-`handoff_pole_order` to have their default value of `nothing`.
+least the requested relative precision for each Hodge-filtered piece.
+See [Dense reduction handoff](@ref) for the precision status of the
+experimental options. Any zero entry requires `p ≥ nvars(parent(f)) - 1`.
+An all-zero request returns the Hodge-bound zero matrix and requires both
+`dense_reduction` and `handoff_pole_order` to be `nothing`.
 
 ```@docs
 DeRham.frobenius_matrix_with_precision

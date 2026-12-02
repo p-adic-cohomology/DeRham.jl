@@ -71,13 +71,22 @@ end
         i in axes(levelbylevel_lex_matrix, 1), j in axes(levelbylevel_lex_matrix, 2)
     ] == expected_lex_matrix
     handoff_options = (;
-        S = Int[],
+        S = [0, 1, 2],
         algorithm = :depthfirst,
         dense_reduction = :akr,
         handoff_pole_order = 3,
         termorder = :lex,
         changef = false,
     )
+    invalid_handoff = ArgumentError("handoff_pole_order is below the terminal pole order")
+    for request in (1, [0, 1])
+        @test_throws invalid_handoff DeRham.frobenius_matrix_with_precision(
+            curve_p2,
+            request;
+            handoff_options...,
+            handoff_pole_order = 1,
+        )
+    end
     handoff_matrix = DeRham.frobenius_matrix_with_precision(curve_p2, 1; handoff_options...)
     @test size(handoff_matrix) == size(expected_lex_matrix)
     @test [
