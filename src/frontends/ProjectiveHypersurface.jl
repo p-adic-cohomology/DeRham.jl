@@ -32,7 +32,7 @@ function varbyvar_reduction_setup(fe::ProjectiveHypersurface, S)
     required_S = [n]
     if S == required_S
         return :varbyvar, S, nothing, required_S
-    elseif n > 4
+    elseif n > 4 && !isempty(S)
         for i = 0:n
             if is_Ssmooth(f, P, [n-i])
                 return :varbyvar, required_S, i, required_S
