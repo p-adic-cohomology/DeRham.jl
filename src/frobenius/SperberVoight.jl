@@ -22,15 +22,24 @@ function _sperber_voight_last_pole(p, digits)
     return max(big(0), fld(numerator, q * (q^2 - 3q + 1)))
 end
 
-function _sperber_voight_factorial_units(last, p, modulus)
-    units = Vector{BigInt}(undef, last+1)
-    units[1] = 1
-    for i = 1:last
-        unit = i
-        while iszero(rem(unit, p))
-            unit ÷= p
+"""
+Return the `p`-free part of `n!` modulo `modulus` for each requested index `n`.
+Advance one running product through the sorted indices.
+"""
+function _sperber_voight_factorial_units(indices, p, modulus)
+    units = Dict{Int,BigInt}()
+    factorial_unit = big(1)
+    previous = 0
+    for index in sort!(collect(indices))
+        for i = (previous+1):index
+            unit = i
+            while iszero(rem(unit, p))
+                unit ÷= p
+            end
+            factorial_unit = mod(factorial_unit * unit, modulus)
         end
-        units[i+1] = mod(units[i] * unit, modulus)
+        units[index] = factorial_unit
+        previous = index
     end
     return units
 end
@@ -72,7 +81,7 @@ function _sperber_voight_group(f, basis, h, p, last, guard, units, small_powers)
         for b = 0:(last-k)
             K = k+b
             order = k + guard - _ibm_vp_factorial(m, p) - _ibm_vp_factorial(b, p)
-            unit = invmod(units[m+1] * units[b+1], modulus_power)
+            unit = invmod(units[m] * units[b], modulus_power)
             scalar = R((-1)^K * big(p)^order * unit)
             multiple = scalar * small_powers[b+1]
             for j in eachindex(basis)
@@ -97,9 +106,13 @@ end
 function _sperber_voight_columns!(A, f, lifted, p, digits, last, setup)
     poles = [div(sum(mu), setup.degree) for mu in setup.basis]
     distinct_poles = unique(poles)
+    first_pole = cld(first(poles), p)
+    factorial_indices = Set(0:(last-first_pole))
     guard = 0
     for h in distinct_poles, k = cld(h, p):last
-        loss = _ibm_vp_factorial(p*k - h, p) + _ibm_vp_factorial(last-k, p) - k
+        m = p*k - h
+        push!(factorial_indices, m)
+        loss = _ibm_vp_factorial(m, p) + _ibm_vp_factorial(last-k, p) - k
         guard = max(guard, loss)
     end
     work =
@@ -107,8 +120,7 @@ function _sperber_voight_columns!(A, f, lifted, p, digits, last, setup)
         _sperber_voight_lift(f, p, Base.Checked.checked_add(digits, guard))
     work_modulus = BigInt(modulus(base_ring(parent(work))))
     denominator = big(p)^guard
-    last_factorial = max(last-1, p*last - first(poles))
-    units = _sperber_voight_factorial_units(last_factorial, p, work_modulus)
+    units = _sperber_voight_factorial_units(factorial_indices, p, work_modulus)
     small_powers = [one(work)]
     for _ = 1:(last-1)
         push!(small_powers, small_powers[end] * work)

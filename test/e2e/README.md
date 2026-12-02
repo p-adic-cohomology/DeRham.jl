@@ -101,7 +101,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 | --- | --- | --- |
 | `zeta_coefficients` | Stored `Lpoly`; plane curves or projective hypersurfaces | None required |
 | `akr_frobenius_matrix` | Frobenius matrix stored in `derham-invariants` notes; quartic K3 | `algorithm`, `relative_precision = 1`, `changef = false` |
-| `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; projective hypersurfaces | `algorithm = "sperber_voight"`, `algorithm_precision` |
+| `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; integral plane curves or projective hypersurfaces | `algorithm = "sperber_voight"`, integer `algorithm_precision` ≥ 2 |
 | `newton_polygon` | Stored `Lpoly` and the example polynomial | None required |
 | `point_counts` | Stored `Lpoly` and the example dimension | `k`: positive extension degree |
 | `picard_rank_bound` | Stored `Lpoly`; projective surface | None required |
@@ -129,8 +129,18 @@ comparison uses modulus `p^(4 - m)` from requested relative precision 1.
 Leave `algorithm_precision`, `series_precision`, and `givefrobmat` unset for
 these records.
 
-All `Lpoly`-derived record types accept the shared DeRham computation options
-recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
+The `sperber_voight_frobenius` parameters must contain exactly
+`algorithm = "sperber_voight"` and an integer `algorithm_precision` of at
+least 2. Use a `plane_curve` or `projective_hypersurface` model with
+`coeff_domain.kind = "integer"`. The selected reduction must be smooth over
+an odd prime field of characteristic prime to the degree. Set
+`non_middle_factors.kind = "projective_lefschetz"` and
+`middle_factor_content = "primitive"`. In odd dimension, `"full"` is also
+accepted because the full and primitive middle factors coincide. The executor
+compares `det(1 - T*α)` with `Lpoly(p*T)` modulo `p^algorithm_precision`.
+
+The other `Lpoly`-derived record types share the DeRham computation options
+`S`, `verbose`, `changef`, `givefrobmat`,
 `algorithm`, `dense_reduction`, `handoff_pole_order`, `termorder`, `vars_reversed`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.

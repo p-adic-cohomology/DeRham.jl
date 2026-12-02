@@ -1,3 +1,8 @@
+@testset "Sperber–Voight factorial units" begin
+    units = DeRham._sperber_voight_factorial_units(Set((0, 2, 3, 10, 29)), 3, big(81))
+    @test units == Dict(0 => 1, 2 => 2, 3 => 2, 10 => 7, 29 => 31)
+end
+
 @testset "Sperber–Voight projective Cartier" begin
     @test Base.ispublic(DeRham, :sperber_voight_frobenius_matrix)
     @test !Base.isexported(DeRham, :sperber_voight_frobenius_matrix)
@@ -41,4 +46,14 @@
     @test_throws ArgumentError DeRham.dense_reduce(setup, layers, 2, :basis, (;))
     @test_throws ArgumentError DeRham.dense_reduce(setup, layers, 3, :pole, (;))
     @test DeRham.dense_reduce(setup, layers, 3, :basis, (;)) == [56, 41]
+
+    @testset "Mixed Jacobian pivot" begin
+        mixed = DeRham._sperber_voight_lift(u^3 + v^3 + w^3 + u^2*v, 5, 3)
+        mixed_setup = DeRham._sperber_voight_reduction(mixed, 5, 3, Val(3))
+        @test mixed_setup.basis == [(1, 1, 1), (3, 1, 2)]
+        mixed_layers =
+            [Dict{NTuple{3,Int},BigInt}(), Dict{NTuple{3,Int},BigInt}((0, 2, 1) => 1)]
+        @test DeRham.dense_reduce(mixed_setup, mixed_layers, 2, :basis, (;)) ==
+              [0, mod(-invmod(3, 5^3), 5^3)]
+    end
 end
