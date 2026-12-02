@@ -445,3 +445,39 @@ function algorithm_precision(p, n, d, r_m, N_m)
 
     maximum([r_m[m] + s_m_valuation[m] - m + 1 for m = 1:length(r_m)])
 end
+
+
+# For smooth projective hypersurfaces the occupied poles are a:b by the
+# Jacobian Hilbert series. See docs/src/invariants/zeta.md for the all-tail
+# bound and why an empty Hodge level saves a term in every occupied column.
+function _series_and_working_precision(
+    p,
+    n,
+    d,
+    r_m;
+    projective = true,
+    use_default_table = true,
+)
+    if projective &&
+       2 <= d <= n &&
+       p > 2n &&
+       length(r_m) == n &&
+       all(r -> 0 <= r < p - 2n, r_m)
+        a = cld(n + 1, d)
+        b = n + 1 - a
+        if a <= b && (!use_default_table || series_precision_default(p, n, d) === nothing)
+            shift = n - b
+            lengths = ones(Int, n)
+            working = 1
+            for m = a:b
+                lengths[m] = max(1, r_m[m] + n - m - shift)
+                # v_p((p*(m+N-1)-1)!) = m+N-2 since m+N-2 < p.
+                working = max(working, r_m[m] + lengths[m] - 1)
+            end
+            return lengths, working
+        end
+    end
+    lengths = series_precision(p, n, d, r_m; use_default_table = use_default_table)
+    lengths[lengths .== 0] .= 1
+    return lengths, algorithm_precision(p, n, d, r_m, lengths)
+end

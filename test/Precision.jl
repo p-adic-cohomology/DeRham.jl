@@ -444,6 +444,17 @@ Checks the repaired-bound selector and its all-tail certificate from “Certifie
 series precision: proof of the fixed algorithm.”
 """
 function test_certified_series_precision()
+    # r is indexed by pole order. The cubic fourfold has occupied poles 2:4.
+    @test DeRham._series_and_working_precision(101, 5, 3, [0, 1, 2, 2, 0]) ==
+          ([1, 3, 3, 2, 1], 4)
+    @test DeRham._series_and_working_precision(17, 5, 2, [0, 0, 1, 0, 0]) ==
+          (ones(Int, 5), 1)
+    # An ineligible small prime and a K3 take the general selector.
+    for (p, n, d, r) in ((7, 3, 3, [0, 1, 0]), (17, 3, 4, [1, 2, 2]))
+        lengths = max.(DeRham.series_precision(p, n, d, r), 1)
+        @test DeRham._series_and_working_precision(p, n, d, r) ==
+              (lengths, DeRham.algorithm_precision(p, n, d, r, lengths))
+    end
     @test_throws ArgumentError DeRham.calculate_series_precision(1, 2, [1, 1])
     @test_throws ArgumentError DeRham.calculate_series_precision(3, 0, [1, 1])
     @test_throws ArgumentError DeRham.calculate_series_precision(3, 2, [1])

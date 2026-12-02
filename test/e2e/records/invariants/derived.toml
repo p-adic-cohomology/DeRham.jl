@@ -34,7 +34,7 @@ parameters = { k = 2, algorithm = "depthfirst", fastevaluation = true }
 name = "derived_point_counts_cubic_surface_p11_k2"
 type = "point_counts"
 tags = []
-runtime = 0.908
+runtime = 0.856
 example = "dim_2_deg_3_fermat_2"
 parameters = { k = 2, S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 

@@ -1,14 +1,14 @@
 [[test]]
 name = "s012__dim_2_deg_3_fermat_1"
 type = "zeta_coefficients"
-runtime = 1.587
+runtime = 0.836
 example = "dim_2_deg_3_fermat_1"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true }
 
 [[test]]
 name = "s012__dim_2_deg_3_fermat_2"
 type = "zeta_coefficients"
-runtime = 3.263
+runtime = 0.856
 example = "dim_2_deg_3_fermat_2"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true }
 
@@ -43,7 +43,7 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true }
 [[test]]
 name = "s012__dim_3_deg_3_fermat_1"
 type = "zeta_coefficients"
-runtime = 53.145
+runtime = 23.809
 example = "dim_3_deg_3_fermat_1"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true }
 

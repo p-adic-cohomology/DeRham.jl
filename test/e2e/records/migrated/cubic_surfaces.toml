@@ -1,35 +1,35 @@
 [[test]]
 name = "cubic_surfaces__dim_2_deg_3_many_1"
 type = "zeta_coefficients"
-runtime = 1.954
+runtime = 0.843
 example = "dim_2_deg_3_many_1"
 parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 
 [[test]]
 name = "cubic_surfaces__dim_2_deg_3_many_2"
 type = "zeta_coefficients"
-runtime = 1.825
+runtime = 0.9
 example = "dim_2_deg_3_many_2"
 parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 
 [[test]]
 name = "cubic_surfaces__dim_2_deg_3_many_3"
 type = "zeta_coefficients"
-runtime = 0.98
+runtime = 0.853
 example = "dim_2_deg_3_many_3"
 parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 
 [[test]]
 name = "cubic_surfaces__dim_2_deg_3_many_4"
 type = "zeta_coefficients"
-runtime = 1.215
+runtime = 0.839
 example = "dim_2_deg_3_many_4"
 parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 
 [[test]]
 name = "cubic_surfaces__dim_2_deg_3_many_5"
 type = "zeta_coefficients"
-runtime = 1.557
+runtime = 0.919
 example = "dim_2_deg_3_many_5"
 parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 
@@ -43,6 +43,6 @@ parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 [[test]]
 name = "cubic_surfaces__dim_2_deg_3_many_7"
 type = "zeta_coefficients"
-runtime = 2.303
+runtime = 0.925
 example = "dim_2_deg_3_many_7"
 parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }

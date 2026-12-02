@@ -22,9 +22,13 @@ function calculate_precision_information(fe::ZetaFrontend, basis, verbose = 0)
         println("There are $k basis total elements in H^$(weight(fe)) to be reduced")
 
     r_m = calculate_relative_precision(hodge_polygon, weight(fe), p)
-    N_m = series_precision(p, n, d, r_m)
-    N_m[N_m .== 0] .= 1
-    M = algorithm_precision(p, n, d, r_m, N_m)
+    N_m, M = _series_and_working_precision(
+        p,
+        n,
+        d,
+        r_m;
+        projective = fe isa ProjectiveHypersurface,
+    )
 
     (hodge_polygon, r_m, N_m, M)
 end
@@ -148,9 +152,7 @@ function precision_information_user_r_m(f, r_m; basis = nothing, verbose = 0)
         error("r_m must have length $(length(hodge_numbers)) for this basis.")
     end
 
-    N_m = series_precision(p, n, d, r_m_int; use_default_table = false)
-    N_m[N_m .== 0] .= 1
-    M = algorithm_precision(p, n, d, r_m_int, N_m)
+    N_m, M = _series_and_working_precision(p, n, d, r_m_int; use_default_table = false)
 
     return (hodge_polygon, r_m_int, N_m, M)
 end
@@ -171,11 +173,7 @@ function precision_information_max_auto_r_m(f, r_m; basis = nothing, verbose = 0
     n = nvars(parent(f)) - 1
     d = total_degree(f)
     r_m_max = max.(r_m_auto, r_m_user)
-    N_m_calculated = calculate_series_precision(p, n, r_m_max)
-    N_m_table = series_precision_default(p, n, d)
-    N_m = N_m_table === nothing ? N_m_calculated : max.(N_m_table, N_m_calculated)
-    N_m[N_m .== 0] .= 1
-    M = algorithm_precision(p, n, d, r_m_max, N_m)
+    N_m, M = _series_and_working_precision(p, n, d, r_m_max)
 
     return (hodge_polygon, r_m_max, N_m, M)
 end
@@ -189,27 +187,8 @@ related to f
 basis -- the basis of cohomology, in the format of
          polynomials with pole
 """
-function precision_information(fe::ZetaFrontend, basis, verbose = 0)
-    f = polynomial(fe)
-    p = Int64(characteristic(parent(f)))
-    n = nvars(parent(f)) - 1
-    d = total_degree(f)
-    P = cohomology_quotient(fe)
-
-    hodge_polygon = _hodge_polygon(basis, P)
-    hodge_numbers = hodge_polygon.slopelengths
-
-    k = sum(hodge_numbers) # dimension of H^n
-    (0 < verbose) &&
-        println("There are $k basis total elements in H^$(weight(fe)) to be reduced")
-
-    r_m = calculate_relative_precision(hodge_polygon, weight(fe), p)
-    N_m = series_precision(p, n, d, r_m)
-    N_m[N_m .== 0] .= 1 #TODO: understand the meaning of zero precision better
-    M = algorithm_precision(p, n, d, r_m, N_m)
-
-    (hodge_polygon, r_m, N_m, M)
-end
+precision_information(fe::ZetaFrontend, basis, verbose = 0) =
+    calculate_precision_information(fe, basis, verbose)
 
 precision_information(f, basis, verbose = 0) =
     precision_information(ProjectiveHypersurface(f), basis, verbose)
