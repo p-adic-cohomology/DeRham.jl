@@ -62,7 +62,8 @@ function _reduce_frobenius_transform(
     preserved = nothing
     dense_only = setup.policy === :dense_handoff
     if handoff_order !== nothing && !dense_only
-        max_source_order = _highest_akr_pole_order(FT, terminal_pole_order(P))
+        minimum_order = _minimum_controlled_handoff_order(fe, setup.S, setup.policy)
+        max_source_order = _highest_akr_pole_order(FT, minimum_order)
         handoff_order <= max_source_order || throw(
             ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
         )

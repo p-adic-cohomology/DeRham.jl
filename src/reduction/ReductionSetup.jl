@@ -139,6 +139,19 @@ function _akr_preset_dense_method(algorithm)
     return _normalize_dense_reduction_method(algorithm)
 end
 
+const _EMPTY_SELECTION_DENSE_METHOD = :akr_levelbylevel
+
+_empty_selection_controlled(S, algorithm) =
+    algorithm in (:default, :depthfirst, :pchunk) && isempty(S)
+
+function _minimum_controlled_handoff_order(fe, S, algorithm)
+    order = terminal_pole_order(cohomology_quotient(fe))
+    if fe isa ProjectiveHypersurface && _empty_selection_controlled(S, algorithm)
+        return order + 1
+    end
+    return order
+end
+
 function _resolve_dense_reduction_options(algorithm, dense_reduction, handoff_pole_order)
     method = _normalize_dense_reduction_method(dense_reduction)
     preset = _akr_preset_dense_method(algorithm)
@@ -273,6 +286,15 @@ function reduction_setup(
     allowed_policies = _reduction_allowed_policies(fe)
     _validate_reduction_setup(fe, algorithm; use_gpu, context, controlled = !dense_only)
     P = cohomology_quotient(fe)
+    terminal_order = terminal_pole_order(P)
+    minimum_order =
+        dense_only ? terminal_order : _minimum_controlled_handoff_order(fe, S, algorithm)
+    if minimum_order > terminal_order &&
+       dense_reduction === nothing &&
+       handoff_pole_order === nothing
+        dense_reduction = _EMPTY_SELECTION_DENSE_METHOD
+        handoff_pole_order = minimum_order
+    end
     selected_dense_reduction, selected_handoff_order = _resolve_dense_reduction_options(
         fe,
         algorithm,
@@ -281,6 +303,9 @@ function reduction_setup(
         P;
         context,
     )
+    if selected_handoff_order !== nothing && selected_handoff_order < minimum_order
+        throw(ArgumentError("S=[] requires handoff_pole_order >= $minimum_order"))
+    end
     d = P.d
     n = P.n
     required_S = [n]

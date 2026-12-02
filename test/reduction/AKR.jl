@@ -489,6 +489,7 @@ end
         dense_reduction = :akr,
         handoff_pole_order = handoff_order,
     )
+    empty_S_default = DeRham.reduction_setup(frontend, [], :default)
 
     @test default.dense_reduction === nothing
     @test default.handoff_pole_order === nothing
@@ -500,6 +501,17 @@ end
     @test mixed.handoff_pole_order == handoff_order
     @test isempty(empty_S_mixed.S)
     @test empty_S_mixed.handoff_pole_order == n + 1
+    @test empty_S_default.policy === :depthfirst
+    @test isempty(empty_S_default.S)
+    @test empty_S_default.handoff_pole_order == n + 1
+    @test empty_S_default.dense_reduction === :akr_levelbylevel
+    @test_throws r"S=\[\] requires handoff_pole_order" DeRham.reduction_setup(
+        frontend,
+        [],
+        :depthfirst;
+        dense_reduction = :akr,
+        handoff_pole_order = n,
+    )
     @test_throws ArgumentError DeRham.reduction_setup(
         frontend,
         [-1],
@@ -580,14 +592,21 @@ end
     f = x^3 + y^3 + z^3
     fe = DeRham.ProjectiveHypersurface(f)
     quotient = DeRham.cohomology_quotient(fe)
-    S = [2]
     handoff_order = 3
     ring, _ = residue_ring(ZZ, 5)
     lift_ring, (x_lift, y_lift, _) = polynomial_ring(ring, ["x", "y", "z"])
     input = [[[x_lift^9, 4]]]
     expected = [[[4x_lift^6, handoff_order]]]
-    for algorithm in (:pchunk, :varbyvar, :akr_naive, :akr_levelbylevel)
-        method = algorithm === :akr_levelbylevel ? algorithm : :akr_naive
+    for (algorithm, S) in (
+        (:depthfirst, []),
+        (:pchunk, []),
+        (:pchunk, [2]),
+        (:varbyvar, [2]),
+        (:akr_naive, [2]),
+        (:akr_levelbylevel, [2]),
+    )
+        method =
+            algorithm in (:depthfirst, :akr_levelbylevel) ? :akr_levelbylevel : :akr_naive
         params = DeRham.ZetaFunctionParams(
             0,
             false,
@@ -632,7 +651,7 @@ end
             cache,
             nothing,
         ) == expected
-        if algorithm === :pchunk
+        if algorithm in (:depthfirst, :pchunk)
             setup = DeRham.reduction_setup(
                 fe,
                 S,
@@ -662,11 +681,23 @@ end
     @test DeRham.zeta_coefficients_with_precision(
         f,
         1;
-        S,
+        S = [2],
         algorithm = :akr_levelbylevel,
         handoff_pole_order = handoff_order,
         changef = false,
     ) == BigInt[5, 0, 1]
+end
+
+@testset "empty selection refuses a degenerate fixed model" begin
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    f = x^2*y + y^3 + z^3
+    @test DeRham.is_Ssmooth(f, 0:2)
+    @test_throws r"matrix from f is not right invertible" DeRham.zeta_coefficients(
+        f;
+        S = [],
+        algorithm = :depthfirst,
+        changef = false,
+    )
 end
 
 @testset "existing T matrices use the reversed-variable coefficient lookup" begin
