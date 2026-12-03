@@ -30,30 +30,31 @@ nonsmooth hypersurface currently produces `false`.
 ## Automatic precision estimates
 
 For a smooth degree-$D$ hypersurface in $\mathbb{P}^n$ over $\mathbb{F}_p$ with
-$D>1$, $p\nmid D$ and $p\ge n$, the selector uses the reviewed pole-denominator
-bound in the monomial Jacobian basis. In ambient dimension $a$, a form with
-integral numerator at defining-equation pole $m\ge1$ loses at most
+$D>1$ and $p\nmid D$, the selector uses the reviewed pole-denominator bound.
+In ambient dimension $a$, a form with integral numerator at defining-equation
+pole $m\ge1$ loses at most
 
 ```math
 e_a(m)=\sum_{k\ge 1}\min\left(a-1,\left\lfloor\frac{m-1}{p^k}\right\rfloor\right)
 ```
 
-base-$p$ digits on reduction. The cap counts the at most $a-1$ distinct
-denominators that contribute to the residue. Here $a=n$, and the coordinate
-lattice is the integral residue lattice because the factors $1,\dots,n-1$
-are units. The endpoint $p=n$ is included. Outside these hypotheses, the
-established projective estimates apply.
+base-$p$ digits on reduction to pole $a$. The cap counts the at most $a-1$
+distinct denominators that contribute to the residue. Here $a=n$. The change
+to the monomial Jacobian basis adds $c=v_p((n-1)!)$ to the loss bound. For
+$p\ge n$, including $p=n$, the factors $1,\dots,n-1$ are units and $c=0$.
+Outside the degree and field hypotheses, the established projective estimates
+apply.
 [Reviewed pole-denominator proof](https://github.com/p-adic-cohomology/DeRham.jl/blob/f6fcd7614186482321e40baa8affaaab79d510bb/docs/reviews/double-cover-pole-denominators.md)
 
 In a column of basis pole $h$, expansion index $j\ge 0$ has source pole
 $m=p(h+j)$. The Frobenius defect supplies $j$ powers of $p$ in addition to the
 common factor $p^{n-1}$. For relative precision $r_h$ the required absolute
 precision is $r_h+n-h$, so an omitted index must satisfy
-$h+j-1-e_n(m)\ge r_h$. The selector checks all potentially failing indices.
+$h+j-1-e_n(m)\ge r_h+c$. The selector checks all potentially failing indices.
 In the tail, writing $t=h+j-1$ gives a loss bound of $(n-1)$ times the number
 of base-$p$ digits of $t$. On each interval of fixed digit count the resulting
-precision lower bound increases, and the interval minima are nondecreasing
-since $n-1\le p-1$. Automatic zeta calculations also honor the tabulated
+precision lower bound increases. Beyond $t\ge n-1$ the interval minima are
+nondecreasing as well. Automatic zeta calculations also honor the tabulated
 minimum series lengths where available.
 
 The working modulus is $p^M$. The reduction pipeline prescales each column by

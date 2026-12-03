@@ -38,7 +38,8 @@ _supports_sharp_pole_bound(::ZetaFrontend, p) = false
 function _supports_sharp_pole_bound(fe::ProjectiveHypersurface, p)
     f = polynomial(fe)
     P = cohomology_quotient(fe)
-    return 1 <= P.n <= p &&
+    return P.n >= 1 &&
+           p >= 2 &&
            P.d > 1 &&
            !iszero(rem(P.d, p)) &&
            is_homogeneous(f) &&

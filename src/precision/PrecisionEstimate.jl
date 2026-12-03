@@ -112,11 +112,12 @@ Return a threshold in the index `t = h + j - 1`, where `h` is the column's
 pole order and `j` its zero-based expansion index. For `t > 0` the total
 loss is at most `cap * ndigits(t; base=p)`. The first index of each
 base-`p` digit interval minimizes the resulting lower bound in that
-interval. These minima increase since `cap ≤ p - 1`. Certify the rest
-of the current interval and the start of the next with the same inequality.
+interval. Beyond `t ≥ cap` the successive interval minima increase.
+Certify the rest of the current interval and the start of the next with
+the same inequality.
 """
 function _pole_tail_cutoff(p, cap, r)
-    t = max(big(1), big(r))
+    t = max(big(1), big(cap), big(r))
     while true
         threshold = big(r) + big(cap) * (ndigits(t; base = p) + 1)
         t >= threshold && return t
@@ -126,13 +127,14 @@ end
 
 function _sharp_series_length(fe, p, a, h, r)
     cap = a - 1 + (fe isa DoubleCover)
-    tail_start = _pole_tail_cutoff(p, cap, r)
-    retained = max(big(1), big(r) - h + 1)
-    for t = max(big(h)-1, big(r)):(tail_start-1)
+    target = big(r) + ibm_lattice_correction(p, a)
+    tail_start = _pole_tail_cutoff(p, cap, target)
+    retained = max(big(1), target - h + 1)
+    for t = max(big(h)-1, target):(tail_start-1)
         j = t - h + 1
         m = frobenius_term_pole_order(fe, h, j)
         loss = _pole_denominator_loss(p, a, m) + _pole_normalization_loss(fe, p, m)
-        if t - loss < r
+        if t - loss < target
             retained = j + 1
         end
     end
