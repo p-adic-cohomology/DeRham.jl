@@ -79,9 +79,9 @@ end
 """
     _pole_denominator_loss(p, a, m)
 
-Return the Batyrev–Cox pole bound at defining-equation pole `m` in
-ambient dimension `a`: the sum of the largest `a - 1` valuations
-among the integers from `1` through `m - 1`, padded with zeros.
+In ambient dimension `a`, the Batyrev–Cox bound at defining-equation
+pole `m` sums the largest `a - 1` valuations among the integers from
+`1` through `m - 1`, padded with zeros.
 """
 function _pole_denominator_loss(p::Int, a::Int, m::Integer)
     p >= 2 || throw(ArgumentError("p must be at least 2"))

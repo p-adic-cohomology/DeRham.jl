@@ -50,5 +50,5 @@ frobenius_series(::ProjectiveHypersurface, N, m) = computeD(N, m)
 
 function frobenius_term_pole_order(fe::ProjectiveHypersurface, m, j)
     p = Int(characteristic(parent(polynomial(fe))))
-    return Base.checked_mul(p, Base.checked_add(m, j))
+    return Base.Checked.checked_mul(p, Base.Checked.checked_add(m, j))
 end

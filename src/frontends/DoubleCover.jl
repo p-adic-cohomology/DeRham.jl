@@ -43,6 +43,6 @@ frobenius_series(fe::DoubleCover, N, m) =
 
 function frobenius_term_pole_order(fe::DoubleCover, m, j)
     p = Int(characteristic(parent(polynomial(fe))))
-    offset = Base.checked_add(m - 1, j)
-    return Base.checked_add(Base.checked_mul(p, offset), p ÷ 2 + 1)
+    offset = Base.Checked.checked_add(m - 1, j)
+    return Base.Checked.checked_add(Base.Checked.checked_mul(p, offset), p ÷ 2 + 1)
 end
