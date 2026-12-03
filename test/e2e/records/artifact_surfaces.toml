@@ -2,7 +2,7 @@
 name = "artifact_k3_small_sparse_p5"
 type = "zeta_coefficients"
 tags = []
-runtime = 123.924
+runtime = 27.463
 example = "p5_q4K3_sparse_as_002"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 

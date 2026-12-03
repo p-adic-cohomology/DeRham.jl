@@ -11,7 +11,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [1, 2], series_pre
 name = "double_cover_hyperelliptic_g1_p5_automatic"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.906
+runtime = 1.503
 example = "g1_d3_b"
 p = 5
 parameters = { algorithm = "depthfirst" }

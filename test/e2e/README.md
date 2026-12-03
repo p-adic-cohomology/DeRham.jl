@@ -338,3 +338,11 @@ measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
 and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
+
+The pole-bound update in dr-btg9j.4 measured 89 affected CPU records with
+Julia 1.13.2 on source `a6cdf074327ca2d7330b447e6ddb70394d1b76bc`. The fixed
+priming set took 176.091 seconds. The affected records use the harness's
+post-priming `actual_runtime`, including a separate warm measurement of the
+three affected priming records. The longest wall times include periods of
+shared-host contention. The affected CUDA record requires a CUDA-capable host
+for a new measurement.
