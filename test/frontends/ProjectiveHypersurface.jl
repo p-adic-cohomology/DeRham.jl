@@ -14,7 +14,7 @@
     @test DeRham._supports_sharp_pole_bound(cubic_frontend, 2)
     @test DeRham.zeta_coefficients(cubic_frontend) ==
           DeRham.zeta_coefficients(cubic) ==
-          ZZ[2, 0, 1]
+          ZZ.([2, 0, 1])
     @test typeof(DeRham.frobenius_term_pole_order(cubic_frontend, 1, 0)) == Int
     @test_throws OverflowError DeRham.frobenius_term_pole_order(
         cubic_frontend,

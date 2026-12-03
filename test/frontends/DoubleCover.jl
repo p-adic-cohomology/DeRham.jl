@@ -169,7 +169,7 @@ end
         changef = false,
         givefrobmat = true,
     )
-    @test coefficients == explicit_coefficients == ZZ[5, -2, 1]
+    @test coefficients == explicit_coefficients == ZZ.([5, -2, 1])
     for (column, (_, h)) in enumerate(basis)
         column_modulus = 5^(r[h] + 2 - h)
         @test modulus(base_ring(automatic)) % column_modulus == 0
@@ -203,7 +203,7 @@ end
         boundary;
         series_precision = 2,
         algorithm_precision = 5,
-    ) == ZZ[3, 0, 1]
+    ) == ZZ.([3, 0, 1])
 end
 
 @testset "Double cover zeta suite" begin
@@ -353,6 +353,7 @@ end
     _, (u, v) = polynomial_ring(GF(5), ["u", "v"])
     genus_zero = DeRham.DoubleCover(u^2 + v^2)
     @test isempty(DeRham.get_basis_of_cohomology(genus_zero))
+    @test DeRham.zeta_coefficients(genus_zero; algorithm = :depthfirst) == ZZ.([1])
     @test DeRham.zeta_coefficients(
         genus_zero;
         algorithm = :depthfirst,
