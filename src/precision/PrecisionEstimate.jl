@@ -63,17 +63,96 @@ function ibm_derham_bound(p::Int, m::Int, n::Int)
     total
 end
 
-function _ibm_vp_factorial(n::Int, p::Int)
+function _ibm_vp_factorial(n::Integer, p::Int)
     n >= 0 || throw(ArgumentError("factorial valuation requires n ≥ 0"))
     p >= 2 || throw(ArgumentError("p must be at least 2"))
 
     quotient = n
-    result = 0
+    result = zero(n)
     while quotient > 0
         quotient = div(quotient, p)
         result += quotient
     end
     result
+end
+
+"""
+    _pole_denominator_loss(p, a, m)
+
+Return the Batyrev–Cox pole bound at defining-equation pole `m` in
+ambient dimension `a`: the sum of the largest `a - 1` valuations
+among the integers from `1` through `m - 1`, padded with zeros.
+"""
+function _pole_denominator_loss(p::Int, a::Int, m::Integer)
+    p >= 2 || throw(ArgumentError("p must be at least 2"))
+    a >= 1 || throw(ArgumentError("ambient dimension must be positive"))
+    m >= 1 || throw(ArgumentError("pole order must be positive"))
+
+    q = div(m - 1, p)
+    loss = zero(q)
+    while q > 0
+        loss += min(a - 1, q)
+        q = div(q, p)
+    end
+    return loss
+end
+
+_prescale_valuation(::ProjectiveHypersurface, p, m) = _ibm_vp_factorial(m - 1, p)
+_prescale_valuation(::DoubleCover, p, m) =
+    _ibm_vp_factorial(widemul(2, m - 1), p) - _ibm_vp_factorial(m - 1, p)
+
+_pole_normalization_loss(::ProjectiveHypersurface, p, m) = 0
+_pole_normalization_loss(fe::DoubleCover, p, m) =
+    _prescale_valuation(fe, p, m) - _ibm_vp_factorial(m - 1, p)
+
+"""
+    _pole_tail_cutoff(p, cap, r)
+
+Return a threshold in the index `t = h + j - 1`, where `h` is the column's
+pole order and `j` its zero-based expansion index. For `t > 0` the total
+loss is at most `cap * ndigits(t; base=p)`. The first index of each
+base-`p` digit interval minimizes the resulting lower bound in that
+interval. These minima increase since `cap ≤ p - 1`. Certify the rest
+of the current interval and the start of the next with the same inequality.
+"""
+function _pole_tail_cutoff(p, cap, r)
+    t = max(big(1), big(r))
+    while true
+        threshold = big(r) + big(cap) * (ndigits(t; base = p) + 1)
+        t >= threshold && return t
+        t = threshold
+    end
+end
+
+function _sharp_series_length(fe, p, a, h, r)
+    cap = a - 1 + (fe isa DoubleCover)
+    tail_start = _pole_tail_cutoff(p, cap, r)
+    retained = max(big(1), big(r) - h + 1)
+    for t = max(big(h)-1, big(r)):(tail_start-1)
+        j = t - h + 1
+        m = frobenius_term_pole_order(fe, h, j)
+        loss = _pole_denominator_loss(p, a, m) + _pole_normalization_loss(fe, p, m)
+        if t - loss < r
+            retained = j + 1
+        end
+    end
+    return Int(retained)
+end
+
+function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
+    a = terminal_pole_order(cohomology_quotient(fe))
+    _validate_series_precision_request(p, a, r_m)
+    lengths = table === nothing ? ones(Int, a) : max.(table, 1)
+    working = big(1)
+    for h = 1:a
+        iszero(polygon.slopelengths[a-h+1]) && continue
+        lengths[h] = max(lengths[h], _sharp_series_length(fe, p, a, h, r_m[h]))
+        m = frobenius_term_pole_order(fe, h, lengths[h] - 1)
+        prescale_loss = _prescale_valuation(fe, p, m)
+        column_precision = max(big(r_m[h]) + weight(fe) - h + 1, 1)
+        working = max(working, column_precision - weight(fe) + prescale_loss)
+    end
+    return lengths, Int(working)
 end
 
 function _ibm_binomial_valuation(n::Int, k::Int, p::Int)
@@ -288,6 +367,7 @@ function calculate_relative_precision(polygon, weight, p)
 
     r_vector = [0 for i = 1:length(hodge_numbers)]
     Pdeg = length(HP) - 1  # degree of the L-polynomial P_n(X,T)
+    Pdeg == 0 && return r_vector
     max_digits = 0
 
     for i = 1:(div(Pdeg, 2)+1)

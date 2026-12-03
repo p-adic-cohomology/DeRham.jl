@@ -1,6 +1,6 @@
 # Double covers (experimental)
 
-This page describes experimental functionality without a proof of correctness.
+The double-cover frontend is experimental.
 `DeRham.DoubleCover` and `DeRham.get_basis_of_cohomology` are public but not
 exported.
 
@@ -11,11 +11,16 @@ anti-invariant middle cohomology. Its weight is the dimension $n$ of the base
 projective space. The supported input has even branch degree, odd
 characteristic, and a smooth branch polynomial over $\mathbb{F}_p$.
 
-The double-cover computation requires explicit `series_precision` and
-`algorithm_precision` values. `relative_precision` is optional and defaults to
-the existing Weil-bound formula. These precision choices are not certified:
-there is no precision proof for this frontend yet. The depth-first CPU
-algorithm is used by default. The VarByVar algorithm is also supported when
+Over the prime field, automatic precision is available for smooth branch
+degree $2w$ with $p\nmid 2w$ and $p > 2n + 1$. Outside that domain, supply
+explicit `series_precision` and `algorithm_precision` values. The pair also
+overrides automatic precision within the domain. An explicit pair sets an
+uncertified precision plan. `relative_precision` is optional and defaults to
+the Weil-bound formula. With automatic precision, a supplied relative
+precision raises the request wherever it exceeds the Weil requirement.
+
+The depth-first CPU algorithm is used by default. The VarByVar algorithm is
+also supported when
 requested explicitly with `S=[n]`, where `n` is the dimension of the base
 projective space. The `:pchunk` algorithm supports both CPU integer
 representations. It uses big integers when the working residue-ring modulus
@@ -31,6 +36,38 @@ vectors have one entry per pole order in ascending order.
 The only supported entry points for this frontend are
 `DeRham.zeta_coefficients` and `DeRham.get_basis_of_cohomology`. Other
 invariants are not implemented for double covers.
+
+## Automatic precision for double covers
+
+Use the bound $e_{n+1}(m)$ from [Automatic precision estimates](@ref), with
+weighted ambient space $\mathbb{P}(1,\dots,1,w)$ and defining equation
+$t=y^2-F$. On a chart with a weight-one coordinate fixed at $1$, residue sends
+$g\Omega_w/t^m$ to
+$\frac12\binom{-1/2}{m-1}g\Omega/y^{2m-1}$ up to orientation sign.
+With the frontend prescale $c_m=(2m-3)!!/2^{m-1}$ and $c_1=1$, this scalar
+is $\pm c_m/(2(m-1)!)$. At basis poles $1,\dots,n+1$ these factors are units
+under the prime restriction above.
+
+For a column of basis pole $h$, expansion index $j\ge0$ has source pole
+$m=p(h+j-1)+(p+1)/2$. The half-integral binomial coefficients are $p$-integral
+because their upper arguments belong to $\mathbb{Z}_p$. Converting the raw
+term at $y^{2m-1}$ to the Batyrev–Cox coordinates adds the loss
+
+```math
+\eta_p(m)=v_p(c_m)-v_p((m-1)!)=v_p\!\binom{2m-2}{m-1}.
+```
+
+For relative precision $r_h$ the omitted terms satisfy
+$h+j-1-e_{n+1}(m)-\eta_p(m)\ge r_h$. If $u=h+j-1$, then
+$m-1=pu+(p-1)/2$. Doubling its lowest digit makes no carry, so
+$\eta_p(m)=v_p\binom{2u}{u}$, at most the number of base-$p$ digits of $u$.
+Adding this to the envelope for $e_{n+1}(m)$ bounds the whole tail by the
+same digit-interval argument.
+
+With $m_*$ the last retained source pole, undoing the terminal prescale and
+restoring $p^n$ leaves $M+n-v_p(c_{m_*})$ absolute digits. The working
+modulus is chosen to give at least $r_h+n-h+1$ digits in each occupied column
+and to leave a positive absolute precision for its residue ring.
 
 ## A hyperelliptic example
 

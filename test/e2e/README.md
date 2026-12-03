@@ -154,8 +154,10 @@ The common option parser also accepts
 `relative_precision`, `series_precision`, and `algorithm_precision`;
 `relative_precision` and `series_precision` take an integer or an array of
 integers, while `algorithm_precision` takes an integer. For a double-cover
-zeta record, `series_precision` and `algorithm_precision` are required;
-`relative_precision` defaults to the existing Weil-bound formula.
+zeta record in the automatic domain ($p > 2n+1$ and unit branch degree over
+the prime field), omit both `series_precision` and `algorithm_precision` to
+exercise the automatic choice. Explicit records supply both values.
+`relative_precision` defaults to the Weil-bound formula.
 For a projective `zeta_coefficients` record with `akr`, `akr_naive`, or
 `akr_levelbylevel`, a positive `algorithm_precision` overrides working precision and
 the executor computes the relative and series precisions automatically.

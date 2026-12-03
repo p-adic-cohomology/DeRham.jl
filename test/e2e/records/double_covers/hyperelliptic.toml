@@ -8,6 +8,15 @@ p = 5
 parameters = { algorithm = "depthfirst", relative_precision = [1, 2], series_precision = [2, 2], algorithm_precision = 3 }
 
 [[test]]
+name = "double_cover_hyperelliptic_g1_p5_automatic"
+type = "zeta_coefficients"
+tags = []
+runtime = 0.906
+example = "g1_d3_b"
+p = 5
+parameters = { algorithm = "depthfirst" }
+
+[[test]]
 name = "double_cover_hyperelliptic_g2_p7"
 type = "zeta_coefficients"
 tags = []

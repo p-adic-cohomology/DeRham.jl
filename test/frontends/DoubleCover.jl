@@ -132,6 +132,80 @@ end
     ) == false
 end
 
+@testset "Automatic precision for double covers" begin
+    _, (x, z) = polynomial_ring(GF(5), ["x", "z"])
+    curve = DeRham.DoubleCover(x^4 + z^4)
+    basis = DeRham.get_basis_of_cohomology(curve)
+    @test DeRham._supports_sharp_pole_bound(curve, 5)
+    @test DeRham._sharp_series_length(curve, 5, 2, 1, 10) == 14
+
+    for m in (1, 2, 3, 4, 13, 18, 33)
+        @test DeRham._prescale_valuation(curve, 5, m) ==
+              valuation(DeRham.reduction_prescale(curve, m), 5)
+    end
+    @test DeRham._pole_normalization_loss(curve, 5, 13) == 0
+    @test DeRham._pole_normalization_loss(curve, 5, 18) == 1
+    largest_index = (typemax(Int) - 3) ÷ 5
+    @test DeRham.frobenius_term_pole_order(curve, 1, largest_index) == 5 * largest_index + 3
+    @test_throws OverflowError DeRham.frobenius_term_pole_order(curve, 1, largest_index + 1)
+
+    request = [3, 1]
+    _, r, N, M =
+        DeRham.calculate_precision_information(curve, basis; relative_precision = request)
+    @test r == [3, 2]
+    @test N == [5, 3]
+    @test M == 8
+    automatic, coefficients = DeRham.zeta_coefficients(
+        curve;
+        relative_precision = request,
+        changef = false,
+        givefrobmat = true,
+    )
+    explicit, explicit_coefficients = DeRham.zeta_coefficients(
+        curve;
+        relative_precision = r,
+        series_precision = [6, 4],
+        algorithm_precision = 10,
+        changef = false,
+        givefrobmat = true,
+    )
+    @test coefficients == explicit_coefficients == ZZ[5, -2, 1]
+    for (column, (_, h)) in enumerate(basis)
+        column_modulus = 5^(r[h] + 2 - h)
+        @test modulus(base_ring(automatic)) % column_modulus == 0
+        @test all(
+            iszero(
+                rem(
+                    lift(ZZ, automatic[row, column]) - lift(ZZ, explicit[row, column]),
+                    column_modulus,
+                ),
+            ) for row in axes(automatic, 1)
+        )
+    end
+    @test DeRham.zeta_coefficients(curve; changef = false) == coefficients
+    @test_throws r"algorithm_precision is required" DeRham.zeta_coefficients(
+        curve;
+        series_precision = 2,
+    )
+    @test_throws r"relative_precision does not accept Bool" DeRham.zeta_coefficients(
+        curve;
+        relative_precision = true,
+    )
+    @test_throws r"series_precision is required" DeRham.zeta_coefficients(
+        DeRham.DoubleCover(x^10 + x*z^9 + z^10),
+    )
+
+    _, (x3, z3) = polynomial_ring(GF(3), ["x", "z"])
+    boundary = DeRham.DoubleCover(x3^4 + z3^4)
+    @test !DeRham._supports_sharp_pole_bound(boundary, 3)
+    @test_throws r"series_precision is required" DeRham.zeta_coefficients(boundary)
+    @test DeRham.zeta_coefficients(
+        boundary;
+        series_precision = 2,
+        algorithm_precision = 5,
+    ) == ZZ[3, 0, 1]
+end
+
 @testset "Double cover zeta suite" begin
     R3, (x3, z3) = polynomial_ring(GF(3), ["x", "z"])
     R7, (x7, z7) = polynomial_ring(GF(7), ["x", "z"])
