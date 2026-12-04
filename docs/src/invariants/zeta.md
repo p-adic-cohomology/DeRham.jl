@@ -63,10 +63,11 @@ Undoing this prescale and restoring $p^{n-1}$ leaves
 $M+n-1-v_p((m_*-1)!)$ absolute digits. The selector chooses $M$ to meet each
 occupied column's requested precision and to leave at least one absolute
 digit in each residue ring.
-The guaranteed absolute precision of a returned column is the minimum of the
-series-tail bound and the arithmetic bound from the working modulus.
-The returned matrix stores all columns in the ring with the largest column
-modulus.
+With a proven reduction, the absolute precision guaranteed for a returned
+column is the minimum of the series-tail bound and the arithmetic bound from
+the working modulus. The returned matrix stores all columns in the ring with
+the largest column modulus. See [Dense reduction handoff](@ref) for the
+uncertified precision of AKR presets and dense handoffs.
 
 ## API
 
@@ -75,8 +76,6 @@ the requested relative precision of the Frobenius matrix. With a proven
 algorithm, the intermediate matrix, or the returned matrix when
 `givefrobmat=true`, meets at least that precision on each Hodge-filtered piece.
 The computation may use greater precision to recover the zeta coefficients.
-See [Dense reduction handoff](@ref) for the precision status of the
-experimental options.
 
 ```@docs
 DeRham.zeta_coefficients

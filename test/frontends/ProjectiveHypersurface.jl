@@ -29,10 +29,6 @@
     @test !DeRham._supports_sharp_pole_bound(quartic_frontend, 2)
     @test DeRham.zeta_coefficients(quartic_frontend) == DeRham.zeta_coefficients(quartic)
 
-    small_prime = DeRham.ProjectiveHypersurface(a^3 + b^3 + c^3 + d^3)
-    @test DeRham._supports_sharp_pole_bound(small_prime, 2)
-    @test DeRham._sharp_series_length(small_prime, 2, 3, 2, 1) == 8
-
     for p in (2, 3, 5), N = 1:3, m = 1:3
         @test DeRham.reduction_prescale(cubic_frontend, p * (N + m - 1)) ==
               factorial(ZZ(p * (N + m - 1) - 1))
@@ -64,4 +60,35 @@
     ]
     @test DeRham._frobenius_column_scale_exponents(cubic_frontend, p, N_m, scale_basis) ==
           expected_scale_exponents
+end
+
+@testset "Projective Frobenius with a lattice correction" begin
+    _, (a, b, c, d) = polynomial_ring(GF(2), ["a", "b", "c", "d"])
+    fermat = a^3 + b^3 + c^3 + d^3
+    small_prime = DeRham.ProjectiveHypersurface(fermat)
+    @test DeRham._supports_sharp_pole_bound(small_prime, 2)
+    @test DeRham.ibm_lattice_correction(2, 3) == 1
+    @test DeRham._sharp_series_length(small_prime, 2, 3, 2, 1) == 8
+
+    frobenius = DeRham.frobenius_matrix_with_precision(
+        fermat,
+        [1, 1, 1];
+        S = [0, 1, 2],
+        changef = false,
+        termorder = :invlex,
+        algorithm = :depthfirst,
+    )
+    @test modulus(base_ring(frobenius)) % 4 == 0
+    expected_mod4 = [
+        0 0 0 0 0 2
+        0 0 0 0 2 0
+        0 0 0 2 0 0
+        0 0 2 0 0 0
+        0 2 0 0 0 0
+        2 0 0 0 0 0
+    ]
+    @test [
+        mod(lift(ZZ, frobenius[i, j]), 4) for
+        i in axes(frobenius, 1), j in axes(frobenius, 2)
+    ] == expected_mod4
 end

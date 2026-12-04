@@ -97,9 +97,14 @@ function _pole_denominator_loss(p::Int, a::Int, m::Integer)
     return loss
 end
 
+_prescale_valuation(fe::ZetaFrontend, p, m) =
+    valuation(reduction_prescale(fe, BigInt(m)), p)
 _prescale_valuation(::ProjectiveHypersurface, p, m) = _ibm_vp_factorial(m - 1, p)
 _prescale_valuation(::DoubleCover, p, m) =
     _ibm_vp_factorial(widemul(2, m - 1), p) - _ibm_vp_factorial(m - 1, p)
+
+_frobenius_column_scale_exponent(fe::ZetaFrontend, p, m) =
+    weight(fe) - _prescale_valuation(fe, p, m)
 
 _pole_normalization_loss(::ProjectiveHypersurface, p, m) = 0
 _pole_normalization_loss(fe::DoubleCover, p, m) =
@@ -150,9 +155,9 @@ function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
         iszero(polygon.slopelengths[a-h+1]) && continue
         lengths[h] = max(lengths[h], _sharp_series_length(fe, p, a, h, r_m[h]))
         m = frobenius_term_pole_order(fe, h, lengths[h] - 1)
-        prescale_loss = _prescale_valuation(fe, p, m)
         column_precision = max(big(r_m[h]) + weight(fe) - h + 1, 1)
-        working = max(working, column_precision - weight(fe) + prescale_loss)
+        working =
+            max(working, column_precision - _frobenius_column_scale_exponent(fe, p, m))
     end
     return lengths, Int(working)
 end

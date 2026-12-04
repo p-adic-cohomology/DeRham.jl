@@ -56,10 +56,12 @@ end
 
 function _supports_sharp_pole_bound(fe::DoubleCover, p)
     P = cohomology_quotient(fe)
+    R = coefficient_ring(parent(polynomial(fe)))
     return 1 <= P.n < p ÷ 2 &&
            P.d >= 2 &&
            !iszero(rem(P.d, p)) &&
-           Oscar.order(coefficient_ring(parent(polynomial(fe)))) == p
+           R isa Oscar.FinField &&
+           Oscar.order(R) == p
 end
 
 function _series_and_working_precision(

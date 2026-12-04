@@ -10,7 +10,7 @@ function _reference_computeD_half_integral(N::Integer, k::Integer)
     a = -BigInt(k) // BigInt(2)
     return [
         sum(
-            (-1)^(i+j) * _reference_generalized_binomial(a, i) * binomial(i, j) for
+            (-1)^(i+j) * _reference_generalized_binomial(a, i) * binomial(big(i), j) for
             i = j:(N-1);
             init = zero(a),
         ) for j = 0:(N-1)
@@ -26,6 +26,8 @@ end
         expected = _reference_computeD_half_integral(N, k)
         @test DeRham.computeD_half_integral(N, k) == QQ.(expected)
     end
+    @test DeRham.computeD_half_integral(68, 1) ==
+          QQ.(_reference_computeD_half_integral(68, 1))
 
     Rcurve, (x, z) = polynomial_ring(GF(5), ["x", "z"])
     quartic = x^4 + z^4
@@ -189,6 +191,10 @@ end
         curve;
         series_precision = 2,
     )
+    @test_throws r"series_precision is required" DeRham.zeta_coefficients(
+        curve;
+        algorithm_precision = 5,
+    )
     @test_throws r"relative_precision does not accept Bool" DeRham.zeta_coefficients(
         curve;
         relative_precision = true,
@@ -196,6 +202,13 @@ end
     @test_throws r"series_precision is required" DeRham.zeta_coefficients(
         DeRham.DoubleCover(x^10 + x*z^9 + z^10),
     )
+
+    for ring in (GF(5, 2), first(residue_ring(ZZ, 25)))
+        _, (u, v) = polynomial_ring(ring, ["u", "v"])
+        @test_throws r"series_precision is required" DeRham.zeta_coefficients(
+            DeRham.DoubleCover(u^4 + v^4),
+        )
+    end
 
     _, (x3, z3) = polynomial_ring(GF(3), ["x", "z"])
     boundary = DeRham.DoubleCover(x3^4 + z3^4)
