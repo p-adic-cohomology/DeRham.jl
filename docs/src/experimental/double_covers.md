@@ -27,10 +27,11 @@ representations. It uses big integers when the working residue-ring modulus
 is at least `2^64` or when `always_use_bigints=true`. All three algorithms
 require CPU execution and use the built-in reduction context.
 
-Each precision may be given as a scalar for all pieces or, where supported, as
-a vector. `relative_precision` vectors have one entry per Hodge polygon piece
-in the order used by `calculate_relative_precision`. `series_precision`
-vectors have one entry per pole order in ascending order.
+`relative_precision` accepts an integer for all pole orders or a vector with
+one entry for each pole order from $1$ through $n+1$ in ascending order,
+including empty Hodge pieces. The automatic plan requires nonnegative integers.
+`series_precision` accepts an integer for all pole orders or a vector with one
+entry per pole order in ascending order.
 `algorithm_precision` is a single integer.
 
 The only supported entry points for this frontend are
@@ -68,6 +69,10 @@ With $m_*$ the last retained source pole, undoing the terminal prescale and
 restoring $p^n$ leaves $M+n-v_p(c_{m_*})$ absolute digits. The working
 modulus is chosen to give at least $r_h+n-h+1$ digits in each occupied column
 and to leave a positive absolute precision for its residue ring.
+The guaranteed absolute precision of a returned column is the minimum of the
+series-tail bound in absolute digits and the arithmetic bound from the working
+modulus. The returned matrix stores all columns in the ring with the largest
+column modulus.
 
 ## A hyperelliptic example
 

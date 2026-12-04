@@ -63,6 +63,10 @@ Undoing this prescale and restoring $p^{n-1}$ leaves
 $M+n-1-v_p((m_*-1)!)$ absolute digits. The selector chooses $M$ to meet each
 occupied column's requested precision and to leave at least one absolute
 digit in each residue ring.
+The guaranteed absolute precision of a returned column is the minimum of the
+series-tail bound and the arithmetic bound from the working modulus.
+The returned matrix stores all columns in the ring with the largest column
+modulus.
 
 ## API
 

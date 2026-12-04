@@ -30,7 +30,15 @@ function _automatic_relative_precision(fe, basis, p, verbose)
     k = sum(hodge_polygon.slopelengths)
     (0 < verbose) &&
         println("There are $k basis total elements in H^$(weight(fe)) to be reduced")
-    return hodge_polygon, calculate_relative_precision(hodge_polygon, weight(fe), p)
+    r_m = calculate_relative_precision(hodge_polygon, weight(fe), p)
+    if fe isa DoubleCover
+        for h in eachindex(r_m)
+            if r_m[h] < 0 && iszero(hodge_polygon.slopelengths[end-h+1])
+                r_m[h] = 0
+            end
+        end
+    end
+    return hodge_polygon, r_m
 end
 
 _supports_sharp_pole_bound(::ZetaFrontend, p) = false

@@ -118,12 +118,13 @@ Keyword arguments:
   `series_precision` and `algorithm_precision` to use an explicit, uncertified
   plan. Outside the automatic domain both values are required.
   `relative_precision` defaults to the Weil-bound formula and acts as a lower
-  bound with the automatic plan. It accepts an integer for
-  all Hodge pieces or a vector in the order returned by
-  `calculate_relative_precision`; its length must match the Hodge polygon.
+  bound with the automatic plan. It accepts an integer for all pole orders
+  or a vector with one entry for each pole order from `1` through `n+1`, in
+  ascending order, including empty Hodge pieces. The automatic plan requires
+  nonnegative integers.
   `series_precision` accepts an integer for all pole orders or a vector in
-  ascending pole-order order. `algorithm_precision` is an integer. Boolean
-  values are not accepted for any explicit precision keyword.
+  ascending pole order. `algorithm_precision` is an integer. Boolean values
+  are not accepted for any explicit precision keyword.
 - `use_gpu=false`: enables GPU execution for supported operations.
 - `use_threads=false`: enables threaded execution for supported operations.
 - `dense_reduction=nothing` selects an experimental AKR method for

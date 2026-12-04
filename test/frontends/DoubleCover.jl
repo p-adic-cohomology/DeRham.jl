@@ -169,6 +169,8 @@ end
         changef = false,
         givefrobmat = true,
     )
+    @test modulus(base_ring(automatic)) == 5^5
+    @test modulus(base_ring(explicit)) == 5^6
     @test coefficients == explicit_coefficients == ZZ.([5, -2, 1])
     for (column, (_, h)) in enumerate(basis)
         column_modulus = 5^(r[h] + 2 - h)
@@ -204,6 +206,18 @@ end
         series_precision = 2,
         algorithm_precision = 5,
     ) == ZZ.([3, 0, 1])
+end
+
+@testset "Automatic double-cover precision with empty Hodge pieces" begin
+    _, variables = polynomial_ring(GF(11), ["x0", "x1", "x2", "x3", "x4"])
+    quadric = DeRham.DoubleCover(sum(v^2 for v in variables))
+
+    @test DeRham.zeta_coefficients(quadric; S = [0, 1]) == ZZ.([-121, 1])
+    @test_throws r"relative precisions must be nonnegative" DeRham.zeta_coefficients(
+        quadric;
+        S = [0, 1],
+        relative_precision = [-1, 0, 1, 1, 1],
+    )
 end
 
 @testset "Double cover zeta suite" begin
