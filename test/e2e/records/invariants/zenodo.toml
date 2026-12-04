@@ -2,7 +2,7 @@
 name = "zenodo_artin_mazur_height_p3_h7"
 type = "artin_mazur_height"
 tags = []
-runtime = 43.887
+runtime = 10.542
 example = "zenodo_22784396_p3_r1999"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -26,7 +26,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p3_h8"
 type = "artin_mazur_height"
 tags = []
-runtime = 41.03
+runtime = 10.128
 example = "zenodo_22784396_p3_r3994"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -50,7 +50,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p3_h9"
 type = "artin_mazur_height"
 tags = []
-runtime = 35.342
+runtime = 11.419
 example = "zenodo_22784396_p3_r1763"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -74,7 +74,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p3_h10"
 type = "artin_mazur_height"
 tags = []
-runtime = 45.791
+runtime = 10.557
 example = "zenodo_22784396_p3_r2307"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -98,7 +98,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p3_ss"
 type = "artin_mazur_height"
 tags = []
-runtime = 42.463
+runtime = 8.906
 example = "zenodo_22784396_p3_r4001"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -130,7 +130,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p5_h8"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 130.653
+runtime = 204.656
 example = "zenodo_22784396_p5_r172"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -138,7 +138,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p5_h8"
 type = "picard_rank_bound"
 tags = []
-runtime = 130.653
+runtime = 177.743
 example = "zenodo_22784396_p5_r172"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -154,7 +154,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p5_h9"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 128.509
+runtime = 200.118
 example = "zenodo_22784396_p5_r2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -162,7 +162,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p5_h9"
 type = "picard_rank_bound"
 tags = []
-runtime = 128.509
+runtime = 241.028
 example = "zenodo_22784396_p5_r2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -178,7 +178,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p5_h10"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 106.332
+runtime = 247.564
 example = "zenodo_22784396_p5_r353"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -186,7 +186,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p5_h10"
 type = "picard_rank_bound"
 tags = []
-runtime = 106.332
+runtime = 201.687
 example = "zenodo_22784396_p5_r353"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -202,7 +202,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p5_ss"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 104.582
+runtime = 192.275
 example = "zenodo_22784396_p5_r76"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -210,7 +210,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p5_ss"
 type = "picard_rank_bound"
 tags = []
-runtime = 104.582
+runtime = 182.132
 example = "zenodo_22784396_p5_r76"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -514,7 +514,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_zeta_coefficients_p5"
 type = "zeta_coefficients"
 tags = []
-runtime = 104.582
+runtime = 176.538
 example = "zenodo_22784396_p5_r76"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 

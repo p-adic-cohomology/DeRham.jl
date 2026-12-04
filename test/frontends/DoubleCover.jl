@@ -10,7 +10,7 @@ function _reference_computeD_half_integral(N::Integer, k::Integer)
     a = -BigInt(k) // BigInt(2)
     return [
         sum(
-            (-1)^(i+j) * _reference_generalized_binomial(a, i) * binomial(i, j) for
+            (-1)^(i+j) * _reference_generalized_binomial(a, i) * binomial(big(i), j) for
             i = j:(N-1);
             init = zero(a),
         ) for j = 0:(N-1)
@@ -26,6 +26,8 @@ end
         expected = _reference_computeD_half_integral(N, k)
         @test DeRham.computeD_half_integral(N, k) == QQ.(expected)
     end
+    @test DeRham.computeD_half_integral(68, 1) ==
+          QQ.(_reference_computeD_half_integral(68, 1))
 
     Rcurve, (x, z) = polynomial_ring(GF(5), ["x", "z"])
     quartic = x^4 + z^4
@@ -130,6 +132,105 @@ end
         series_precision = 1,
         algorithm_precision = 0,
     ) == false
+end
+
+@testset "Automatic precision for double covers" begin
+    _, (x, z) = polynomial_ring(GF(5), ["x", "z"])
+    curve = DeRham.DoubleCover(x^4 + z^4)
+    basis = DeRham.get_basis_of_cohomology(curve)
+    @test DeRham._supports_sharp_pole_bound(curve, 5)
+    @test DeRham._sharp_series_length(curve, 5, 2, 1, 10) == 14
+
+    for m in (1, 2, 3, 4, 13, 18, 33)
+        @test DeRham._prescale_valuation(curve, 5, m) ==
+              valuation(DeRham.reduction_prescale(curve, m), 5)
+    end
+    @test DeRham._pole_normalization_loss(curve, 5, 13) == 0
+    @test DeRham._pole_normalization_loss(curve, 5, 18) == 1
+    largest_index = (typemax(Int) - 3) ÷ 5
+    @test DeRham.frobenius_term_pole_order(curve, 1, largest_index) == 5 * largest_index + 3
+    @test_throws OverflowError DeRham.frobenius_term_pole_order(curve, 1, largest_index + 1)
+
+    request = [3, 1]
+    _, r, N, M =
+        DeRham.calculate_precision_information(curve, basis; relative_precision = request)
+    @test r == [3, 2]
+    @test N == [5, 3]
+    @test M == 8
+    automatic, coefficients = DeRham.zeta_coefficients(
+        curve;
+        relative_precision = request,
+        changef = false,
+        givefrobmat = true,
+    )
+    explicit, explicit_coefficients = DeRham.zeta_coefficients(
+        curve;
+        relative_precision = r,
+        series_precision = [6, 4],
+        algorithm_precision = 10,
+        changef = false,
+        givefrobmat = true,
+    )
+    @test modulus(base_ring(automatic)) == 5^5
+    @test modulus(base_ring(explicit)) == 5^6
+    @test coefficients == explicit_coefficients == ZZ.([5, -2, 1])
+    for (column, (_, h)) in enumerate(basis)
+        column_modulus = 5^(r[h] + 2 - h)
+        @test modulus(base_ring(automatic)) % column_modulus == 0
+        @test all(
+            iszero(
+                rem(
+                    lift(ZZ, automatic[row, column]) - lift(ZZ, explicit[row, column]),
+                    column_modulus,
+                ),
+            ) for row in axes(automatic, 1)
+        )
+    end
+    @test DeRham.zeta_coefficients(curve; changef = false) == coefficients
+    @test_throws r"algorithm_precision is required" DeRham.zeta_coefficients(
+        curve;
+        series_precision = 2,
+    )
+    @test_throws r"series_precision is required" DeRham.zeta_coefficients(
+        curve;
+        algorithm_precision = 5,
+    )
+    @test_throws r"relative_precision does not accept Bool" DeRham.zeta_coefficients(
+        curve;
+        relative_precision = true,
+    )
+    @test_throws r"series_precision is required" DeRham.zeta_coefficients(
+        DeRham.DoubleCover(x^10 + x*z^9 + z^10),
+    )
+
+    for ring in (GF(5, 2), first(residue_ring(ZZ, 25)))
+        _, (u, v) = polynomial_ring(ring, ["u", "v"])
+        @test_throws r"series_precision is required" DeRham.zeta_coefficients(
+            DeRham.DoubleCover(u^4 + v^4),
+        )
+    end
+
+    _, (x3, z3) = polynomial_ring(GF(3), ["x", "z"])
+    boundary = DeRham.DoubleCover(x3^4 + z3^4)
+    @test !DeRham._supports_sharp_pole_bound(boundary, 3)
+    @test_throws r"series_precision is required" DeRham.zeta_coefficients(boundary)
+    @test DeRham.zeta_coefficients(
+        boundary;
+        series_precision = 2,
+        algorithm_precision = 5,
+    ) == ZZ.([3, 0, 1])
+end
+
+@testset "Automatic double-cover precision with empty Hodge pieces" begin
+    _, variables = polynomial_ring(GF(11), ["x0", "x1", "x2", "x3", "x4"])
+    quadric = DeRham.DoubleCover(sum(v^2 for v in variables))
+
+    @test DeRham.zeta_coefficients(quadric; S = [0, 1]) == ZZ.([-121, 1])
+    @test_throws r"relative precisions must be nonnegative" DeRham.zeta_coefficients(
+        quadric;
+        S = [0, 1],
+        relative_precision = [-1, 0, 1, 1, 1],
+    )
 end
 
 @testset "Double cover zeta suite" begin
@@ -279,6 +380,7 @@ end
     _, (u, v) = polynomial_ring(GF(5), ["u", "v"])
     genus_zero = DeRham.DoubleCover(u^2 + v^2)
     @test isempty(DeRham.get_basis_of_cohomology(genus_zero))
+    @test DeRham.zeta_coefficients(genus_zero; algorithm = :depthfirst) == ZZ.([1])
     @test DeRham.zeta_coefficients(
         genus_zero;
         algorithm = :depthfirst,

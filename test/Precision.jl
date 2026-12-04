@@ -291,19 +291,15 @@ function test_user_relative_precision_bypasses_default_table()
     basis = DeRham.get_basis_of_cohomology(f)
     r_m = [0, 20, 20]
 
-    calculated = DeRham.calculate_series_precision(p, 3, r_m)
-    expected_user = max.(calculated, 1)
+    expected_user = [1, 25, 24]
     default_table = DeRham.series_precision_default(p, 3, 4)
 
     user_info = DeRham.precision_information_user_r_m(f, r_m; basis = basis)
-    @test calculated[1] == 3
     @test user_info[3] == expected_user
     @test user_info[3] != default_table
 
-    uniform_r = fill(20, 3)
     uniform_info = DeRham.precision_information_user_r(f, 20; basis = basis)
-    expected_uniform = max.(DeRham.calculate_series_precision(p, 3, uniform_r), 1)
-    @test uniform_info[3] == expected_uniform
+    @test uniform_info[3] == [26, 25, 24]
 
     auto_info = DeRham.precision_information_auto(f; basis = basis)
     @test auto_info[3] == default_table
@@ -320,12 +316,9 @@ function test_user_relative_precision_bypasses_default_table()
 
     max_auto_info = DeRham.precision_information_max_auto_r_m(f, r_m; basis = basis)
     r_m_max = max.(auto_info[2], r_m)
-    calculated_max = DeRham.calculate_series_precision(p, 3, r_m_max)
-    expected_max = max.(default_table, calculated_max)
-    expected_max[expected_max .== 0] .= 1
+    user_max = DeRham.precision_information_user_r_m(f, r_m_max; basis = basis)
     @test max_auto_info[2] == r_m_max
-    @test max_auto_info[3] == expected_max
-    @test all(max_auto_info[3] .>= calculated_max)
+    @test max_auto_info[3] == max.(default_table, user_max[3])
 end
 
 function test_explicit_precision_information()
@@ -431,10 +424,24 @@ function test_max_auto_precision_without_default_table()
     auto_info = DeRham.precision_information_auto(f; basis = basis)
     user_r = zeros(Int, length(auto_info[2]))
     max_auto_info = DeRham.precision_information_max_auto_r_m(f, user_r; basis = basis)
-    expected = max.(DeRham.calculate_series_precision(p, 3, auto_info[2]), 1)
+    user_info = DeRham.precision_information_user_r_m(f, auto_info[2]; basis)
 
     @test max_auto_info[2] == auto_info[2]
-    @test max_auto_info[3] == expected
+    @test max_auto_info[3] == user_info[3] == auto_info[3]
+    @test max_auto_info[3][[1, 3]] == [1, 1]
+end
+
+function test_sharp_pole_denominators()
+    loss = DeRham._pole_denominator_loss
+    @test loss(2, 1, typemax(Int)) == 0
+    @test loss(3, 3, 1) == loss(3, 3, 3) == 0
+    @test loss(3, 2, 6) == loss(3, 2, 7) == 1
+    @test loss(2, 2, 4) == 1
+    @test loss(2, 2, 5) == 2
+    @test loss(5, 3, 15) == loss(5, 3, 16) == 2
+    largest = typemax(Int)
+    @test loss(2, largest, largest) == largest - 1 - count_ones(largest - 1)
+    @test_throws ArgumentError loss(3, 2, 0)
 end
 
 """
