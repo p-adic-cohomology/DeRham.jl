@@ -23,7 +23,7 @@ tags = []
 runtime = 0.747
 example = "g2_d5_a"
 p = 7
-parameters = { algorithm = "depthfirst", relative_precision = [2, 2], series_precision = [3, 2], algorithm_precision = 4 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 2] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g2_p11"
@@ -32,7 +32,7 @@ tags = []
 runtime = 40.155
 example = "g2_d5_b"
 p = 11
-parameters = { algorithm = "depthfirst", relative_precision = [1, 2], series_precision = [2, 2], algorithm_precision = 3 }
+parameters = { algorithm = "depthfirst", relative_precision = [1, 2] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g3_p3"
@@ -50,7 +50,7 @@ tags = []
 runtime = 0.722
 example = "g3_d8_a"
 p = 13
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3], series_precision = [3, 3], algorithm_precision = 5 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g4_p7"
@@ -59,7 +59,7 @@ tags = []
 runtime = 0.963
 example = "g4_d10_a"
 p = 7
-parameters = { algorithm = "depthfirst", relative_precision = [3, 3], series_precision = [3, 3], algorithm_precision = 5 }
+parameters = { algorithm = "depthfirst", relative_precision = [3, 3] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g4_p13"
@@ -68,7 +68,7 @@ tags = []
 runtime = 0.886
 example = "g4_d10_b"
 p = 13
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3], series_precision = [3, 3], algorithm_precision = 5 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g1_p53"
@@ -77,7 +77,7 @@ tags = []
 runtime = 1.093
 example = "g1_d3_a"
 p = 53
-parameters = { algorithm = "depthfirst", relative_precision = [1, 1], series_precision = [2, 1], algorithm_precision = 2 }
+parameters = { algorithm = "depthfirst", relative_precision = [1, 1] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g2_p97"
@@ -86,7 +86,7 @@ tags = []
 runtime = 0.799
 example = "g2_d5_a"
 p = 97
-parameters = { algorithm = "depthfirst", relative_precision = [1, 2], series_precision = [2, 2], algorithm_precision = 3 }
+parameters = { algorithm = "depthfirst", relative_precision = [1, 2] }
 
 [[test]]
 name = "double_cover_hyperelliptic_g5_p5"
@@ -95,4 +95,4 @@ tags = []
 runtime = 0.806
 example = "p5_d11_001"
 p = 5
-parameters = { algorithm = "depthfirst", relative_precision = [4, 4], series_precision = [4, 3], algorithm_precision = 8 }
+parameters = { algorithm = "depthfirst", relative_precision = [4, 4] }
