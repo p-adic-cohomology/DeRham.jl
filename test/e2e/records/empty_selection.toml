@@ -60,3 +60,12 @@ runtime = 0.910
 example = "akr_nonfermat_plane_quartic_cutoff"
 p = 7
 parameters = { S = [], algorithm = "supportcone", changef = false }
+
+[[test]]
+name = "empty_s_supportcone_plane_quartic_p7_h8"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 2.096
+example = "akr_nonfermat_plane_quartic_cutoff"
+p = 7
+parameters = { S = [], algorithm = "supportcone", changef = false, dense_reduction = "akr_levelbylevel", handoff_pole_order = 8, handoff_source_order = 28 }
