@@ -373,3 +373,10 @@ The SupportCone empty-selection declarations use post-priming
 `e72d9c913f60893ce543c9732b57ff173633449a`.
 `--name=empty_s_supportcone_fermat_cubic_p7` measured the cubic after the
 quartic primer on tree `7847a4f86d688aa45d8526e983f871a7467a7f55`.
+
+The sparse quartic, Fermat cubic surface, and pole-order-eight handoff
+declarations use catalogue `actual_runtime` on source `73df0af` with stock
+Julia 1.13.2 on the shared host. The run used the fixed priming set, which
+includes the cubic surface, and then ran the two quartic cases. The explicit
+handoff uses the stored quartic reference, independently verified by counting
+11, 83, and 296 points over F7, F49, and F343, respectively.
