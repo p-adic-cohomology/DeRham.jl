@@ -20,8 +20,9 @@ const PRIMITIVE_DIMENSION = 21
 function validate_parameters(name::AbstractString, params::AbstractDict)
     Common.validate_common_parameters(name, params)
     algorithm = get(params, "algorithm", nothing)
-    algorithm in SUPPORTED_ALGORITHMS || error(
-        "execution record $(repr(name)): algorithm must be one of $(SUPPORTED_ALGORITHMS)",
+    empty_selection = algorithm == "depthfirst" && get(params, "S", nothing) == []
+    (algorithm in SUPPORTED_ALGORITHMS || empty_selection) || error(
+        "execution record $(repr(name)): algorithm must be one of $(SUPPORTED_ALGORITHMS) or depthfirst with S=[]",
     )
     get(params, "relative_precision", nothing) == REFERENCE_RELATIVE_PRECISION || error(
         "execution record $(repr(name)): relative_precision must be $(REFERENCE_RELATIVE_PRECISION)",

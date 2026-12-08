@@ -120,10 +120,11 @@ in the record and in the reference computation. Generate the reference with
 `DeRham.frobenius_matrix_with_precision(F, 1; algorithm = :default, changef = false, termorder = :invlex)`
 and the same remaining computation options as the record. Omit
 `dense_reduction`, `handoff_pole_order`, and the catalogue-only
-`handoff_source_order` from the reference. Lift and store each row in the
-returned order. The record accepts `akr`, `akr_naive`, or `akr_levelbylevel`
-as the algorithm. The executor fixes the basis order, precision request and
-return type. For a column whose basis vector has pole order `m`, the
+`handoff_source_order` from the reference. Use the default `S` in the reference
+for an empty-selection record. Lift and store each row in the returned order.
+The record accepts `akr`, `akr_naive`, `akr_levelbylevel`, and `depthfirst` with
+`S=[]`. The executor fixes the basis order, precision request and return type.
+For a column whose basis vector has pole order `m`, the
 comparison uses modulus `p^(4 - m)` from requested relative precision 1.
 Leave `algorithm_precision`, `series_precision`, and `givefrobmat` unset for
 these records.
@@ -140,7 +141,10 @@ hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
 terminal pole order and the maximum generated Frobenius source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
 An explicit dense method must agree with the AKR preset.
-A controlled policy with a dense method requires an explicit handoff order.
+A controlled policy with an explicitly chosen dense method requires an
+explicit handoff order. For projective hypersurfaces with `S=[]`, the default,
+DepthFirst, PChunk, and VarByVar policies choose the level-by-level method
+and hand off at pole order `n+1` when both options are omitted.
 Every explicit handoff also supplies `handoff_source_order`, the maximum
 Frobenius source pole order at the executor's series precision. Catalogue
 validation checks that the handoff lies between the terminal and declared
@@ -253,6 +257,9 @@ controlled reduction, intermediate controlled-to-dense reduction, and
 dense-only reduction at the maximum. It derives the route from the record's
 orders. The executor verifies the bound at its effective precision during the
 timed run. `S` does not split configurations.
+For a projective record with `S=[]` and a controlled policy, omitting both
+handoff options uses the level-by-level method and the intermediate route in
+the priming key. The `empty_selection` tag selects the corresponding regressions.
 
 When adding a record, check whether it creates a configuration that needs
 priming. Add the shortest suitable existing record for that configuration to
@@ -336,3 +343,16 @@ measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
 and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
+
+The empty-selection curve declarations use post-priming `actual_runtime`
+from the stock `--tag=empty_selection` run on source tree
+`e5329f0dd413821caa3dd1cc52c5869dfbe72ee5`. The K3 declaration uses the same
+record's checked execution after its isolated primer in the shared-image
+session on that tree. Both measurements used Julia 1.13.2 on the shared host.
+Bead `dr-vnezy` records the commands and timings.
+
+The VarByVar empty-selection cubic declaration uses the harness's
+post-priming `actual_runtime` from stock Julia 1.13.2 on the shared host.
+The same record ran once as an isolated primer before the measured run on
+source tree `e0699d5b88b63ee697f99c9dd542b25fe8527b70`. Bead `dr-rkgrn.2`
+records the command and timings.

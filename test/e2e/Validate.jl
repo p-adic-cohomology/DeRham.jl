@@ -36,6 +36,18 @@ function _canonical_priming_option(key::String, value)
     return value
 end
 
+function _uses_implicit_empty_selection_handoff(parameters, example)
+    selection = get(parameters, "S", nothing)
+    model = get(example.variety, "model", nothing)
+    algorithm = get(parameters, "algorithm", "default")
+    return get(parameters, "dense_reduction", nothing) === nothing &&
+           !haskey(parameters, "handoff_pole_order") &&
+           selection isa AbstractVector &&
+           model isa AbstractDict &&
+           get(model, "kind", nothing) in ("plane_curve", "projective_hypersurface") &&
+           DeRham._empty_selection_controlled(selection, Symbol(algorithm))
+end
+
 function _priming_handoff_route(record, example)
     parameters = record.parameters
     handoff_order = get(parameters, "handoff_pole_order", nothing)
@@ -78,9 +90,13 @@ function priming_configuration_key(record::ExecutionRecord, example::ExampleCase
             get(parameters, key, default),
         ) for (key, default) in PRIMING_CODE_PATH_DEFAULTS
     )
-    route = _priming_handoff_route(record, example)
+    implicit_handoff = _uses_implicit_empty_selection_handoff(parameters, example)
+    route =
+        implicit_handoff ? :controlled_to_dense : _priming_handoff_route(record, example)
     dense_option = get(parameters, "dense_reduction", nothing)
-    dense_method = if dense_option === nothing
+    dense_method = if implicit_handoff
+        DeRham._EMPTY_SELECTION_DENSE_METHOD
+    elseif dense_option === nothing
         DeRham._akr_preset_dense_method(Symbol(get(parameters, "algorithm", "default")))
     else
         DeRham._normalize_dense_reduction_method(Symbol(dense_option))
