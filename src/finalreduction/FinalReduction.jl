@@ -357,14 +357,8 @@ function _frobenius_column_scale_exponents(fe::ZetaFrontend, p, N_m, Basis)
         if N == 0
             push!(scale_exponents, 0)
         else
-            pole_order = BigInt(frobenius_term_pole_order(fe, e, N - 1))
-            if fe isa ProjectiveHypersurface && pole_order - 1 <= typemax(Int)
-                factorial_valuation = _ibm_vp_factorial(Int(pole_order - 1), p)
-            else
-                prescale = reduction_prescale(fe, pole_order)
-                factorial_valuation = valuation(prescale, p)
-            end
-            push!(scale_exponents, weight(fe) - factorial_valuation)
+            pole_order = frobenius_term_pole_order(fe, e, N - 1)
+            push!(scale_exponents, _frobenius_column_scale_exponent(fe, p, pole_order))
         end
     end
     scale_exponents

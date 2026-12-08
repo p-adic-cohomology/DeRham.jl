@@ -71,14 +71,14 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 [[test]]
 name = "baseline__dim_2_deg_5_fermat_2"
 type = "zeta_coefficients"
-runtime = 150.0
+runtime = 624.640
 example = "dim_2_deg_5_fermat_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_5_many_1"
 type = "zeta_coefficients"
-runtime = 150.0
+runtime = 1884.736
 example = "dim_2_deg_5_many_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -99,7 +99,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 [[test]]
 name = "baseline__vanishing_4"
 type = "zeta_coefficients"
-runtime = 150.0
+runtime = 4100.501
 example = "vanishing_4"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 

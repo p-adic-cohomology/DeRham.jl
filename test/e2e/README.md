@@ -158,8 +158,10 @@ The common option parser also accepts
 `relative_precision`, `series_precision`, and `algorithm_precision`;
 `relative_precision` and `series_precision` take an integer or an array of
 integers, while `algorithm_precision` takes an integer. For a double-cover
-zeta record, `series_precision` and `algorithm_precision` are required;
-`relative_precision` defaults to the existing Weil-bound formula.
+zeta record in the automatic domain ($p > 2n+1$ and unit branch degree over
+the prime field), omit both `series_precision` and `algorithm_precision` to
+exercise the automatic choice. Explicit records supply both values.
+`relative_precision` defaults to the Weil-bound formula.
 For a projective `zeta_coefficients` record with `akr`, `akr_naive`, or
 `akr_levelbylevel`, a positive `algorithm_precision` overrides working precision and
 the executor computes the relative and series precisions automatically.
@@ -343,6 +345,14 @@ measurement used source tree `eee9d8349ac83a302399637f693210661185e986`
 and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
+
+The pole-bound update in dr-btg9j.4 measured 89 affected CPU records with
+Julia 1.13.2 on source `a6cdf074327ca2d7330b447e6ddb70394d1b76bc`. The fixed
+priming set took 176.091 seconds. The affected records use the harness's
+post-priming `actual_runtime`, including a separate warm measurement of the
+three affected priming records. The longest wall times include periods of
+shared-host contention. The affected CUDA record requires a CUDA-capable host
+for a new measurement.
 
 The empty-selection curve declarations use post-priming `actual_runtime`
 from the stock `--tag=empty_selection` run on source tree

@@ -2,88 +2,88 @@
 name = "double_cover_P2_sextic_dense_p11"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 12.252
+runtime = 8.192
 example = "p11_dc_sextic_dense_001"
 p = 11
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [4, 4, 3], algorithm_precision = 6 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_sparse_p11"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 23.099
+runtime = 1.654
 example = "p11_dc_sextic_sparse_fk_001"
 p = 11
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [6, 6, 5], algorithm_precision = 12 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_dense_p13"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 23.792
+runtime = 5.922
 example = "p13_dc_sextic_dense_001"
 p = 13
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [4, 4, 3], algorithm_precision = 6 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_sparse_p13"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 45.88
+runtime = 2.504
 example = "p13_dc_sextic_sparse_fk_001"
 p = 13
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [6, 6, 5], algorithm_precision = 12 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_dense_p17"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 26.132
+runtime = 8.695
 example = "p17_dc_sextic_dense_001"
 p = 17
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [4, 4, 3], algorithm_precision = 6 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_sparse_p17"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 56.465
+runtime = 4.761
 example = "p17_dc_sextic_sparse_fk_001"
 p = 17
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [6, 6, 5], algorithm_precision = 12 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_dense_p19"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 28.436
+runtime = 9.851
 example = "p19_dc_sextic_dense_001"
 p = 19
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [4, 4, 3], algorithm_precision = 6 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_sparse_p19"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 54.059
+runtime = 3.590
 example = "p19_dc_sextic_sparse_fk_001"
 p = 19
-parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], series_precision = [6, 6, 5], algorithm_precision = 12 }
+parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_dense_p23"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 62.371
+runtime = 4.235
 example = "p23_dc_sextic_dense_001"
 p = 23
-parameters = { algorithm = "depthfirst", relative_precision = [1, 2, 3], series_precision = [6, 6, 5], algorithm_precision = 12 }
+parameters = { algorithm = "depthfirst", relative_precision = [1, 2, 3] }
 
 [[test]]
 name = "double_cover_P2_sextic_sparse_p23"
 type = "zeta_coefficients"
 tags = ["sextic_k3"]
-runtime = 103.126
+runtime = 1.813
 example = "p23_dc_sextic_sparse_fk_001"
 p = 23
-parameters = { algorithm = "depthfirst", relative_precision = [1, 2, 3], series_precision = [6, 6, 5], algorithm_precision = 12 }
+parameters = { algorithm = "depthfirst", relative_precision = [1, 2, 3] }
