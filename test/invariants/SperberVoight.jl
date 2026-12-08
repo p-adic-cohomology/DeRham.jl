@@ -3,6 +3,22 @@
     @test units == Dict(0 => 1, 2 => 2, 3 => 2, 10 => 7, 29 => 31)
 end
 
+@testset "Sperber–Voight free splitting carries and collisions" begin
+    p = 3
+    modulus = big(81)
+    support = [(2, 2), (1, 3), (0, 4)]
+    splitting = DeRham._sperber_voight_splitting_table(p, 4, modulus)
+    weighted = repeat(splitting, 1, length(support))
+    partial = DeRham._sperber_voight_free_splitting(
+        support,
+        eachindex(support),
+        weighted,
+        p,
+        modulus,
+    )
+    @test partial[4+1][(4, 12)] == 54
+end
+
 @testset "Sperber–Voight projective Cartier" begin
     @test Base.ispublic(DeRham, :sperber_voight_frobenius_matrix)
     @test !Base.isexported(DeRham, :sperber_voight_frobenius_matrix)
@@ -47,6 +63,16 @@ end
     )
 
     _, (u, v, w) = polynomial_ring(GF(5), ["u", "v", "w"])
+    @testset "Positive cutoff column coordinates" begin
+        truncated = DeRham.sperber_voight_frobenius_matrix(
+            u^3 + v^3 + w^3;
+            algorithm_precision = 4,
+            series_precision = 1,
+        )
+        @test truncated.basis == [(1, 1, 1), (2, 2, 2)]
+        @test modulus(base_ring(truncated.matrix)) == 625
+        @test [lift(ZZ, truncated.matrix[i, j]) for i = 1:2, j = 1:2] == [0 620; 0 0]
+    end
     lifted = DeRham._sperber_voight_lift(u^3 + v^3 + 2w^3, 5, 3)
     @test lift(ZZ, coeff(lifted, [0, 0, 3])) == 57
     conic = DeRham.sperber_voight_frobenius_matrix(u^2 + v^2 + w^2; algorithm_precision = 2)

@@ -33,3 +33,12 @@ runtime = 0.003
 example = "dim_3_deg_3_fermat_2"
 p = 7
 parameters = { algorithm = "sperber_voight", algorithm_precision = 5 }
+
+[[test]]
+name = "sperber_voight_fermat_cubic_surface_p13"
+type = "sperber_voight_frobenius"
+tags = ["sperber_voight"]
+runtime = 0.001
+example = "dim_2_deg_3_fermat_1"
+p = 13
+parameters = { algorithm = "sperber_voight", algorithm_precision = 6 }

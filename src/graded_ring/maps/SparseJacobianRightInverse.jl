@@ -4,6 +4,11 @@ struct _SparseJacobianRightInverse{N}
     relations::Dict{NTuple{N,Int},Vector{Tuple{Int,NTuple{N,Int},BigInt}}}
 end
 
+struct _SparseJacobianRelation{N}
+    basis_terms::Vector{Tuple{Int,BigInt}}
+    cofactors::Vector{Tuple{Int,NTuple{N,Int},BigInt}}
+end
+
 function _sparse_jacobian_relation_axpy!(
     row,
     row_index,
@@ -115,6 +120,40 @@ function _sparse_jacobian_cofactors(row, generators, ::Val{N}) where {N}
         end
     end
     return cofactors
+end
+
+"""
+Return the ordered monomial complement for the given degrees and express each
+monomial in terms of that complement and the Jacobian generators.
+"""
+function _sparse_jacobian_complements(f, p, modulus, degrees, dimension::Val{N}) where {N}
+    basis = NTuple{N,Int}[]
+    relations = Dict{NTuple{N,Int},_SparseJacobianRelation{N}}()
+    for degree in degrees
+        (; monomials, generators, rows, pivots) =
+            _sparse_jacobian_elimination(f, p, modulus, degree, dimension, Val(false))
+        positions = zeros(Int, length(monomials))
+        for (j, monomial) in enumerate(monomials)
+            iszero(pivots[j]) || continue
+            push!(basis, monomial)
+            positions[j] = length(basis)
+            relations[monomial] = _SparseJacobianRelation(
+                [(positions[j], big(1))],
+                Tuple{Int,NTuple{N,Int},BigInt}[],
+            )
+        end
+        for (j, monomial) in enumerate(monomials)
+            iszero(pivots[j]) && continue
+            row = rows[pivots[j]]
+            basis_terms = [
+                (positions[i], mod(-value, modulus)) for
+                (i, value) in row if i > 0 && i != j
+            ]
+            cofactors = _sparse_jacobian_cofactors(row, generators, dimension)
+            relations[monomial] = _SparseJacobianRelation(basis_terms, cofactors)
+        end
+    end
+    return (; basis, relations)
 end
 
 """

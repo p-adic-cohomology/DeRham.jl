@@ -1,13 +1,8 @@
-struct _SperberVoightRelation{N}
-    basis_terms::Vector{Tuple{Int,BigInt}}
-    cofactors::Vector{Tuple{Int,NTuple{N,Int},BigInt}}
-end
-
 struct _SperberVoightReduction{N} <: AbstractDenseReduction
     degree::Int
     cutoff_inverse::_SparseJacobianRightInverse{N}
     basis::Vector{NTuple{N,Int}}
-    low_relations::Dict{NTuple{N,Int},_SperberVoightRelation{N}}
+    low_relations::Dict{NTuple{N,Int},_SparseJacobianRelation{N}}
 end
 
 """
@@ -20,38 +15,10 @@ function _sperber_voight_reduction(f, p, digits, dimension::Val{N}) where {N}
     inverse === nothing &&
         throw(ArgumentError("the hypersurface is geometrically singular"))
     d = total_degree(f)
-    basis = NTuple{N,Int}[]
-    relations = Dict{NTuple{N,Int},_SperberVoightRelation{N}}()
-    for degree = mod(-N, d):d:(inverse.cutoff-1)
-        (; monomials, generators, rows, pivots) = _sparse_jacobian_elimination(
-            f,
-            p,
-            inverse.modulus,
-            degree,
-            dimension,
-            Val(false),
-        )
-        positions = zeros(Int, length(monomials))
-        for (j, monomial) in enumerate(monomials)
-            iszero(pivots[j]) || continue
-            push!(basis, ntuple(i -> monomial[i] + 1, dimension))
-            positions[j] = length(basis)
-            relations[monomial] = _SperberVoightRelation(
-                [(positions[j], big(1))],
-                Tuple{Int,NTuple{N,Int},BigInt}[],
-            )
-        end
-        for (j, monomial) in enumerate(monomials)
-            iszero(pivots[j]) && continue
-            row = rows[pivots[j]]
-            basis_terms = [
-                (positions[i], mod(-value, inverse.modulus)) for
-                (i, value) in row if i > 0 && i != j
-            ]
-            cofactors = _sparse_jacobian_cofactors(row, generators, dimension)
-            relations[monomial] = _SperberVoightRelation(basis_terms, cofactors)
-        end
-    end
+    degrees = mod(-N, d):d:(inverse.cutoff-1)
+    (; basis, relations) =
+        _sparse_jacobian_complements(f, p, inverse.modulus, degrees, dimension)
+    map!(monomial -> ntuple(i -> monomial[i] + 1, dimension), basis, basis)
     return _SperberVoightReduction(d, inverse, basis, relations)
 end
 
