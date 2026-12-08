@@ -573,7 +573,6 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
               E2E.priming_configuration_key(explicit_defaults, example)
         @test E2E.priming_configuration_key(primed, example) !=
               E2E.priming_configuration_key(uncovered, example)
-
         for (option, value) in (
             "algorithm" => "pchunk",
             "dense_reduction" => "akr_levelbylevel",
@@ -685,6 +684,23 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             merge(dense_parameters, Dict("handoff_pole_order" => 3));
             example = dense_example.id,
         )
+        empty_selection = record(
+            "empty_selection",
+            0.1,
+            Dict{String,Any}("algorithm" => "depthfirst", "S" => []);
+            example = dense_example.id,
+        )
+        level_handoff = record(
+            "level_handoff",
+            0.1,
+            merge(
+                controlled_handoff.parameters,
+                Dict("dense_reduction" => "akr_levelbylevel"),
+            );
+            example = dense_example.id,
+        )
+        @test E2E.priming_configuration_key(empty_selection, dense_example) ==
+              E2E.priming_configuration_key(level_handoff, dense_example)
         dense_only = record(
             "dense_only",
             0.1,
@@ -945,6 +961,10 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         base_parameters = Dict("algorithm" => "akr", "relative_precision" => 1)
         parameters = merge(base_parameters, Dict("changef" => false))
         @test exec.validate_parameters("matrix", parameters) === nothing
+        controlled = merge(parameters, Dict("algorithm" => "depthfirst"))
+        @test_throws r"depthfirst with S=" exec.validate_parameters("matrix", controlled)
+        @test exec.validate_parameters("matrix", merge(controlled, Dict("S" => []))) ===
+              nothing
         @test exec.validate_parameters(
             "matrix",
             merge(parameters, Dict("termorder" => "invlex")),

@@ -4,7 +4,7 @@
     P = DeRham.HypersurfaceQuotient(2, 3)
 
     for (S, expected_algorithm) in
-        (([0], :depthfirst), ([2], :varbyvar), ([0, 1, 2], :depthfirst))
+        (([], :depthfirst), ([0], :depthfirst), ([2], :varbyvar), ([0, 1, 2], :depthfirst))
         algorithm, selected_S, selected_variable =
             DeRham._default_reduction_selection(cubic, P, S)
         @test algorithm == expected_algorithm
@@ -67,6 +67,11 @@
           (:varbyvar, [2], nothing, [2])
     @test DeRham.varbyvar_reduction_setup(hypersurface, [0]) ==
           (:depthfirst, [0], nothing, [2])
+    empty_varbyvar = DeRham.reduction_setup(hypersurface, [], :varbyvar)
+    @test empty_varbyvar.policy === :varbyvar
+    @test isempty(empty_varbyvar.S)
+    @test empty_varbyvar.handoff_pole_order == 3
+    @test empty_varbyvar.dense_reduction === :akr_levelbylevel
 
     Rdc, (s, t) = polynomial_ring(GF(5), ["s", "t"])
     double_cover = DeRham.DoubleCover(s^4 + t^4)

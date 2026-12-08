@@ -98,7 +98,10 @@ defining model fails its smoothness check.
 Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
   sentinel expands to all indices `0:n`, where `n` is the dimension of the
-  ambient projective space.
+  ambient projective space. On a projective hypersurface, `S=[]` with a
+  controlled DepthFirst, PChunk, or VarByVar policy uses the
+  [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
+  nondegenerate models.
 - `verbose=0`: controls diagnostic output; zero prints nothing and larger
   values print progressively more detail.
 - `changef=true`: if the input is not an S-smooth model, allows the algorithm
@@ -268,9 +271,7 @@ function zeta_coefficients(
     if handoff_pole_order === nothing
         S = _resolve_controlled_selection(S, n, d)
         configuration = reduction_setup(fe, S, algorithm; reduction_options...)
-        basis_S = configuration.S
-        handoff_order = nothing
-        cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
+        handoff_order = configuration.handoff_pole_order
     else
         _, handoff_order = _resolve_dense_reduction_options(
             fe,
@@ -286,6 +287,8 @@ function zeta_coefficients(
     (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
 
     if handoff_order === nothing
+        basis_S = configuration.S
+        cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
         basis, Basis =
             get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
     else
@@ -327,7 +330,7 @@ function zeta_coefficients(
             calculate_precision_information(fe, Basis, verbose; relative_precision)
     end
 
-    if handoff_order !== nothing
+    if handoff_pole_order !== nothing
         max_source_order_bound = _maximum_frobenius_source_order(fe, Basis, N_m, P)
         handoff_order <= max_source_order_bound || throw(
             ArgumentError("handoff_pole_order exceeds the Frobenius source pole order"),
@@ -343,16 +346,16 @@ function zeta_coefficients(
         dense_only = handoff_order == max_source_order_bound
         dense_only || (S = _resolve_controlled_selection(S, n, d))
         configuration = reduction_setup(fe, S, algorithm; reduction_options..., dense_only)
-        if !dense_only
-            controlled_reduction_cache(
-                n,
-                d,
-                configuration.S,
-                basis_params,
-                P;
-                basis_cache = cache,
-            )
-        end
+    end
+    if handoff_order !== nothing && configuration.policy !== :dense_handoff
+        controlled_reduction_cache(
+            n,
+            d,
+            configuration.S,
+            basis_params,
+            P;
+            basis_cache = cache,
+        )
     end
 
     algorithm = configuration.policy

@@ -25,7 +25,7 @@ end
 function PChunkPolicy(degree::Integer, S, maximum_chunk::Integer)
     maximum_chunk >= 1 || throw(ArgumentError("pchunk size must be positive"))
     bounded_maximum_chunk = min(maximum_chunk, typemax(Int))
-    return PChunkPolicy(Int(degree), Int.(collect(S)), Int(bounded_maximum_chunk))
+    return PChunkPolicy(Int(degree), collect(Int, S), Int(bounded_maximum_chunk))
 end
 
 function _pchunk_chunk_length(u, direction, maximum)
