@@ -143,8 +143,8 @@ It requires a dense method, which an AKR preset can select implicitly.
 An explicit dense method must agree with the AKR preset.
 A controlled policy with an explicitly chosen dense method requires an
 explicit handoff order. For projective hypersurfaces with `S=[]`, the default,
-DepthFirst, PChunk, and VarByVar policies choose the level-by-level method
-and hand off at pole order `n+1` when both options are omitted.
+DepthFirst, PChunk, VarByVar, and SupportCone policies choose the level-by-level
+method and hand off at pole order `n+1` when both options are omitted.
 Every explicit handoff also supplies `handoff_source_order`, the maximum
 Frobenius source pole order at the executor's series precision. Catalogue
 validation checks that the handoff lies between the terminal and declared
@@ -366,3 +366,10 @@ post-priming `actual_runtime` from stock Julia 1.13.2 on the shared host.
 The same record ran once as an isolated primer before the measured run on
 source tree `e0699d5b88b63ee697f99c9dd542b25fe8527b70`. Bead `dr-rkgrn.2`
 records the command and timings.
+
+The SupportCone empty-selection declarations use post-priming
+`actual_runtime` from stock Julia 1.13.2 on the shared host.
+`--tag=empty_selection` measured the quartic after the cubic primer on tree
+`e72d9c913f60893ce543c9732b57ff173633449a`.
+`--name=empty_s_supportcone_fermat_cubic_p7` measured the cubic after the
+quartic primer on tree `7847a4f86d688aa45d8526e983f871a7467a7f55`.

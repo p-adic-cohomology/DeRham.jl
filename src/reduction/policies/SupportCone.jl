@@ -292,6 +292,8 @@ polynomial's support, with depth-first fallback for keys without a support plan.
 Support vectors are sorted lexicographically, and the bounded candidate
 subcones are tried in lexicographic support-index order; overlapping subcones
 are not triangulated.
+The engine's terminal order bounds both planned and fallback chunks. For an
+empty selection, this bound is the dense handoff order.
 """
 struct SupportConePolicy{N} <: AbstractReductionPolicy
     planner::SupportConePlanner{N}
@@ -301,7 +303,7 @@ end
 
 function SupportConePolicy(planner::SupportConePlanner{N}, degree::Integer, S) where {N}
     degree >= 0 || throw(ArgumentError("the reduction degree must be nonnegative"))
-    return SupportConePolicy{N}(planner, Int(degree), Int.(collect(S)))
+    return SupportConePolicy{N}(planner, Int(degree), collect(Int, S))
 end
 
 function _supportcone_planner(f)

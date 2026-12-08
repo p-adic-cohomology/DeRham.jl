@@ -177,3 +177,53 @@ end
     )
     @test all(event -> event.operation != :fallback, invalid_fallback_engine.events)
 end
+
+@testset "SupportCone chunks at the empty-selection handoff" begin
+    geometry = DeRham.ReductionEngineGeometry(4, 3)
+    planner = DeRham.SupportConePlanner([(4, 0, 0), (0, 4, 0), (0, 0, 4)])
+    key = DeRham.ReductionChainKey((4, 4, 4), 5)
+    inputs = [(key.order, [(key = (collect(key.u), key.order), terms = [])])]
+    empty_directions = supportcone_test_directions(4, Int[])
+    selected_directions = supportcone_test_directions(4, [2])
+
+    for (selection, directions) in (([], empty_directions), ([2], selected_directions))
+        policy = DeRham.SupportConePolicy(planner, 4, selection)
+        engine = DeRham.AccountingReductionEngine(geometry, directions)
+        terminal_keys = DeRham.ReductionChainKey[]
+        DeRham.run_reduction_policy!(
+            policy,
+            engine,
+            inputs,
+            directions,
+            key -> push!(terminal_keys, key),
+        )
+
+        result = DeRham.accounting_result(engine)
+        @test only(terminal_keys).order == geometry.terminal_order
+        @test result.steps == key.order - geometry.terminal_order
+        @test all(engine.events) do event
+            event.operation != :reduce || event.key_after.order >= geometry.terminal_order
+        end
+        @test iszero(result.fallback_keys) == isempty(selection)
+        @test iszero(result.fallback_steps) == isempty(selection)
+    end
+
+    plan = DeRham._supportcone_plan(planner, key, geometry.terminal_order, empty_directions)
+    repeated_key = DeRham.ReductionChainKey(collect(key.u), key.order)
+    repeated_plan = DeRham._supportcone_plan(
+        planner,
+        repeated_key,
+        geometry.terminal_order,
+        empty_directions,
+    )
+    @test plan.subcone == repeated_plan.subcone
+    @test [(chunk.direction, chunk.steps) for chunk in plan.chunks] ==
+          [(chunk.direction, chunk.steps) for chunk in repeated_plan.chunks] ==
+          [((0, 4, 0), 1), ((4, 0, 0), 1)]
+    @test DeRham._supportcone_plan(
+        planner,
+        key,
+        geometry.terminal_order,
+        selected_directions,
+    ) === nothing
+end

@@ -142,7 +142,7 @@ end
 const _EMPTY_SELECTION_DENSE_METHOD = :akr_levelbylevel
 
 _empty_selection_controlled(S, algorithm) =
-    algorithm in (:default, :depthfirst, :pchunk, :varbyvar) && isempty(S)
+    algorithm in (:default, :depthfirst, :pchunk, :varbyvar, :supportcone) && isempty(S)
 
 function _minimum_controlled_handoff_order(fe, S, algorithm)
     order = terminal_pole_order(cohomology_quotient(fe))
