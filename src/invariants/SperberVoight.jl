@@ -1,5 +1,6 @@
 """
-    sperber_voight_frobenius_matrix(f; algorithm_precision, series_precision = nothing)
+    sperber_voight_frobenius_matrix(f; algorithm_precision, series_precision = nothing,
+                                   cartier_method = :auto)
 
 Compute the experimental projective Sperber–Voight Cartier matrix of a smooth
 homogeneous form over an odd prime field with characteristic prime to its
@@ -13,12 +14,19 @@ projective factor `P`.
 `series_precision` is the last retained output pole. Its default uses the
 linear splitting bound. A smaller explicit value computes the corresponding
 truncation and can omit terms visible at the working modulus.
+
+`cartier_method = :residue_classes` enumerates the support congruence classes
+and `:grouped` uses the grouped polynomial powers. The default `:auto` uses
+residue classes when the support matrix has at most one free residue index.
 """
 function sperber_voight_frobenius_matrix(
     f::MPolyRingElem;
     algorithm_precision::Integer,
     series_precision::Union{Nothing,Integer} = nothing,
+    cartier_method::Symbol = :auto,
 )
+    cartier_method in (:auto, :residue_classes, :grouped) ||
+        throw(ArgumentError("cartier_method must be :auto, :residue_classes, or :grouped"))
     K = base_ring(parent(f))
     K isa Oscar.FinField && Oscar.degree(K) == 1 ||
         throw(ArgumentError("expected a polynomial over a prime field"))
@@ -49,7 +57,7 @@ function sperber_voight_frobenius_matrix(
     rank = length(setup.basis)
     A = zero_matrix(base_ring(parent(lifted)), rank, rank)
     if rank > 0 && last >= cld(div(sum(first(setup.basis)), d), p)
-        _sperber_voight_columns!(A, f, lifted, p, digits, last, setup)
+        _sperber_voight_columns!(A, f, lifted, p, digits, last, setup, cartier_method)
     end
     return (; matrix = A, basis = setup.basis)
 end

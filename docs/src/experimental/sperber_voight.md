@@ -2,9 +2,12 @@
 
 `DeRham.sperber_voight_frobenius_matrix` computes the projective Dwork–Cartier
 operator for smooth hypersurfaces over odd prime fields with `p ∤ d` and
-`d ≥ 2`. The algorithm accepts arbitrary monomial support. Its grouped
-coefficient calculation expands ordinary powers of the defining polynomial,
-so the cost grows with the number of monomials in those powers.
+`d ≥ 2`. Both Cartier methods accept arbitrary monomial support.
+`cartier_method = :residue_classes` enumerates the solutions of a congruence
+on the support exponents. `cartier_method = :grouped` expands ordinary powers
+of the defining polynomial. The default `:auto` uses residue enumeration
+when the support matrix has at most one free residue index, giving at most
+`p` classes per basis vector, and uses grouped powers for denser supports.
 
 The caller supplies the working precision. The default output-pole cutoff
 uses the linear splitting bound. An explicit `series_precision` may request
@@ -54,6 +57,36 @@ and the four-variable derivation in the
 
 ## Splitting and precision
 
+### Residue classes
+
+Let `a_j x^u_j` be the monomials of the Teichmüller lift and let `S` have
+columns `u_j`. Write `c_e = [t^e] exp(t + t^p/p)`. A splitting term on input
+`W^h x^μ` survives Cartier if `S e + μ ≡ 0 (mod p)`. Because the support is
+homogeneous and `p ∤ d`, this congruence also gives `sum(e) + h ≡ 0 (mod p)`.
+A compatible right-hand side has `p^(s - rank(S mod p))` residue classes
+for a support of size `s`. For each representative `r` with entries in
+`0:p-1`, enumerate `e = r + p*q` with nonnegative `q` up to the last
+retained pole. The resulting pole is `K = k₀ + sum(q)`, where
+`k₀ = (h + sum(r)) ÷ p`, and the ordinary numerator exponent is
+`(S e + μ)/p - 1` coordinatewise. The coefficient is
+
+```math
+(-1)^K p^{k_0} \prod_j a_j^{e_j} \bigl(p^{q_j}c_{e_j}\bigr).
+```
+
+The splitting bound gives `v_p(c_e) + e/p ≥ 0`. Since the valuation is
+integral and `0 ≤ e/p - floor(e/p) < 1`, each `p^floor(e/p) c_e` is
+integral. To compute these values, set `v_e = v_p(e!)` and use
+`e c_e = c_(e-1) + c_(e-p)` with out-of-range terms set to zero.
+The recurrence for `p^v_e c_e` uses only powers of `p` and inverses of
+units. Legendre's formula gives `v_e - floor(e/p) = v_p(floor(e/p)!)`.
+For maximum splitting index `E`, computing the recurrence modulo
+`p^(M + v_p(floor(E/p)!))` allows this last power to be divided out exactly
+while retaining `M` digits. Thus the residue calculation uses the
+Teichmüller coefficients at the same working modulus as reduction.
+
+### Grouped powers
+
 Over the prime field, the Teichmüller coefficients satisfy `a^p = a`.
 Grouping the two exponentials in the splitting product and pulling the
 second through Cartier gives the coefficient at output pole `K`
@@ -69,6 +102,8 @@ adds guard digits from the largest factorial denominator loss, accumulates
 each complete output layer, and then divides out the guard power of `p`.
 The same Teichmüller lift supplies the reduction relations at the working
 modulus.
+
+### Output-pole cutoff
 
 [Sperber–Voight (1.4)](https://jvoight.github.io/articles/sparse-dwork-073025.pdf)
 bounds the valuation of an output coefficient at pole `K` from an input

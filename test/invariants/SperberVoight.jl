@@ -17,6 +17,20 @@ end
     @test result.basis == [(1, 1)]
     @test size(result.matrix) == (1, 1)
     @test lift(ZZ, result.matrix[1, 1]) == 24
+    for method in (:residue_classes, :grouped)
+        forced = DeRham.sperber_voight_frobenius_matrix(
+            f;
+            algorithm_precision = 3,
+            cartier_method = method,
+        )
+        @test forced.basis == result.basis
+        @test forced.matrix == result.matrix
+    end
+    @test_throws ArgumentError DeRham.sperber_voight_frobenius_matrix(
+        f;
+        algorithm_precision = 3,
+        cartier_method = :invalid,
+    )
     truncated = DeRham.sperber_voight_frobenius_matrix(
         f;
         algorithm_precision = 3,
@@ -56,4 +70,24 @@ end
         @test DeRham.dense_reduce(mixed_setup, mixed_layers, 2, :basis, (;)) ==
               [0, mod(-invmod(3, 5^3), 5^3)]
     end
+end
+
+@testset "Sperber–Voight residue classes with several mixed terms" begin
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    f = -x^3 - x*z^2 + y^2*z - z^3
+    residue = DeRham.sperber_voight_frobenius_matrix(
+        f;
+        algorithm_precision = 4,
+        cartier_method = :residue_classes,
+    )
+    grouped = DeRham.sperber_voight_frobenius_matrix(
+        f;
+        algorithm_precision = 4,
+        cartier_method = :grouped,
+    )
+    @test residue.basis == grouped.basis
+    @test residue.matrix == grouped.matrix
+    A = residue.matrix
+    @test lift(ZZ, -(A[1, 1] + A[2, 2])) == mod(-3*7, 7^4)
+    @test lift(ZZ, A[1, 1]*A[2, 2] - A[1, 2]*A[2, 1]) == 7^3
 end
