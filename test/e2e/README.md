@@ -138,6 +138,7 @@ two over an odd prime field of characteristic prime to the degree. Set
 `middle_factor_content = "primitive"`. In odd dimension, `"full"` is also
 accepted because the full and primitive middle factors coincide. The executor
 compares `det(1 - T*α)` with `Lpoly(p*T)` modulo `p^algorithm_precision`.
+Use `--tag=sperber_voight` to select these records together.
 
 The other `Lpoly`-derived record types share the DeRham computation options
 `S`, `verbose`, `changef`, `givefrobmat`,

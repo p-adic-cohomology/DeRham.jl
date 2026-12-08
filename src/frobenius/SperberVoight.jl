@@ -185,23 +185,31 @@ function _sperber_voight_splitting_table(p, limit, modulus)
 end
 
 """
-Row-reduce all systems `S*r = -μ mod p` together. Each column of `S` is a
-support exponent. The usual pole equation follows from homogeneity and
-`p ∤ degree(f)`. Rows below the support pivots detect incompatible inputs.
+Row-reduce the support exponent matrix `S` modulo `p`. Keep the row
+operations to solve for the pivot residues after the free indices are chosen.
+Rows below the support pivots detect incompatible inputs.
 """
-function _sperber_voight_support_system(field, support, basis, ::Val{N}) where {N}
+function _sperber_voight_support_system(field, support, ::Val{N}) where {N}
     s = length(support)
-    width = s + length(basis)
-    entries = [j <= s ? support[j][i] : -basis[j-s][i] for i = 1:N for j = 1:width]
+    width = s + N
+    entries = [j <= s ? support[j][i] : Int(i == j-s) for i = 1:N for j = 1:width]
     _, reduced = rref(matrix(field, N, width, entries))
-    equations = [Int(lift(ZZ, reduced[i, j])) for i = 1:N, j = 1:width]
     pivots = Int[]
     for i = 1:N
-        pivot = findfirst(!iszero, @view equations[i, 1:s])
+        pivot = findfirst(j -> !iszero(reduced[i, j]), 1:s)
         isnothing(pivot) && break
         push!(pivots, pivot)
     end
-    return (; equations, pivots, free = setdiff(1:s, pivots))
+    row_operations = [Int(lift(ZZ, reduced[i, s+j])) for i = 1:N, j = 1:N]
+    return (; row_operations, pivots, free = setdiff(1:s, pivots))
+end
+
+function _sperber_voight_residue_rhs(row_operations, row, exponent, p)
+    value = 0
+    for i in eachindex(exponent)
+        value = Int(mod(value - widen(row_operations[row, i])*exponent[i], p))
+    end
+    return value
 end
 
 function _sperber_voight_weighted_splitting(lifted, p, limit, modulus)
@@ -218,9 +226,51 @@ function _sperber_voight_weighted_splitting(lifted, p, limit, modulus)
     return weighted
 end
 
+"""
+Enumerate the free splitting indices, combining choices with the same total
+index `u` and support exponent sum before solving the pivot congruences.
+Each partial product at index `u` is normalized by `p^(u ÷ p)`.
+Multiplying two normalized coefficients therefore costs one extra factor
+of `p` precisely when their index residues carry.
+"""
+function _sperber_voight_free_splitting(
+    support::Vector{NTuple{N,Int}},
+    free,
+    weighted,
+    p,
+    modulus,
+) where {N}
+    limit = size(weighted, 1) - 1
+    partial = [Dict{NTuple{N,Int},BigInt}() for _ = 0:limit]
+    partial[1][ntuple(_ -> 0, Val(N))] = 1
+    for j in free
+        product = [Dict{NTuple{N,Int},BigInt}() for _ = 0:limit]
+        for e = 0:limit
+            coefficient = weighted[e+1, j]
+            iszero(coefficient) && continue
+            offset = ntuple(i -> e*support[j][i], Val(N))
+            for u = 0:(limit-e)
+                input = partial[u+1]
+                isempty(input) && continue
+                factor = rem(u, p) + rem(e, p) >= p ? p*coefficient : coefficient
+                output = product[u+e+1]
+                for (exponent, value) in input
+                    term = mod(value * factor, modulus)
+                    iszero(term) && continue
+                    key = ntuple(i -> exponent[i] + offset[i], Val(N))
+                    output[key] = mod(get(output, key, 0) + term, modulus)
+                end
+            end
+        end
+        partial = product
+    end
+    return partial
+end
+
 function _sperber_voight_accumulate_class!(
     layers,
     support,
+    pivots,
     residues,
     weighted,
     j,
@@ -230,20 +280,22 @@ function _sperber_voight_accumulate_class!(
     p,
     modulus,
 ) where {N}
-    if j > length(support)
+    if j > length(pivots)
         layer = layers[pole]
         coefficient = isodd(pole) ? -value : value
         layer[exponent] = mod(get(layer, exponent, 0) + coefficient, modulus)
         return
     end
+    pivot = pivots[j]
     for q = 0:(length(layers)-pole)
         index = residues[j] + p*q
-        next_value = mod(value * weighted[index+1, j], modulus)
+        next_value = mod(value * weighted[index+1, pivot], modulus)
         iszero(next_value) && continue
-        next_exponent = ntuple(i -> exponent[i] + q*support[j][i], Val(N))
+        next_exponent = ntuple(i -> exponent[i] + q*support[pivot][i], Val(N))
         _sperber_voight_accumulate_class!(
             layers,
             support,
+            pivots,
             residues,
             weighted,
             j + 1,
@@ -259,16 +311,17 @@ end
 
 """
 For each compatible residue vector `r`, the splitting indices are
-`e_j = r_j + p*q_j`. With `k₀ = (h + sum(r)) ÷ p`, the output pole is
-`K = k₀ + sum(q)`. The coefficient is `(-1)^K p^k₀` times the product of
-the weighted, integral splitting entries. Accumulate directly into ordinary
-numerator dictionaries at each `K`, including contributions with equal keys.
+`e_j = r_j + p*q_j`. Given total free index `u`, solve for the pivot
+residues and enumerate their lifts. The pole before lifting is
+`k₀ = (h + u + sum(r_pivot)) ÷ p`. The initial factor is `p^(k₀ - u ÷ p)`
+times the normalized free coefficient. Each pivot lift adds its quotient
+to the pole, and the sign at output pole `K` is `(-1)^K`.
 """
 function _sperber_voight_residue_column(
     support,
     system,
     weighted,
-    column,
+    free_splitting,
     mu::NTuple{N,Int},
     h,
     p,
@@ -277,39 +330,45 @@ function _sperber_voight_residue_column(
     modulus,
 ) where {N}
     layers = [Dict{NTuple{N,Int},BigInt}() for _ = 1:last]
-    (; equations, pivots, free) = system
-    s = length(support)
-    rhs = s + column
-    any(!iszero, @view equations[(length(pivots)+1):N, rhs]) && return layers
-    residues = zeros(Int, s)
-    for parameters in Iterators.product(fill(0:(p-1), length(free))...)
-        for (j, r) in zip(free, parameters)
-            residues[j] = r
+    (; row_operations, pivots) = system
+    rank = length(pivots)
+    for i = (rank+1):N
+        iszero(_sperber_voight_residue_rhs(row_operations, i, mu, p)) || return layers
+    end
+    residues = zeros(Int, rank)
+    prime = big(p)
+    for u = 0:(p*last-h), (free_exponent, free_coefficient) in free_splitting[u+1]
+        iszero(free_coefficient) && continue
+        partial_exponent = ntuple(i -> mu[i] + free_exponent[i], Val(N))
+        total_index = widen(h) + u
+        for i in eachindex(pivots)
+            residues[i] =
+                _sperber_voight_residue_rhs(row_operations, i, partial_exponent, p)
+            total_index += residues[i]
         end
-        for (i, j) in enumerate(pivots)
-            r = equations[i, rhs]
-            for k in free
-                r = Int(mod(r - widen(equations[i, k])*residues[k], p))
-            end
-            residues[j] = r
-        end
-        total_index = widen(h) + sum(widen, residues)
         total_index <= p*last || continue
         pole = Int(total_index ÷ p)
-        pole < digits || continue
+        carry = pole - u ÷ p
+        carry < digits || continue
+        value = mod(free_coefficient * prime^carry, modulus)
+        iszero(value) && continue
         exponent = ntuple(Val(N)) do i
-            a = mu[i] + sum(residues[j]*support[j][i] for j = 1:s)
+            a = partial_exponent[i]
+            for j in eachindex(pivots)
+                a += residues[j]*support[pivots[j]][i]
+            end
             return a ÷ p - 1
         end
         _sperber_voight_accumulate_class!(
             layers,
             support,
+            pivots,
             residues,
             weighted,
             1,
             exponent,
             pole,
-            big(p)^pole,
+            value,
             p,
             modulus,
         )
@@ -334,21 +393,22 @@ function _sperber_voight_columns!(
         return _sperber_voight_grouped_columns!(A, f, lifted, p, digits, last, setup)
     end
     support = NTuple{N,Int}[Tuple(exponent_vector(lifted, j)) for j = 1:length(lifted)]
-    system =
-        _sperber_voight_support_system(base_ring(parent(f)), support, setup.basis, Val(N))
+    system = _sperber_voight_support_system(base_ring(parent(f)), support, Val(N))
     if method === :auto && length(system.free) > 1
         return _sperber_voight_grouped_columns!(A, f, lifted, p, digits, last, setup)
     end
     first_pole = div(sum(first(setup.basis)), setup.degree)
     modulus = setup.cutoff_inverse.modulus
     weighted = _sperber_voight_weighted_splitting(lifted, p, p*last-first_pole, modulus)
+    free_splitting =
+        _sperber_voight_free_splitting(support, system.free, weighted, p, modulus)
     for (column, mu) in enumerate(setup.basis)
         h = div(sum(mu), setup.degree)
         residues = _sperber_voight_residue_column(
             support,
             system,
             weighted,
-            column,
+            free_splitting,
             mu,
             h,
             p,

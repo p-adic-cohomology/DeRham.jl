@@ -74,6 +74,15 @@ retained pole. The resulting pole is `K = k₀ + sum(q)`, where
 (-1)^K p^{k_0} \prod_j a_j^{e_j} \bigl(p^{q_j}c_{e_j}\bigr).
 ```
 
+The free splitting indices are shared across basis vectors. Their partial
+products with the same index sum `u` and exponent sum are combined before
+solving for the pivot residues. This is possible because those sums determine
+the contribution to both congruences. A partial product at index sum `u` is
+normalized by `p^floor(u/p)`. Multiplying two partial products supplies an
+extra factor of `p` when their index residues carry. The pivot congruence
+then fixes the remaining residues, and only their nonnegative lifts up to
+the retained pole contribute.
+
 The splitting bound gives `v_p(c_e) + e/p ≥ 0`. Since the valuation is
 integral and `0 ≤ e/p - floor(e/p) < 1`, each `p^floor(e/p) c_e` is
 integral. To compute these values, set `v_e = v_p(e!)` and use
