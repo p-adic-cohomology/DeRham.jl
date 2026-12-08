@@ -42,3 +42,21 @@ runtime = 17.224
 example = "dim2_deg_4_k3f3_1"
 p = 3
 parameters = { S = [], algorithm = "depthfirst", relative_precision = 1, changef = false, termorder = "invlex" }
+
+[[test]]
+name = "empty_s_supportcone_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 1.028
+example = "dim_1_deg_3_fermat_1"
+p = 7
+parameters = { S = [], algorithm = "supportcone", changef = false }
+
+[[test]]
+name = "empty_s_supportcone_plane_quartic_p7"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 0.910
+example = "akr_nonfermat_plane_quartic_cutoff"
+p = 7
+parameters = { S = [], algorithm = "supportcone", changef = false }

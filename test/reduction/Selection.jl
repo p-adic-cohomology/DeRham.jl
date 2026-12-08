@@ -84,8 +84,21 @@
     supportcone_setup = DeRham.reduction_setup(hypersurface, [0], :supportcone)
     @test supportcone_setup.policy == :supportcone
     @test supportcone_setup.S == [0]
+    @test supportcone_setup.handoff_pole_order === nothing
     @test supportcone_setup.lazy_Ruv
     @test :supportcone in supportcone_setup.allowed_policies
+    empty_supportcone = DeRham.reduction_setup(hypersurface, [], :supportcone)
+    @test empty_supportcone.policy === :supportcone
+    @test isempty(empty_supportcone.S)
+    @test empty_supportcone.handoff_pole_order == 3
+    @test empty_supportcone.dense_reduction === :akr_levelbylevel
+    @test_throws ArgumentError DeRham.reduction_setup(
+        hypersurface,
+        [],
+        :supportcone;
+        dense_reduction = :akr_levelbylevel,
+        handoff_pole_order = 2,
+    )
     @test_throws ArgumentError DeRham.reduction_setup(double_cover, [1], :supportcone)
     @test_throws ArgumentError DeRham.reduction_setup(
         hypersurface,
