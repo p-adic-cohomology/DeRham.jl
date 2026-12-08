@@ -379,3 +379,9 @@ post-priming `actual_runtime` from stock Julia 1.13.2 on the shared host.
 The same record ran once as an isolated primer before the measured run on
 source tree `e0699d5b88b63ee697f99c9dd542b25fe8527b70`. Bead `dr-rkgrn.2`
 records the command and timings.
+
+The Sperber–Voight runtime refresh uses Julia 1.13.2 and source `b8de73e`
+on the shared host. The boundary cubic and dense quartic declarations use
+post-priming `actual_runtime` from stock `--tag=sperber_voight`. The Fermat
+cubic and threefold are themselves primers, so their declarations use the
+harness's checked execution after their isolated priming set.
