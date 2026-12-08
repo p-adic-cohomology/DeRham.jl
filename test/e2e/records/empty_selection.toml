@@ -1,0 +1,44 @@
+[[test]]
+name = "empty_s_depthfirst_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 4.402
+example = "dim_1_deg_3_fermat_1"
+p = 7
+parameters = { S = [], algorithm = "depthfirst" }
+
+[[test]]
+name = "empty_s_varbyvar_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 17.385
+example = "dim_1_deg_3_fermat_1"
+p = 7
+parameters = { S = [], algorithm = "varbyvar", changef = false }
+
+[[test]]
+name = "empty_s_depthfirst_plane_quartic_p7"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 0.966
+example = "akr_nonfermat_plane_quartic_cutoff"
+p = 7
+parameters = { S = [], algorithm = "depthfirst" }
+
+[[test]]
+name = "empty_s_depthfirst_plane_quartic_p11"
+type = "zeta_coefficients"
+tags = ["empty_selection"]
+runtime = 1.154
+example = "akr_nonfermat_plane_quartic_cutoff"
+p = 11
+parameters = { S = [], algorithm = "depthfirst" }
+
+[[test]]
+name = "empty_s_depthfirst_fermat_k3_p3_matrix"
+type = "akr_frobenius_matrix"
+tags = ["empty_selection"]
+runtime = 17.224
+example = "dim2_deg_4_k3f3_1"
+p = 3
+parameters = { S = [], algorithm = "depthfirst", relative_precision = 1, changef = false, termorder = "invlex" }

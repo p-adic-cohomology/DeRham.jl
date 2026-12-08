@@ -54,3 +54,29 @@
         reductions,
     )
 end
+
+@testset "varbyvar empty-selection chunks stop at n+1" begin
+    fe = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(3, 3, 7))
+    P = DeRham.cohomology_quotient(fe)
+    setup = DeRham.reduction_setup(fe, [], :varbyvar)
+    geometry = DeRham.ReductionEngineGeometry(P, setup)
+    directions = DeRham.ReductionDirectionSet(DeRham.reduction_directions(fe, setup.S))
+    engine = DeRham.AccountingReductionEngine(geometry, directions)
+    inputs = [
+        (5, [(key = ([0, 0, 8], 5), terms = [])]),
+        (4, [(key = ([2, 2, 1], 4), terms = [])]),
+    ]
+    terminal_chains = DeRham.ReductionChainKey[]
+    DeRham.run_reduction_policy!(
+        DeRham.VarByVarPolicy(P.d),
+        engine,
+        inputs,
+        directions,
+        chain -> push!(terminal_chains, chain),
+    )
+    reductions = filter(event -> event.operation == :reduce, engine.events)
+    @test [event.chunk_length for event in reductions] == [2, 1]
+    @test [event.direction for event in reductions] == [(0, 0, 3), (0, 2, 1)]
+    @test [key.order for key in terminal_chains] == [3, 3]
+    @test [key.u for key in terminal_chains] == [(0, 0, 2), (2, 0, 0)]
+end
