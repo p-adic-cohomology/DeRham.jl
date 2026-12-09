@@ -42,7 +42,11 @@ end
 @testset "nondegenerate zeta agreement" begin
     for p in (7, 11), d in (3, 4)
         f = DeRham.fermat_hypersurface(3, d, p)
-        smooth = DeRham.zeta_coefficients(f; controlled_reduction_method = :Ssmooth, changef = false)
+        smooth = DeRham.zeta_coefficients(
+            f;
+            controlled_reduction_method = :Ssmooth,
+            changef = false,
+        )
         precision_info = DeRham.calculate_precision_information(f)
         reduced = DeRham.zeta_coefficients(
             f;
@@ -57,7 +61,8 @@ end
 
     _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
     f = x^4 + y^4 + z^4 + x^2*y^2
-    smooth = DeRham.zeta_coefficients(f; controlled_reduction_method = :Ssmooth, changef = false)
+    smooth =
+        DeRham.zeta_coefficients(f; controlled_reduction_method = :Ssmooth, changef = false)
     @test smooth == ZZ.([343, 0, 147, 0, 21, 0, 1])
     for algorithm in (:depthfirst, :varbyvar, :pchunk, :supportcone)
         @test DeRham.zeta_coefficients(

@@ -18,7 +18,15 @@ function NondegenerateReductionEngine(f, maps, directions, fastevaluation = true
     geometry = ReductionEngineGeometry(0, cld(n+1, d))
     scalar = typeof(data(zero(base_ring(parent(f)))))
     live = Dict{Int,MatrixReductionChainState{Vector{scalar}}}()
-    return NondegenerateReductionEngine(f, maps, directions, geometry, fastevaluation, live, 1)
+    return NondegenerateReductionEngine(
+        f,
+        maps,
+        directions,
+        geometry,
+        fastevaluation,
+        live,
+        1,
+    )
 end
 
 reduction_engine_geometry(engine::NondegenerateReductionEngine) = engine.geometry
@@ -30,11 +38,17 @@ function _nondegenerate_chain_state(engine::NondegenerateReductionEngine, chain)
     return state
 end
 
-function reduction_chain_key(engine::NondegenerateReductionEngine, chain::ReductionChainHandle)
+function reduction_chain_key(
+    engine::NondegenerateReductionEngine,
+    chain::ReductionChainHandle,
+)
     return _nondegenerate_chain_state(engine, chain).key
 end
 
-function _nondegenerate_input_keys(engine::NondegenerateReductionEngine{F}, column) where {F}
+function _nondegenerate_input_keys(
+    engine::NondegenerateReductionEngine{F},
+    column,
+) where {F}
     P = engine.maps.quotient
     terminal = engine.geometry.terminal_order
     terms_by_key = Dict{ReductionChainKey,Vector{Tuple{F,Int}}}()
@@ -42,7 +56,8 @@ function _nondegenerate_input_keys(engine::NondegenerateReductionEngine{F}, colu
         order = Int(pole)
         level = min(P.n, order - terminal)
         for monomial in terms(numerator)
-            level >= 0 || throw(ArgumentError("a term is below the nondegenerate terminal pole"))
+            level >= 0 ||
+                throw(ArgumentError("a term is below the nondegenerate terminal pole"))
             u = tweak(exponent_vector(monomial, 1), P.d * level)
             key = ReductionChainKey(u, order - level)
             push!(get!(terms_by_key, key, Tuple{F,Int}[]), (monomial, order))
@@ -66,7 +81,9 @@ function materialize(
         throw(ArgumentError("cannot materialize a chain below the terminal order"))
     (; maps) = engine
     P = maps.quotient
-    length(key.u) == P.n + 1 && all(>=(0), key.u) && sum(key.u) == numerator_degree(P, key.order) ||
+    length(key.u) == P.n + 1 &&
+    all(>=(0), key.u) &&
+    sum(key.u) == numerator_degree(P, key.order) ||
         throw(ArgumentError("the chain exponent must have degree d*m - n - 1"))
     ring = base_ring(parent(engine.polynomial))
     coordinates = zero_matrix(ring, sum(length, maps.blocks), 1)
@@ -74,7 +91,8 @@ function materialize(
         u = collect(key.u)
         for (monomial, order) in input.terms
             level = order - key.order
-            0 <= level <= P.n || throw(ArgumentError("the term is outside the chain's graded pieces"))
+            0 <= level <= P.n ||
+                throw(ArgumentError("the term is outside the chain's graded pieces"))
             degree = P.d * level
             h = zero_matrix(ring, length(maps.cache[degree]), 1)
             exponent = exponent_vector(monomial, 1) - u
@@ -93,7 +111,12 @@ function materialize(
     return ReductionChainHandle(key, identifier)
 end
 
-function reduce!(engine::NondegenerateReductionEngine, chain::ReductionChainHandle, v, k::Integer)
+function reduce!(
+    engine::NondegenerateReductionEngine,
+    chain::ReductionChainHandle,
+    v,
+    k::Integer,
+)
     state = _nondegenerate_chain_state(engine, chain)
     key = state.key
     k >= 1 || throw(ArgumentError("a reduction chunk must have positive length"))
@@ -147,7 +170,11 @@ function combine!(engine::NondegenerateReductionEngine, order::Integer)
             by_exponent[state.key.u] = identifier
             push!(survivors, ReductionChainHandle(state.key, identifier))
         else
-            _add_nondegenerate_vectors!(engine.live[existing].vector, state.vector, coefficient_matrix)
+            _add_nondegenerate_vectors!(
+                engine.live[existing].vector,
+                state.vector,
+                coefficient_matrix,
+            )
             delete!(engine.live, identifier)
         end
     end
@@ -176,7 +203,11 @@ function finish!(engine::NondegenerateReductionEngine, chain::ReductionChainHand
         for (row, exponent) in zip(rows, piece.basis)
             coefficient = state.vector[row]
             iszero(coefficient) && continue
-            push_term!(builder, ring(coefficient), [key.u[i] + exponent[i] for i in eachindex(exponent)])
+            push_term!(
+                builder,
+                ring(coefficient),
+                [key.u[i] + exponent[i] for i in eachindex(exponent)],
+            )
         end
         numerator = finish(builder)
         iszero(numerator) || push!(terms, (numerator, key.order + l - 1))
@@ -195,7 +226,9 @@ function _nondegenerate_policy(algorithm, f, d, p)
     elseif algorithm === :supportcone
         return SupportConePolicy(_supportcone_planner(f), d, Int[])
     end
-    throw(ArgumentError("algorithm=$algorithm is not available for nondegenerate reduction"))
+    throw(
+        ArgumentError("algorithm=$algorithm is not available for nondegenerate reduction"),
+    )
 end
 
 function _reduce_frobenius_transform(

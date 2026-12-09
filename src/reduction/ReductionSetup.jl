@@ -279,8 +279,9 @@ function _nondegenerate_option_refusal(fe, algorithm, options)
         return "does not accept explicit dense handoff options"
     f = polynomial(fe)
     field = base_ring(parent(f))
-    field isa Oscar.FinField && Oscar.order(field) == characteristic(field) && is_homogeneous(f) ||
-        return "requires a homogeneous equation over a prime field"
+    field isa Oscar.FinField &&
+    Oscar.order(field) == characteristic(field) &&
+    is_homogeneous(f) || return "requires a homogeneous equation over a prime field"
     d = total_degree(f)
     d > 0 && !iszero(rem(d, characteristic(field))) ||
         return "requires positive degree prime to the field characteristic"
@@ -311,8 +312,11 @@ function _select_controlled_reduction_method(
     options,
 )
     method === :Ssmooth && return fe, method
-    (method === :auto || method === :nondegenerate) ||
-        throw(ArgumentError("controlled_reduction_method must be :auto, :Ssmooth, or :nondegenerate"))
+    (method === :auto || method === :nondegenerate) || throw(
+        ArgumentError(
+            "controlled_reduction_method must be :auto, :Ssmooth, or :nondegenerate",
+        ),
+    )
     refusal = _nondegenerate_option_refusal(fe, algorithm, options)
     if refusal === nothing
         if !isequal(S, [-1])
@@ -360,15 +364,22 @@ function reduction_setup(
         options = (; use_gpu, use_threads, context, dense_reduction, handoff_pole_order)
         refusal = _nondegenerate_option_refusal(fe, algorithm, options)
         refusal === nothing || throw(ArgumentError("nondegenerate reduction $refusal"))
-        isempty(S) || throw(ArgumentError("nondegenerate reduction uses an empty selection"))
-        dense_only && throw(ArgumentError("nondegenerate reduction requires controlled reduction"))
+        isempty(S) ||
+            throw(ArgumentError("nondegenerate reduction uses an empty selection"))
+        dense_only &&
+            throw(ArgumentError("nondegenerate reduction requires controlled reduction"))
     elseif controlled_reduction_method !== :Ssmooth
-        throw(ArgumentError("unknown controlled reduction method $controlled_reduction_method"))
+        throw(
+            ArgumentError(
+                "unknown controlled reduction method $controlled_reduction_method",
+            ),
+        )
     end
     P = cohomology_quotient(fe)
     terminal_order = terminal_pole_order(P)
     minimum_order =
-        dense_only || nondegenerate ? terminal_order : _minimum_controlled_handoff_order(fe, S, algorithm)
+        dense_only || nondegenerate ? terminal_order :
+        _minimum_controlled_handoff_order(fe, S, algorithm)
     if minimum_order > terminal_order &&
        dense_reduction === nothing &&
        handoff_pole_order === nothing

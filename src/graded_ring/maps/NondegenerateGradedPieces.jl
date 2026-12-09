@@ -42,7 +42,15 @@ function nondegenerate_graded_pieces(
     if include_next_degree && !isempty(last(pieces).basis)
         push!(
             pieces,
-            _nondegenerate_graded_piece(lifted, field, d*(n+1), precision, ring, params, cache),
+            _nondegenerate_graded_piece(
+                lifted,
+                field,
+                d*(n+1),
+                precision,
+                ring,
+                params,
+                cache,
+            ),
         )
     end
     return pieces
@@ -73,10 +81,8 @@ function _nondegenerate_graded_piece(f, field, degree, precision, ring, params, 
     end
 
     change_of_basis = hcat(controlled[:, independent], monomial_columns)
-    invertible, inverse = Oscar.is_invertible_with_inverse(
-        matrix(field, change_of_basis);
-        side = :right,
-    )
+    invertible, inverse =
+        Oscar.is_invertible_with_inverse(matrix(field, change_of_basis); side = :right)
     invertible || throw(ArgumentError("matrix from f is not right invertible"))
     p = characteristic(field)
     lifted = henselLift(p, precision, change_of_basis, map(x -> lift(ZZ, x), inverse))

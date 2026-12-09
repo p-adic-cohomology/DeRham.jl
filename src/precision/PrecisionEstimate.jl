@@ -160,7 +160,8 @@ function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
     for h = 1:a
         iszero(polygon.slopelengths[a-h+1]) && continue
         lengths[h] = max(lengths[h], _sharp_series_length(fe, p, a, h, r_m[h]))
-        working = max(working, _prescaled_column_working_precision(fe, p, h, r_m[h], lengths[h]))
+        working =
+            max(working, _prescaled_column_working_precision(fe, p, h, r_m[h], lengths[h]))
     end
     return lengths, Int(working)
 end
@@ -193,10 +194,14 @@ function _nondegenerate_working_precision(fe, p, polygon, r_m, N_m, available)
     required = big(1)
     for h = 1:a
         (iszero(polygon.slopelengths[a-h+1]) || iszero(N_m[h])) && continue
-        required = max(required, _prescaled_column_working_precision(fe, p, h, r_m[h], N_m[h]))
+        required =
+            max(required, _prescaled_column_working_precision(fe, p, h, r_m[h], N_m[h]))
     end
-    available >= required ||
-        throw(ArgumentError("nondegenerate reduction requires working precision at least $required"))
+    available >= required || throw(
+        ArgumentError(
+            "nondegenerate reduction requires working precision at least $required",
+        ),
+    )
     return available
 end
 

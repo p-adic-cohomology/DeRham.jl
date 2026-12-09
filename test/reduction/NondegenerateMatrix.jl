@@ -12,22 +12,27 @@
 
     for i = 0:n, j = 0:n, degree = 0:(n+1)
         if degree > i + 1 - j
-            @test iszero(recurrence.coefficients[degree+1][maps.blocks[j+1], maps.blocks[i+1]])
+            @test iszero(
+                recurrence.coefficients[degree+1][maps.blocks[j+1], maps.blocks[i+1]],
+            )
         end
     end
     basis_row = findfirst(==(v), maps.pieces[2].basis)
-    @test first(recurrence.coefficients)[maps.blocks[2][basis_row], only(maps.blocks[1])] == one(ring)
+    @test first(recurrence.coefficients)[maps.blocks[2][basis_row], only(maps.blocks[1])] ==
+          one(ring)
 
     for y = 0:3
         updated_u = u + y*v
-        numerical = hcat([
-            DeRham.nondegenerate_iterated_reduction(
-                maps,
-                DeRham._nondegenerate_shifted_basis(maps, i, v),
-                i + 1,
-                updated_u,
-            ) for i = 0:n if !isempty(maps.blocks[i+1])
-        ]...)
+        numerical = hcat(
+            [
+                DeRham.nondegenerate_iterated_reduction(
+                    maps,
+                    DeRham._nondegenerate_shifted_basis(maps, i, v),
+                    i + 1,
+                    updated_u,
+                ) for i = 0:n if !isempty(maps.blocks[i+1])
+            ]...,
+        )
         @test DeRham.evaluate_polynomial_matrix(recurrence, y) == numerical
     end
 end
@@ -54,13 +59,20 @@ end
     reduced = DeRham._project_single_numerator(projection, numerator, n)
 
     g = DeRham._reduction_g_degree(quotient)
-    inverse = DeRham.pseudo_inverse_controlled_lifted(f, select, g+d-length(select), precision, params, cache)
+    inverse = DeRham.pseudo_inverse_controlled_lifted(
+        f,
+        select,
+        g+d-length(select),
+        precision,
+        params,
+        cache,
+    )
     affine = DeRham.computeRuvS(v, select, lifted, quotient, inverse, cache, params)
     smooth_u = zeros(Int, n+1)
     slope = zero(first(affine))
     constant = zero(slope)
     DeRham.eval_to_linear!(slope, constant, zero(slope), affine, smooth_u, v)
-    input_index = cache[g, :reverse][u + [0, 0, 1]]
+    input_index = cache[g, :reverse][u+[0, 0, 1]]
     output = [data(constant[row, input_index]) for row = 1:nrows(constant)]
     smooth_numerator, order = only(
         DeRham.reduction_terminal_polynomial(fe, [(smooth_u, output)], PR, select, params),

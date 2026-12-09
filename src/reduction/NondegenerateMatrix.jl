@@ -13,7 +13,14 @@ end
 function NondegenerateReductionMaps(f, precision, ring, params, cache)
     n = nvars(parent(f)) - 1
     d = total_degree(f)
-    pieces = nondegenerate_graded_pieces(f, precision, ring, params, cache; include_next_degree = true)
+    pieces = nondegenerate_graded_pieces(
+        f,
+        precision,
+        ring,
+        params,
+        cache;
+        include_next_degree = true,
+    )
     offset = 0
     blocks = map(pieces) do piece
         width = length(piece.basis)
@@ -33,7 +40,7 @@ function _nondegenerate_shifted_basis(maps, source, v)
     lookup = cache[degree, :reverse]
     direction = collect(v)
     for (j, exponent) in enumerate(monomials)
-        shifted[lookup[exponent + direction], j] = 1
+        shifted[lookup[exponent+direction], j] = 1
     end
     return shifted
 end
@@ -60,7 +67,13 @@ function nondegenerate_iterated_reduction(maps::NondegenerateReductionMaps, h, l
     for l = level:-1:0
         piece = maps.pieces[l+1]
         coordinates = nondegenerate_decompose(piece, h)
-        _store_nondegenerate_projection!(result, piece, coordinates, maps.blocks[l+1], columns)
+        _store_nondegenerate_projection!(
+            result,
+            piece,
+            coordinates,
+            maps.blocks[l+1],
+            columns,
+        )
         l == 0 && break
         h = nondegenerate_rho(piece, coordinates, u)
     end
@@ -108,7 +121,13 @@ function nondegenerate_step_polynomial(maps::NondegenerateReductionMaps, u, v)
             coordinates = [nondegenerate_decompose(piece, h) for h in polynomial]
             rows = maps.blocks[l+1]
             for j in eachindex(coordinates)
-                _store_nondegenerate_projection!(coefficients[j], piece, coordinates[j], rows, columns)
+                _store_nondegenerate_projection!(
+                    coefficients[j],
+                    piece,
+                    coordinates[j],
+                    rows,
+                    columns,
+                )
             end
             l == 0 && break
             polynomial = _nondegenerate_descend_polynomial(piece, coordinates, u, v)

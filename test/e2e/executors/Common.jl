@@ -306,8 +306,7 @@ function parse_kwargs(params::AbstractDict)
         k == "handoff_source_order" && continue
         sym = Symbol(k)
         kwargs[sym] =
-            if sym in
-               (
+            if sym in (
                 :algorithm,
                 :controlled_reduction_method,
                 :dense_reduction,

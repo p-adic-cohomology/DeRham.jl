@@ -29,7 +29,7 @@ function evaluate_polynomial_matrix(recurrence::PolynomialMatrixRecurrence, y::I
     coefficients = recurrence.coefficients
     value = deepcopy(last(coefficients))
     point = value isa zzModMatrix ? data(base_ring(value)(y)) : y
-    for j = (length(coefficients) - 1):-1:1
+    for j = (length(coefficients)-1):-1:1
         my_mul!(value, value, point)
         my_add!(value, value, coefficients[j])
     end
@@ -67,8 +67,9 @@ function finitediff_prodeval_polynomial!(
     steps = Base.Checked.checked_add(Base.Checked.checked_sub(stop, start), 1)
 
     constant = first(recurrence.coefficients)
-    length(g) == ncols(constant) ||
-        throw(DimensionMismatch("the recurrence vector must match the coefficient matrices"))
+    length(g) == ncols(constant) || throw(
+        DimensionMismatch("the recurrence vector must match the coefficient matrices"),
+    )
     if constant isa zzModMatrix
         g isa Vector{UInt} ||
             throw(ArgumentError("word modulus recurrence vectors require UInt entries"))
@@ -77,16 +78,19 @@ function finitediff_prodeval_polynomial!(
             throw(ArgumentError("word modulus recurrence vectors require reduced entries"))
         scratch = similar(g)
     else
-        g isa Vector{ZZRingElem} && all(i -> isassigned(g, i), eachindex(g)) ||
-            throw(ArgumentError("large modulus recurrence vectors require initialized ZZRingElem entries"))
+        g isa Vector{ZZRingElem} && all(i -> isassigned(g, i), eachindex(g)) || throw(
+            ArgumentError(
+                "large modulus recurrence vectors require initialized ZZRingElem entries",
+            ),
+        )
         scratch = [ZZ(0) for _ in eachindex(g)]
     end
     isempty(g) && return g
 
     count = min(steps, length(recurrence.coefficients))
-    differences = [evaluate_polynomial_matrix(recurrence, stop - j) for j = 0:(count - 1)]
-    for order = 1:(count - 1)
-        for i = count:-1:(order + 1)
+    differences = [evaluate_polynomial_matrix(recurrence, stop - j) for j = 0:(count-1)]
+    for order = 1:(count-1)
+        for i = count:-1:(order+1)
             my_sub!(differences[i], differences[i], differences[i-1])
         end
     end
@@ -95,7 +99,7 @@ function finitediff_prodeval_polynomial!(
         my_matvecmul!(scratch, differences[1], g)
         my_copy!(g, scratch)
         step == steps && break
-        for i = 1:(count - 1)
+        for i = 1:(count-1)
             my_add!(differences[i], differences[i], differences[i+1])
         end
     end

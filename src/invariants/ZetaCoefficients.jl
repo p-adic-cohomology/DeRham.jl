@@ -291,9 +291,16 @@ function zeta_coefficients(
     d = P.d
     basis_params = (; termorder, verbose)
     if handoff_pole_order === nothing
-        S = controlled_reduction_method === :nondegenerate ? Int[] :
+        S =
+            controlled_reduction_method === :nondegenerate ? Int[] :
             _resolve_controlled_selection(S, n, d)
-        configuration = reduction_setup(fe, S, algorithm; reduction_options..., controlled_reduction_method)
+        configuration = reduction_setup(
+            fe,
+            S,
+            algorithm;
+            reduction_options...,
+            controlled_reduction_method,
+        )
         handoff_order = configuration.handoff_pole_order
     else
         _, handoff_order = _resolve_dense_reduction_options(
