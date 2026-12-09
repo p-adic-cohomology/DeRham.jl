@@ -33,7 +33,7 @@ end
     @test result.basis == [(1, 1)]
     @test size(result.matrix) == (1, 1)
     @test lift(ZZ, result.matrix[1, 1]) == 24
-    for method in (:residue_classes, :grouped)
+    for method in (:residue_classes, :grouped, :harvey_window)
         forced = DeRham.sperber_voight_frobenius_matrix(
             f;
             algorithm_precision = 3,
@@ -116,4 +116,41 @@ end
     A = residue.matrix
     @test lift(ZZ, -(A[1, 1] + A[2, 2])) == mod(-3*7, 7^4)
     @test lift(ZZ, A[1, 1]*A[2, 2] - A[1, 2]*A[2, 1]) == 7^3
+end
+
+@testset "Harvey window coefficients of powers" begin
+    p = 7
+    modulus = big(p)^3
+    R, = residue_ring(ZZ, modulus)
+    _, (x, y, z) = polynomial_ring(R, ["x", "y", "z"])
+    f = 3x^4 + 2x^3*y - x^2*y*z + 5y^4 + 7x*z^3 - z^4 + 4y^2*z^2 + x*y^2*z
+    window = DeRham._harvey_window(f, p, modulus, 2p - 1)
+    for n in (1, 6, p, 2p - 1)
+        power = f^n
+        @test all(1:length(power)) do i
+            exponent = Tuple(exponent_vector(power, i))
+            DeRham._harvey_window_coefficient(window, n, exponent) ==
+            lift(ZZ, coeff(power, i))
+        end
+    end
+    @test iszero(DeRham._harvey_window_coefficient(window, 2, (9, 0, 0)))
+    @test iszero(DeRham._harvey_window_coefficient(window, 2, (8, -1, 1)))
+    @test_throws ArgumentError DeRham._harvey_window(x^7 + y^7 + z^7, p, modulus, 1)
+end
+
+@testset "Sperber–Voight Harvey window matches grouped powers" begin
+    _, (x, y, z) = polynomial_ring(GF(11), ["x", "y", "z"])
+    f = x^4 + 2y^4 + 3z^4 - x^2*y*z + 5x*y^3 + y*z^3 - 4x^3*z
+    grouped = DeRham.sperber_voight_frobenius_matrix(
+        f;
+        algorithm_precision = 3,
+        cartier_method = :grouped,
+    )
+    window = DeRham.sperber_voight_frobenius_matrix(
+        f;
+        algorithm_precision = 3,
+        cartier_method = :harvey_window,
+    )
+    @test window.basis == grouped.basis
+    @test window.matrix == grouped.matrix
 end

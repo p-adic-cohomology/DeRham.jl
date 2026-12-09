@@ -16,8 +16,11 @@ linear splitting bound. A smaller explicit value computes the corresponding
 truncation and can omit terms visible at the working modulus.
 
 `cartier_method = :residue_classes` enumerates the support congruence classes
-and `:grouped` uses the grouped polynomial powers. The default `:auto` uses
-residue classes when the support matrix has at most one free residue index.
+and `:grouped` uses the grouped polynomial powers. `:harvey_window` follows
+the grouped expansion but reads each needed coefficient of `f^m` from
+Harvey's deformation recurrence instead of expanding `f^m`. The default
+`:auto` uses residue classes when the support matrix has at most one free
+residue index, and grouped powers otherwise.
 """
 function sperber_voight_frobenius_matrix(
     f::MPolyRingElem;
@@ -25,8 +28,11 @@ function sperber_voight_frobenius_matrix(
     series_precision::Union{Nothing,Integer} = nothing,
     cartier_method::Symbol = :auto,
 )
-    cartier_method in (:auto, :residue_classes, :grouped) ||
-        throw(ArgumentError("cartier_method must be :auto, :residue_classes, or :grouped"))
+    cartier_method in (:auto, :residue_classes, :grouped, :harvey_window) || throw(
+        ArgumentError(
+            "cartier_method must be :auto, :residue_classes, :grouped, or :harvey_window",
+        ),
+    )
     K = base_ring(parent(f))
     K isa Oscar.FinField && Oscar.degree(K) == 1 ||
         throw(ArgumentError("expected a polynomial over a prime field"))

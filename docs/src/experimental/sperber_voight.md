@@ -5,7 +5,9 @@ operator for smooth hypersurfaces over odd prime fields with `p ∤ d` and
 `d ≥ 2`. Both Cartier methods accept arbitrary monomial support.
 `cartier_method = :residue_classes` enumerates the solutions of a congruence
 on the support exponents. `cartier_method = :grouped` expands ordinary powers
-of the defining polynomial. The default `:auto` uses residue enumeration
+of the defining polynomial. `cartier_method = :harvey_window` uses the grouped
+formula but computes only the coefficients of those powers that survive
+Cartier. The default `:auto` uses residue enumeration
 when the support matrix has at most one free residue index, giving at most
 `p` classes per basis vector, and uses grouped powers for denser supports.
 
@@ -111,6 +113,36 @@ adds guard digits from the largest factorial denominator loss, accumulates
 each complete output layer, and then divides out the guard power of `p`.
 The same Teichmüller lift supplies the reduction relations at the working
 modulus.
+
+### Harvey windows
+
+The grouped formula needs `C_p(x^μ f̂^m)` only through the coefficients
+`[x^(p(v+1)-μ)] f̂^m` with `m = pk-h`, one for each positive `v+1` of degree
+`dk`. `cartier_method = :harvey_window` computes each of them without
+expanding `f̂^m`, by the deformation recurrence of
+[Harvey, *Computing zeta functions of arithmetic schemes*, Theorem 4.1](https://arxiv.org/abs/1402.3439). Fix the
+degree `H = d + (d-1)(N-1)` and `seed = (d, d-1, …, d-1)`, and for a target
+exponent `e` put `cap = e + seed`. Index a vector by monomials `t` of degree
+`H`, closed under the step below. Start from the multinomial coefficients
+of `(x_1^d + ⋯ + x_N^d)^m` at `cap - t`. For each `t`, let `i` be the first
+coordinate with `t_i ≥ d` and `l = t - d e_i`. Step `s = 0, …, m-1` replaces
+entry `t` by
+
+```math
+\sum_j a_j\,\bigl(\mathrm{cap}_i - l_i - u_{j,i} - s\,u_{j,i}\bigr)\,
+\text{entry}(l + u_j),
+```
+
+omitting neighbours with a coordinate above `cap`. After `m` steps the entry
+at `seed` is `m!\,d^m [x^e] f̂^m`. Since `p ∤ d`, only `m!` is not a unit. The
+recurrence therefore runs modulo `p^(M + v_p(m!))` for working modulus
+`p^M`, and the final division by `p^(v_p(m!))` is checked to be exact. The
+remaining grouped steps — factorial guards, `f̂^b` factors and reduction — are
+shared with `:grouped`, so the two methods return the same matrix.
+
+The cost per coefficient is about `m` times the window size times the number
+of support terms. That is linear in `p`, while expanding `f̂^m` grows like
+`p^(N-1)` in its number of terms.
 
 ### Output-pole cutoff
 

@@ -132,6 +132,7 @@ include("reduction/SperberVoightReduction.jl")
 include("reduction/ControlledReduction.jl")
 
 include("frobenius/Frobenius.jl")
+include("frobenius/HarveyWindow.jl")
 include("frobenius/SperberVoight.jl")
 include("finalreduction/FinalReduction.jl")
 include("CharPolyFrob.jl")
