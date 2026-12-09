@@ -12,24 +12,40 @@ struct NondegenerateGradedPiece{M}
 end
 
 """
-    nondegenerate_graded_pieces(f, precision, ring, params, cache)
+    nondegenerate_graded_pieces(f, precision, ring, params, cache; include_next_degree=false)
 
 Construct the monomial bases of Ψ₀ through Ψₙ and lift the corresponding
 decomposition maps to the working ring. Select independent columns of the
 controlled map over the residue field. The standard monomials for the
 nonpivot rows complete those columns to a basis whose inverse can be Hensel lifted.
+When `include_next_degree` is true, also construct the degree-`d*(n+1)`
+decomposition if Ψₙ is nonempty. The quotient piece in that degree is zero.
 """
-function nondegenerate_graded_pieces(f, precision, ring, params, cache)
+function nondegenerate_graded_pieces(
+    f,
+    precision,
+    ring,
+    params,
+    cache;
+    include_next_degree::Bool = false,
+)
     is_Ssmooth(f, Int[]) || throw(ArgumentError("f is not nondegenerate"))
     n = nvars(parent(f)) - 1
     d = total_degree(f)
     field = base_ring(parent(f))
     integer_ring, _ = polynomial_ring(ZZ, ["x$i" for i = 0:n])
     lifted = liftCoefficients(ZZ, integer_ring, f)
-    return [
+    pieces = [
         _nondegenerate_graded_piece(lifted, field, d*l, precision, ring, params, cache)
         for l = 0:n
     ]
+    if include_next_degree && !isempty(last(pieces).basis)
+        push!(
+            pieces,
+            _nondegenerate_graded_piece(lifted, field, d*(n+1), precision, ring, params, cache),
+        )
+    end
+    return pieces
 end
 
 function _nondegenerate_graded_piece(f, field, degree, precision, ring, params, cache)
