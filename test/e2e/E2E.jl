@@ -18,6 +18,7 @@ include("executors/Common.jl")
 include("DoubleCoverModels.jl")
 include("executors/ZetaCoefficients.jl")
 include("executors/AKRFrobeniusMatrixAgreement.jl")
+include("executors/SperberVoight.jl")
 include("executors/NewtonPolygon.jl")
 include("executors/PointCounts.jl")
 include("executors/PicardRankBound.jl")
@@ -31,6 +32,7 @@ include("executors/ArtinInvariant.jl")
 const EXECUTOR_REGISTRY = Dict{String,Module}(
     "zeta_coefficients" => ZetaCoefficientsExecutor,
     "akr_frobenius_matrix" => AKRFrobeniusMatrixAgreementExecutor,
+    "sperber_voight_frobenius" => SperberVoightExecutor,
     "newton_polygon" => NewtonPolygonExecutor,
     "point_counts" => PointCountsExecutor,
     "picard_rank_bound" => PicardRankBoundExecutor,

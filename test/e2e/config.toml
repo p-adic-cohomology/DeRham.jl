@@ -37,10 +37,13 @@ records = [
     "akr_fermat_k3_p3_matrix_akr_levelbylevel",
     "dense_depthfirst_levelby_h3__dim_1_deg_4_fermat_p7",
     "dense_depthfirst_naive_h3__dim_1_deg_4_fermat_p7",
+    "sperber_voight_fermat_cubic_curve_p7",
+    "sperber_voight_fermat_cubic_threefold_p7",
+    "sperber_voight_fermat_cubic_surface_p13",
     "empty_s_depthfirst_fermat_k3_p3_matrix",
     "empty_s_varbyvar_fermat_cubic_p7",
     "empty_s_supportcone_plane_quartic_p7",
 ]
 
 [tags]
-allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection"]
+allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection", "sperber_voight"]
