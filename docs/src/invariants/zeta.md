@@ -24,8 +24,35 @@ of the raw vector is the constant coefficient `1`. For example, the output
 ```math
 7T^2 + T + 1.
 ```
-For the methods below which take as input a homogeneous polynomial $f$, a
-nonsmooth hypersurface currently produces `false`.
+For the methods below, the model search can return `false` when it cannot
+find a smooth equation. An explicit `:nondegenerate` request raises
+`ArgumentError` when the search cannot find an eligible model.
+
+## Controlled reduction methods
+
+Use `controlled_reduction_method` with `zeta_coefficients`,
+`zeta_coefficients_with_precision`, and `frobenius_matrix_with_precision`.
+The polynomial overloads of `L_polynomial` and `zeta_function` forward it.
+Choose the pole reduction policy separately with `algorithm`.
+
+- `:auto` prefers `:nondegenerate` on a compatible nondegenerate equation.
+  With `changef=true`, the frontend can try changes of coordinates to find
+  a nondegenerate model and computes the cohomology basis of the chosen
+  equation. With `changef=false`, a degenerate equation uses `:Ssmooth`
+  in its original coordinates.
+- `:Ssmooth` uses Costa's Proposition 1.15 with the selected `S`.
+  This includes the [empty-selection dense handoff](@ref "Empty-selection dense handoff")
+  for explicit `S=[]`.
+- `:nondegenerate` uses Proposition 1.18, with $d^n$ chain coordinates for
+  degree $d$ in ambient dimension $n$. It supports CPU DepthFirst, VarByVar,
+  PChunk, and SupportCone over prime fields, using the certified working
+  precision below. An explicit request requires an eligible model and
+  options. [Costa's thesis, §1.4](https://edgarcosta.org/assets/articles/EdgarCosta-PhDthesis.pdf#page=23)
+
+The default sentinel `S=[-1]` allows automatic nondegenerate selection.
+A non-default `S`, GPU execution, threads, a square-root recurrence,
+an AKR preset, a precomputed context, or an explicit dense handoff selects
+`:Ssmooth` under `:auto`. Double covers use `:Ssmooth`.
 
 ## Automatic precision estimates
 

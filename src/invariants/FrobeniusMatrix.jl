@@ -22,6 +22,9 @@ A request of zero returns the Hodge-bound zero matrix and requires
 - `r`: requested relative ``p``-adic precision for each Hodge-filtered piece.
 - `basis`: optional basis to use instead of computing the default basis.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
+- `controlled_reduction_method=:auto` selects the method as in
+  [`zeta_coefficients`](@ref). An explicit `:nondegenerate` request requires
+  an eligible model and execution options.
 - `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
   when `r > 0`.
 
@@ -75,6 +78,7 @@ to DeRham's internal `get_basis_of_cohomology(f)` basis.
 - `r_m`: vector of requested relative precisions, one per Hodge-filtered piece.
 - `basis`: optional basis to use instead of computing the default basis.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
+- `controlled_reduction_method=:auto`: same method selection as the scalar overload.
 - `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
   when any entry of `r_m` is positive.
 
@@ -86,6 +90,7 @@ function frobenius_matrix_with_precision(
     verbose = 0,
     dense_reduction = nothing,
     handoff_pole_order = nothing,
+    controlled_reduction_method = :auto,
     kwargs...,
 )
     p = Int(characteristic(parent(f)))
@@ -98,6 +103,26 @@ function frobenius_matrix_with_precision(
                 "all-zero relative precision requires dense_reduction=nothing and handoff_pole_order=nothing",
             ),
         )
+        if controlled_reduction_method !== :auto && controlled_reduction_method !== :Ssmooth
+            options = (;
+                use_gpu = get(kwargs, :use_gpu, false),
+                use_threads = get(kwargs, :use_threads, false),
+                context = get(kwargs, :context, nothing),
+                dense_reduction,
+                handoff_pole_order,
+            )
+            model, _ = _select_controlled_reduction_method(
+                ProjectiveHypersurface(f),
+                controlled_reduction_method,
+                get(kwargs, :S, [-1]),
+                get(kwargs, :algorithm, :default),
+                get(kwargs, :changef, true),
+                verbose,
+                something(get(kwargs, :linear_recurrence_algorithm, nothing), :finitediff),
+                options,
+            )
+            f = polynomial(model)
+        end
         check_smoothness(f) || return false
         cohomology_basis = basis === nothing ? get_basis_of_cohomology(f) : basis
         hodge_polygon = _hodge_polygon(cohomology_basis, n)
@@ -118,6 +143,7 @@ function frobenius_matrix_with_precision(
         verbose = verbose,
         dense_reduction = dense_reduction,
         handoff_pole_order = handoff_pole_order,
+        controlled_reduction_method,
         kwargs...,
     )
     if result == false

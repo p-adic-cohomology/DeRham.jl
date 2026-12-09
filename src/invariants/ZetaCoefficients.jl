@@ -116,6 +116,15 @@ Keyword arguments:
   support explicit CPU execution with `:varbyvar` and `S=[n]`, or `:pchunk`.
   Projective hypersurfaces also support the experimental CPU-only
   `:supportcone` policy.
+- `controlled_reduction_method=:auto` prefers Costa's Proposition 1.18 on
+  eligible nondegenerate projective hypersurfaces. Use `:Ssmooth` for
+  Proposition 1.15 or `:nondegenerate` to require Proposition 1.18.
+  A non-default `S`, including `S=[]`, or an incompatible execution option
+  selects `:Ssmooth` under `:auto`. With `changef=true`, the frontend can
+  search for a nondegenerate model and compute the cohomology basis of that
+  equation. With `changef=false`, a degenerate equation uses `:Ssmooth` in
+  its original coordinates under `:auto`. An explicit `:nondegenerate`
+  request raises `ArgumentError` when its model or options are inapplicable.
 - `relative_precision`, `series_precision`, and `algorithm_precision`: precision
   inputs for non-hypersurface frontends. Hypersurface frontends reject these
   keywords. ``DoubleCover`` selects precision automatically over the prime field
@@ -194,7 +203,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
-    controlled_reduction_method = :Ssmooth,
+    controlled_reduction_method = :auto,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -592,7 +601,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
-    controlled_reduction_method = :Ssmooth,
+    controlled_reduction_method = :auto,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -655,7 +664,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
-    controlled_reduction_method = :Ssmooth,
+    controlled_reduction_method = :auto,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -708,7 +717,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
-    controlled_reduction_method = :Ssmooth,
+    controlled_reduction_method = :auto,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -761,7 +770,8 @@ sets the working precision calculation. The resulting accuracy is uncertified.
 - `r`: requested relative precision, repeated across the Hodge-filtered pieces.
 - `basis`: optional cohomology basis; the package computes one by default.
 - `verbose`: diagnostic verbosity.
-- `kwargs...`: keywords forwarded to [`zeta_coefficients`](@ref).
+- `kwargs...`: keywords forwarded to [`zeta_coefficients`](@ref), including
+  `controlled_reduction_method`.
 
 Returns the descending `ZZRingElem` coefficient vector, or `false` when no
 smooth model is found. An explicit dense handoff with `changef=false` raises

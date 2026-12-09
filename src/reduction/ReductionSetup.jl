@@ -281,6 +281,9 @@ function _nondegenerate_option_refusal(fe, algorithm, options)
     field = base_ring(parent(f))
     field isa Oscar.FinField && Oscar.order(field) == characteristic(field) && is_homogeneous(f) ||
         return "requires a homogeneous equation over a prime field"
+    d = total_degree(f)
+    d > 0 && !iszero(rem(d, characteristic(field))) ||
+        return "requires positive degree prime to the field characteristic"
     return nothing
 end
 
@@ -308,16 +311,22 @@ function _select_controlled_reduction_method(
     options,
 )
     method === :Ssmooth && return fe, method
-    method === :nondegenerate ||
-        throw(ArgumentError("controlled_reduction_method must be :Ssmooth or :nondegenerate"))
+    (method === :auto || method === :nondegenerate) ||
+        throw(ArgumentError("controlled_reduction_method must be :auto, :Ssmooth, or :nondegenerate"))
     refusal = _nondegenerate_option_refusal(fe, algorithm, options)
-    refusal === nothing || throw(ArgumentError("nondegenerate reduction $refusal"))
-    S == [-1] || throw(ArgumentError("nondegenerate reduction requires the default S option"))
-    recurrence_algorithm === :finitediff ||
-        throw(ArgumentError("nondegenerate reduction requires finite-difference recurrences"))
-    model = _nondegenerate_model(fe, changef, verbose)
-    model === nothing && throw(ArgumentError("f has no nondegenerate model for the requested options"))
-    return model, method
+    if refusal === nothing
+        if !isequal(S, [-1])
+            refusal = "requires the default S option"
+        elseif recurrence_algorithm !== :finitediff
+            refusal = "requires finite-difference recurrences"
+        else
+            model = _nondegenerate_model(fe, changef, verbose)
+            model === nothing || return model, :nondegenerate
+            refusal = "could not find a nondegenerate model for the requested options"
+        end
+    end
+    method === :auto && return fe, :Ssmooth
+    throw(ArgumentError("nondegenerate reduction $refusal"))
 end
 
 """

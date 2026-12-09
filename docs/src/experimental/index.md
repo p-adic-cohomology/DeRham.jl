@@ -20,8 +20,9 @@ without a valid retained support plan fall back to the depth-first direction
 rule. An impossible fallback direction raises an error before calling the
 shared direction chooser.
 
-The support-cone policy uses the caller's `S`. The default `S=[-1]` expands
-to all ambient indices. Explicit `S=[]` uses the
+With `controlled_reduction_method=:Ssmooth`, the support-cone policy uses the
+caller's `S`, and the default `S=[-1]` expands to all ambient indices.
+Explicit `S=[]` uses the
 [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
 nondegenerate models. At pole order `n+1` the sparse phase hands off to
 `:akr_levelbylevel` by default. With an empty selection, candidate support
@@ -114,7 +115,8 @@ method, it must match the preset after alias resolution. With an explicit
 then continues to the terminal pole order. A preconfigured `context` allows
 only the terminal handoff order.
 
-For nonempty `S` with both handoff keywords omitted, `algorithm` selects these stages.
+With `:Ssmooth`, nonempty `S`, and both handoff keywords omitted, `algorithm`
+selects these stages.
 
 | `algorithm` | Controlled policy | Handoff | Dense method | Final step |
 | --- | --- | --- | --- | --- |
