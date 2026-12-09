@@ -47,6 +47,7 @@ const UNIT_TEST_TIERS = [
     "reduction/AccountingEngine.jl" => :ci,
     "reduction/MatrixEngine.jl" => :ci,
     "reduction/NondegenerateMatrix.jl" => :ci,
+    "reduction/NondegenerateEngine.jl" => :ci,
     "reduction/RuvRebinding.jl" => :ci,
     "reduction/DepthFirstPolicy.jl" => :ci,
     "reduction/SupportCone.jl" => :ci,

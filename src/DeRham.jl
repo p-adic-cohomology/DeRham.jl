@@ -132,6 +132,7 @@ include("reduction/policies/SupportCone.jl")
 include("reduction/policies/DepthFirst.jl")
 include("reduction/policies/AKR.jl")
 include("reduction/ControlledReduction.jl")
+include("reduction/NondegenerateReductionEngine.jl")
 
 include("frobenius/Frobenius.jl")
 include("finalreduction/FinalReduction.jl")

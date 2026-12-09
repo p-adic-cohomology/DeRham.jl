@@ -194,6 +194,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
+    controlled_reduction_method = :Ssmooth,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -252,14 +253,6 @@ function zeta_coefficients(
     end
 
     check_input(fe)
-    f = polynomial(fe)
-    P = cohomology_quotient(fe)
-    PR = parent(f)
-    R = coefficient_ring(PR)
-    p = Int64(characteristic(PR))
-    q = p
-    n = P.n
-    d = P.d
     reduction_options = (;
         use_gpu,
         use_threads,
@@ -269,10 +262,29 @@ function zeta_coefficients(
         dense_reduction,
         handoff_pole_order,
     )
+    fe, controlled_reduction_method = _select_controlled_reduction_method(
+        fe,
+        controlled_reduction_method,
+        S,
+        algorithm,
+        changef,
+        verbose,
+        linear_recurrence_algorithm,
+        reduction_options,
+    )
+    f = polynomial(fe)
+    P = cohomology_quotient(fe)
+    PR = parent(f)
+    R = coefficient_ring(PR)
+    p = Int64(characteristic(PR))
+    q = p
+    n = P.n
+    d = P.d
     basis_params = (; termorder, verbose)
     if handoff_pole_order === nothing
-        S = _resolve_controlled_selection(S, n, d)
-        configuration = reduction_setup(fe, S, algorithm; reduction_options...)
+        S = controlled_reduction_method === :nondegenerate ? Int[] :
+            _resolve_controlled_selection(S, n, d)
+        configuration = reduction_setup(fe, S, algorithm; reduction_options..., controlled_reduction_method)
         handoff_order = configuration.handoff_pole_order
     else
         _, handoff_order = _resolve_dense_reduction_options(
@@ -347,7 +359,14 @@ function zeta_coefficients(
         end
         dense_only = handoff_order == max_source_order_bound
         dense_only || (S = _resolve_controlled_selection(S, n, d))
-        configuration = reduction_setup(fe, S, algorithm; reduction_options..., dense_only)
+        configuration = reduction_setup(
+            fe,
+            S,
+            algorithm;
+            reduction_options...,
+            controlled_reduction_method,
+            dense_only,
+        )
     end
     if handoff_order !== nothing && configuration.policy !== :dense_handoff
         controlled_reduction_cache(
@@ -403,7 +422,11 @@ function zeta_coefficients(
     precisionring, = residue_ring(ZZ, residue)
     precisionringpoly, pvars = polynomial_ring(precisionring, ["x$i" for i = 0:n])
 
-    if (0 < verbose)
+    if configuration.controlled_reduction_method === :nondegenerate
+        f_changed = false
+        maps = NondegenerateReductionMaps(f, M, precisionring, params, cache)
+        model_setup = (; lifted = nothing, right_inverse = maps)
+    elseif (0 < verbose)
         println("Computing reduction setup...")
         @time f_changed, f, model_setup = _find_reduction_model(
             Val(algorithm),
@@ -566,6 +589,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
+    controlled_reduction_method = :Ssmooth,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -589,6 +613,7 @@ function zeta_coefficients(
         always_use_bigints = always_use_bigints,
         use_gpu = use_gpu,
         use_threads = use_threads,
+        controlled_reduction_method = controlled_reduction_method,
         linear_recurrence_algorithm = linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length = sqrt_linear_recurrence_min_length,
         dense_reduction = dense_reduction,
@@ -627,6 +652,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
+    controlled_reduction_method = :Ssmooth,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -653,6 +679,7 @@ function zeta_coefficients(
         always_use_bigints = always_use_bigints,
         use_gpu = use_gpu,
         use_threads = use_threads,
+        controlled_reduction_method = controlled_reduction_method,
         linear_recurrence_algorithm = linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length = sqrt_linear_recurrence_min_length,
         dense_reduction = dense_reduction,
@@ -678,6 +705,7 @@ function zeta_coefficients(
     always_use_bigints = false,
     use_gpu = false,
     use_threads = false,
+    controlled_reduction_method = :Ssmooth,
     linear_recurrence_algorithm = nothing,
     sqrt_linear_recurrence_min_length = _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
     dense_reduction = nothing,
@@ -701,6 +729,7 @@ function zeta_coefficients(
         always_use_bigints = always_use_bigints,
         use_gpu = use_gpu,
         use_threads = use_threads,
+        controlled_reduction_method = controlled_reduction_method,
         linear_recurrence_algorithm = linear_recurrence_algorithm,
         sqrt_linear_recurrence_min_length = sqrt_linear_recurrence_min_length,
         dense_reduction = dense_reduction,
