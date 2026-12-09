@@ -23,7 +23,7 @@ weight(fe::ProjectiveHypersurface) = fe.P.n - 1
 check_input(::ProjectiveHypersurface) = nothing
 
 _reduction_allowed_policies(::ProjectiveHypersurface) =
-    (:depthfirst, :pchunk, :varbyvar, :akr, :akr_naive, :akr_levelbylevel)
+    (:depthfirst, :pchunk, :varbyvar, :akr, :akr_naive, :akr_levelbylevel, :supportcone)
 
 function varbyvar_reduction_setup(fe::ProjectiveHypersurface, S)
     f = polynomial(fe)
@@ -48,5 +48,7 @@ reduction_prescale(fe::ProjectiveHypersurface, m::Integer) = reduction_prescale(
 
 frobenius_series(::ProjectiveHypersurface, N, m) = computeD(N, m)
 
-frobenius_term_pole_order(fe::ProjectiveHypersurface, m, j) =
-    Int(characteristic(parent(polynomial(fe)))) * (m + j)
+function frobenius_term_pole_order(fe::ProjectiveHypersurface, m, j)
+    p = Int(characteristic(parent(polynomial(fe))))
+    return Base.Checked.checked_mul(p, Base.Checked.checked_add(m, j))
+end

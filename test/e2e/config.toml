@@ -12,6 +12,8 @@ records = [
     "fast_eval__dim_1_deg_3_fermat_1",
     "bigints__dim_1_deg_3_random_8",
     "pchunk__dim_1_deg_3_fermat_1",
+    "supportcone__dim_1_deg_3_fermat_1",
+    "supportcone__dim_1_deg_3_transformed_fermat_1",
     "sqrt_depthfirst__dim_1_deg_3_fermat_1",
     "sqrt_pchunk__dim_1_deg_3_fermat_1",
     "sqrt_bigints_depthfirst__dim_1_deg_3_fermat_1",
@@ -20,6 +22,7 @@ records = [
     "derived_point_counts_curve_p7_k2",
     "a_number_p3_d4_a3_fermat",
     "s012__dim_2_deg_3_fermat_1",
+    "supportcone_fermat_cubic_surface_p7",
     "gpu_s012__dim_2_deg_3_fermat_1",
     "gpu_p7_depthfirst__dim_1_deg_4_random_1",
     "derived_point_counts_cubic_surface_p11_k2",
@@ -39,6 +42,7 @@ records = [
     "sperber_voight_fermat_cubic_surface_p13",
     "empty_s_depthfirst_fermat_k3_p3_matrix",
     "empty_s_varbyvar_fermat_cubic_p7",
+    "empty_s_supportcone_plane_quartic_p7",
 ]
 
 [tags]

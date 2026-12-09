@@ -50,13 +50,13 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true }
 [[test]]
 name = "s012__dim_3_deg_3_random_r1"
 type = "zeta_coefficients"
-runtime = 600.0
+runtime = 2271.854
 example = "dim_3_deg_3_random_r1"
 parameters = { S = [0, 1, 2], algorithm = "default", fastevaluation = true, use_threads = false }
 
 [[test]]
 name = "s012__dim_3_deg_3_random_r2"
 type = "zeta_coefficients"
-runtime = 900.0
+runtime = 2163.799
 example = "dim_3_deg_3_random_r2"
 parameters = { S = [0, 1, 2], algorithm = "default", fastevaluation = true, use_threads = false }

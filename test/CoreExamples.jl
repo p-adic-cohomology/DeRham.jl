@@ -16,6 +16,7 @@ include("Precision.jl")
         test_explicit_precision_information()
         test_max_auto_precision_without_default_table()
         test_certified_series_precision()
+        test_sharp_pole_denominators()
     end
 
     @testset "AKR lattice bound" begin

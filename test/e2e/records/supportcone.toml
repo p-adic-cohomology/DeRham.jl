@@ -1,0 +1,34 @@
+[[test]]
+name = "supportcone__dim_1_deg_3_fermat_1"
+type = "zeta_coefficients"
+runtime = 8.714
+example = "dim_1_deg_3_fermat_1"
+parameters = { algorithm = "supportcone", changef = false }
+
+[[test]]
+name = "supportcone__dim_1_deg_4_random_1"
+type = "zeta_coefficients"
+runtime = 6.204
+example = "dim_1_deg_4_random_1"
+parameters = { algorithm = "supportcone", changef = false }
+
+[[test]]
+name = "supportcone__dim_1_deg_3_transformed_fermat_1"
+type = "zeta_coefficients"
+runtime = 5.711
+example = "supportcone_transformed_fermat_curve_1"
+parameters = { algorithm = "supportcone" }
+
+[[test]]
+name = "supportcone_sparse_plane_quartic_p7"
+type = "zeta_coefficients"
+runtime = 0.473
+example = "supportcone_sparse_plane_quartic"
+parameters = { algorithm = "supportcone", changef = false }
+
+[[test]]
+name = "supportcone_fermat_cubic_surface_p7"
+type = "zeta_coefficients"
+runtime = 6.209
+example = "supportcone_fermat_cubic_surface"
+parameters = { S = [0, 1, 2], algorithm = "supportcone", changef = false }

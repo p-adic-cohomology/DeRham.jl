@@ -146,16 +146,16 @@ The other `Lpoly`-derived record types share the DeRham computation options
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
-or `akr_levelbylevel`. The two handoff options apply to projective
-hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
+`akr_levelbylevel`, or `supportcone`. The two handoff options and `supportcone`
+apply to projective hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
 `akr_levelbylevel`. `handoff_pole_order` must be an integer between the quotient's
 terminal pole order and the maximum generated Frobenius source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
 An explicit dense method must agree with the AKR preset.
 A controlled policy with an explicitly chosen dense method requires an
 explicit handoff order. For projective hypersurfaces with `S=[]`, the default,
-DepthFirst, PChunk, and VarByVar policies choose the level-by-level method
-and hand off at pole order `n+1` when both options are omitted.
+DepthFirst, PChunk, VarByVar, and SupportCone policies choose the level-by-level
+method and hand off at pole order `n+1` when both options are omitted.
 Every explicit handoff also supplies `handoff_source_order`, the maximum
 Frobenius source pole order at the executor's series precision. Catalogue
 validation checks that the handoff lies between the terminal and declared
@@ -169,8 +169,10 @@ The common option parser also accepts
 `relative_precision`, `series_precision`, and `algorithm_precision`;
 `relative_precision` and `series_precision` take an integer or an array of
 integers, while `algorithm_precision` takes an integer. For a double-cover
-zeta record, `series_precision` and `algorithm_precision` are required;
-`relative_precision` defaults to the existing Weil-bound formula.
+zeta record in the automatic domain ($p > 2n+1$ and unit branch degree over
+the prime field), omit both `series_precision` and `algorithm_precision` to
+exercise the automatic choice. Explicit records supply both values.
+`relative_precision` defaults to the Weil-bound formula.
 For a projective `zeta_coefficients` record with `akr`, `akr_naive`, or
 `akr_levelbylevel`, a positive `algorithm_precision` overrides working precision and
 the executor computes the relative and series precisions automatically.
@@ -355,6 +357,14 @@ and completed the fixed priming set in 81.204 seconds.
 Each affected record ran once after priming. Bead `dr-qxllg` records
 the command, source fingerprint, and timing log.
 
+The pole-bound update in dr-btg9j.4 measured 89 affected CPU records with
+Julia 1.13.2 on source `a6cdf074327ca2d7330b447e6ddb70394d1b76bc`. The fixed
+priming set took 176.091 seconds. The affected records use the harness's
+post-priming `actual_runtime`, including a separate warm measurement of the
+three affected priming records. The longest wall times include periods of
+shared-host contention. The affected CUDA record requires a CUDA-capable host
+for a new measurement.
+
 The AKR and dense handoff records that use the shared cutoff table were timed
 alongside the Sperber–Voight records on source `4cf0e37` with Julia 1.13.2 on
 the shared host. The targeted timing run completed the fixed priming set in
@@ -379,6 +389,20 @@ post-priming `actual_runtime` from stock Julia 1.13.2 on the shared host.
 The same record ran once as an isolated primer before the measured run on
 source tree `e0699d5b88b63ee697f99c9dd542b25fe8527b70`. Bead `dr-rkgrn.2`
 records the command and timings.
+
+The SupportCone empty-selection declarations use post-priming
+`actual_runtime` from stock Julia 1.13.2 on the shared host.
+`--tag=empty_selection` measured the quartic after the cubic primer on tree
+`e72d9c913f60893ce543c9732b57ff173633449a`.
+`--name=empty_s_supportcone_fermat_cubic_p7` measured the cubic after the
+quartic primer on tree `7847a4f86d688aa45d8526e983f871a7467a7f55`.
+
+The sparse quartic, Fermat cubic surface, and pole-order-eight handoff
+declarations use catalogue `actual_runtime` on source `73df0af` with stock
+Julia 1.13.2 on the shared host. The run used the fixed priming set, which
+includes the cubic surface, and then ran the two quartic cases. The explicit
+handoff uses the stored quartic reference, independently verified by counting
+11, 83, and 296 points over F7, F49, and F343, respectively.
 
 The Sperber–Voight runtime refresh uses Julia 1.13.2 and source `b8de73e`
 on the shared host. The boundary cubic and dense quartic declarations use

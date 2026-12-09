@@ -142,7 +142,7 @@ end
 const _EMPTY_SELECTION_DENSE_METHOD = :akr_levelbylevel
 
 _empty_selection_controlled(S, algorithm) =
-    algorithm in (:default, :depthfirst, :pchunk, :varbyvar) && isempty(S)
+    algorithm in (:default, :depthfirst, :pchunk, :varbyvar, :supportcone) && isempty(S)
 
 function _minimum_controlled_handoff_order(fe, S, algorithm)
     order = terminal_pole_order(cohomology_quotient(fe))
@@ -246,6 +246,13 @@ function _validate_reduction_setup(
             throw(ArgumentError("custom reduction contexts are not supported for pchunk"))
     end
 
+    if algorithm == :supportcone
+        use_gpu && throw(ArgumentError("supportcone currently supports only CPU execution"))
+        context === nothing || throw(
+            ArgumentError("custom reduction contexts are not supported for supportcone"),
+        )
+    end
+
     if !(fe isa ProjectiveHypersurface)
         if use_gpu
             throw(ArgumentError("GPU execution is not yet supported for $(typeof(fe))"))
@@ -330,6 +337,8 @@ function reduction_setup(
         true
     elseif policy == :depthfirst
         length(selected_S) < d || d < n
+    elseif policy == :supportcone
+        true
     else
         policy == :pchunk
     end

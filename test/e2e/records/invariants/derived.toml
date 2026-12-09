@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 name = "derived_newton_k3_p5"
 type = "newton_polygon"
 tags = []
-runtime = 2.651
+runtime = 8.530
 example = "p5_q4K3_sparse_as_002"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -58,7 +58,7 @@ parameters = { S = [1, 2], algorithm = "depthfirst", fastevaluation = true }
 name = "derived_picard_bound_k3_p5"
 type = "picard_rank_bound"
 tags = []
-runtime = 30.562
+runtime = 37.849
 example = "p5_q4K3_sparse_as_002"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -74,7 +74,7 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_k3_geometric_rank_p5"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 101.351
+runtime = 34.128
 example = "p5_q4K3_sparse_as_002"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -98,7 +98,7 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_k3_picard_rank_p5_k2"
 type = "k3_picard_rank"
 tags = []
-runtime = 76.694
+runtime = 33.549
 example = "p5_q4K3_sparse_as_002"
 parameters = { k = 2, S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -122,7 +122,7 @@ parameters = { k = 2, S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = 
 name = "derived_k3_realization_p5"
 type = "k3_picard_realization_degree"
 tags = []
-runtime = 91.852
+runtime = 32.666
 example = "p5_q4K3_sparse_as_002"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -154,7 +154,7 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_artin_mazur_height_k3f3_p3"
 type = "artin_mazur_height"
 tags = []
-runtime = 9.343
+runtime = 3.079
 example = "dim2_deg_4_k3f3_1"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -162,6 +162,6 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_artin_mazur_height_k3f3_full"
 type = "artin_mazur_height"
 tags = []
-runtime = 31.686
+runtime = 12.473
 example = "dim2_deg_4_k3f3_3"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }

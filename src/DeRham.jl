@@ -125,6 +125,7 @@ include("reduction/MatrixReductionEngine.jl")
 include("reduction/policies/PChunk.jl")
 include("reduction/policies/VarByVar.jl")
 include("reduction/policies/DepthFirstPolicy.jl")
+include("reduction/policies/SupportCone.jl")
 include("reduction/policies/DepthFirst.jl")
 include("reduction/policies/AKR.jl")
 include("reduction/SperberVoightReduction.jl")
@@ -191,6 +192,8 @@ public fermat_hypersurface,
     normalized_tate_twist,
     ibm_lattice_correction,
     pregen_default_context,
+    SupportConePlanner,
+    SupportConePolicy,
     sqrt_linear_recurrence!,
     AbstractDenseReduction,
     dense_reduce,

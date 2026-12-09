@@ -99,7 +99,7 @@ Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
   sentinel expands to all indices `0:n`, where `n` is the dimension of the
   ambient projective space. On a projective hypersurface, `S=[]` with a
-  controlled DepthFirst, PChunk, or VarByVar policy uses the
+  controlled DepthFirst, PChunk, VarByVar, or SupportCone policy uses the
   [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
   nondegenerate models.
 - `verbose=0`: controls diagnostic output; zero prints nothing and larger
@@ -114,16 +114,22 @@ Keyword arguments:
   selectors `:akr`, `:akr_naive`, and `:akr_levelbylevel` (see
   [AKR pole reduction](@ref)). Double covers default to `:depthfirst` and also
   support explicit CPU execution with `:varbyvar` and `S=[n]`, or `:pchunk`.
-- `relative_precision`, `series_precision`, and `algorithm_precision`: explicit,
-  uncertified precision inputs for non-hypersurface frontends. Hypersurface
-  frontends reject these keywords. ``DoubleCover`` requires `series_precision`
-  and `algorithm_precision`; `relative_precision` is optional and defaults to
-  the existing Weil-bound formula. `relative_precision` accepts an integer for
-  all Hodge pieces or a vector in the order returned by
-  `calculate_relative_precision`; its length must match the Hodge polygon.
+  Projective hypersurfaces also support the experimental CPU-only
+  `:supportcone` policy.
+- `relative_precision`, `series_precision`, and `algorithm_precision`: precision
+  inputs for non-hypersurface frontends. Hypersurface frontends reject these
+  keywords. ``DoubleCover`` selects precision automatically over the prime field
+  when `p > 2n + 1` and `p` does not divide the branch degree. Supply both
+  `series_precision` and `algorithm_precision` to use an explicit, uncertified
+  plan. Outside the automatic domain both values are required.
+  `relative_precision` defaults to the Weil-bound formula and acts as a lower
+  bound with the automatic plan. It accepts an integer for all pole orders
+  or a vector with one entry for each pole order from `1` through `n+1`, in
+  ascending order, including empty Hodge pieces. The automatic plan requires
+  nonnegative integers.
   `series_precision` accepts an integer for all pole orders or a vector in
-  ascending pole-order order. `algorithm_precision` is an integer. Boolean
-  values are not accepted for any explicit precision keyword.
+  ascending pole order. `algorithm_precision` is an integer. Boolean values
+  are not accepted for any explicit precision keyword.
 - `use_gpu=false`: enables GPU execution for supported operations.
 - `use_threads=false`: enables threaded execution for supported operations.
 - `dense_reduction=nothing` selects an experimental AKR method for
@@ -216,6 +222,7 @@ function zeta_coefficients(
             linear_recurrence_algorithm,
             sqrt_linear_recurrence_min_length,
         )
+    use_explicit_precision = false
     if fe isa ProjectiveHypersurface
         if relative_precision !== nothing ||
            series_precision !== nothing ||
@@ -229,10 +236,19 @@ function zeta_coefficients(
     else
         precision_info === nothing ||
             throw(ArgumentError("precision_info is not accepted for $(typeof(fe))"))
-        series_precision === nothing &&
-            throw(ArgumentError("series_precision is required for $(typeof(fe))"))
-        algorithm_precision === nothing &&
-            throw(ArgumentError("algorithm_precision is required for $(typeof(fe))"))
+        use_explicit_precision =
+            series_precision !== nothing ||
+            algorithm_precision !== nothing ||
+            !(
+                fe isa DoubleCover &&
+                _supports_sharp_pole_bound(fe, Int(characteristic(parent(polynomial(fe)))))
+            )
+        if use_explicit_precision
+            series_precision === nothing &&
+                throw(ArgumentError("series_precision is required for $(typeof(fe))"))
+            algorithm_precision === nothing &&
+                throw(ArgumentError("algorithm_precision is required for $(typeof(fe))"))
+        end
     end
 
     check_input(fe)
@@ -300,9 +316,7 @@ function zeta_coefficients(
         )
     elseif precision_info !== nothing
         (hodge_polygon, r_m, N_m, M) = precision_info
-    elseif fe isa ProjectiveHypersurface
-        (hodge_polygon, r_m, N_m, M) = calculate_precision_information(fe, Basis, verbose)
-    else
+    elseif use_explicit_precision
         hodge_polygon = _hodge_polygon(Basis, P)
         (hodge_polygon, r_m, N_m, M) = _explicit_precision_information(
             P,
@@ -313,6 +327,9 @@ function zeta_coefficients(
             series_precision = series_precision,
             algorithm_precision = algorithm_precision,
         )
+    else
+        (hodge_polygon, r_m, N_m, M) =
+            calculate_precision_information(fe, Basis, verbose; relative_precision)
     end
 
     if handoff_pole_order !== nothing

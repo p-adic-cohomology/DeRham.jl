@@ -1,0 +1,52 @@
+{
+  "schema_version": "3",
+  "cases": [
+    {
+      "id": "supportcone_sparse_plane_quartic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "full"
+        },
+        "model": {
+          "kind": "plane_curve",
+          "pretty": "x^4 + y^4 + z^4 + x^2*y^2 = 0",
+          "vars": ["x", "y", "z"],
+          "monomials": [[4, 0, 0], [0, 4, 0], [0, 0, 4], [2, 2, 0]],
+          "coeffs": [1, 1, 1, 1]
+        }
+      },
+      "results": [
+        { "p": 7, "Lpoly": { "coeffs_asc": [1, 0, 21, 0, 147, 0, 343] } }
+      ],
+      "notes": "Projective point counts over F7, F49, and F343 are 8, 92, and 344. Newton identities and the genus-three functional equation give the L-polynomial."
+    },
+    {
+      "id": "supportcone_fermat_cubic_surface",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 2,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "projective_hypersurface",
+          "pretty": "x^3 + y^3 + z^3 + w^3 = 0",
+          "vars": ["x", "y", "z", "w"],
+          "monomials": [[3, 0, 0, 0], [0, 3, 0, 0], [0, 0, 3, 0], [0, 0, 0, 3]],
+          "coeffs": [1, 1, 1, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": { "coeffs_asc": [1, -42, 735, -6860, 36015, -100842, 117649] }
+        }
+      ],
+      "notes": "The 99 projective points over F7 give primitive Frobenius trace 42. The six eigenvalues have absolute value 7 by the Weil bounds, so they are all 7."
+    }
+  ]
+}
