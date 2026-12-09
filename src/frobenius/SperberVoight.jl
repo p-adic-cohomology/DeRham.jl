@@ -62,22 +62,86 @@ function _sperber_voight_cartier(power, mu, p)
 end
 
 """
+Compute `Cartier(x^μ f^m) / prod(x_i)` for every `μ` of one pole order from
+the coefficients `[x^(p(v+1)-μ)] f^m` alone, read from a Harvey window.
+Output exponents `v` have `sum(v .+ 1) = (d*m + sum(μ)) ÷ p`. For each `v`
+one run with `cap = p(v+1) + c`, `c = (H - sum(μ)) e_N`, serves all `μ`:
+the target for `μ` is the window entry `c + μ`. Entries outside that run's
+window are computed separately.
+"""
+function _sperber_voight_window_cartier(window::_HarveyWindow{N}, P, m, basis, p) where {N}
+    d = window.degree
+    R = base_ring(P)
+    builders = [MPolyBuildCtx(P) for _ in basis]
+    isempty(basis) && return P[]
+    total = (d * m + sum(first(basis))) ÷ p
+    H = d + (d - 1) * (N - 1)
+    c = ntuple(i -> i == N ? H - sum(first(basis)) : 0, Val(N))
+    seed = _harvey_window_seed(d, Val(N))
+    reads = [ntuple(i -> c[i] + mu[i], Val(N)) for mu in basis]
+    shared = length(window.support) > 1 && c[N] >= 0
+    for part in _sperber_voight_compositions(total, Val(N))
+        cap = ntuple(i -> p * part[i] + c[i], Val(N))
+        values =
+            shared && all(i -> cap[i] >= seed[i], 1:N) ?
+            _harvey_window_values(window, m, cap, reads) : fill(nothing, length(basis))
+        for (j, mu) in enumerate(basis)
+            exponent = ntuple(i -> p * part[i] - mu[i], Val(N))
+            any(<(0), exponent) && continue
+            value =
+                isnothing(values[j]) ? _harvey_window_coefficient(window, m, exponent) :
+                values[j]
+            iszero(value) && continue
+            push_term!(builders[j], R(value), [part[i] - 1 for i = 1:N])
+        end
+    end
+    return [finish(b) for b in builders]
+end
+
+"""Positive integer tuples of length `N` with sum `total`."""
+function _sperber_voight_compositions(total, ::Val{N}) where {N}
+    out = NTuple{N,Int}[]
+    N == 1 && return total >= 1 ? [ntuple(_ -> total, Val(N))] : out
+    for first = 1:(total-N+1),
+        rest in _sperber_voight_compositions(total - first, Val(N - 1))
+
+        push!(out, (first, rest...))
+    end
+    return out
+end
+
+"""
 For a fixed input pole `h`, form the complete output layers of the grouped
 Cartier expansion. Entry `(K, j)` is the ordinary numerator at pole `K`
 for basis vector `j`, multiplied by `p^guard` to clear the p-parts of all
-factorial denominators before summing.
+factorial denominators before summing. Without a window the Cartier
+numerators come from expanded powers `f^m`; with a window they are read
+coefficient by coefficient.
 """
-function _sperber_voight_group(f, basis, h, p, last, guard, units, small_powers)
+function _sperber_voight_group(
+    f,
+    basis,
+    h,
+    p,
+    last,
+    guard,
+    units,
+    small_powers,
+    window = nothing,
+)
     R = base_ring(parent(f))
     modulus_power = BigInt(modulus(R))
     layers = fill(zero(f), last, length(basis))
     first_pole = cld(h, p)
     first_pole > last && return layers
-    power = f^(p * first_pole - h)
-    step = first_pole < last ? f^p : one(f)
+    expand = isnothing(window)
+    power = expand ? f^(p * first_pole - h) : one(f)
+    step = expand && first_pole < last ? f^p : one(f)
     for k = first_pole:last
         m = p*k - h
-        cartier = [_sperber_voight_cartier(power, mu, p) for mu in basis]
+        cartier =
+            expand ? [_sperber_voight_cartier(power, mu, p) for mu in basis] :
+            _sperber_voight_window_cartier(window, parent(f), m, basis, p)
         for b = 0:(last-k)
             K = k+b
             order = k + guard - _ibm_vp_factorial(m, p) - _ibm_vp_factorial(b, p)
@@ -88,7 +152,7 @@ function _sperber_voight_group(f, basis, h, p, last, guard, units, small_powers)
                 layers[K, j] += multiple * cartier[j]
             end
         end
-        k < last && (power *= step)
+        expand && k < last && (power *= step)
     end
     return layers
 end
@@ -112,7 +176,16 @@ function _sperber_voight_reduce_column!(A, column, setup, residues)
     return
 end
 
-function _sperber_voight_grouped_columns!(A, f, lifted, p, digits, last, setup)
+function _sperber_voight_grouped_columns!(
+    A,
+    f,
+    lifted,
+    p,
+    digits,
+    last,
+    setup;
+    harvey_window::Bool = false,
+)
     poles = [div(sum(mu), setup.degree) for mu in setup.basis]
     distinct_poles = unique(poles)
     first_pole = cld(first(poles), p)
@@ -135,11 +208,24 @@ function _sperber_voight_grouped_columns!(A, f, lifted, p, digits, last, setup)
         push!(small_powers, small_powers[end] * work)
     end
 
+    window =
+        harvey_window ? _harvey_window(work, p, work_modulus, p*last - minimum(poles)) :
+        nothing
     dimension = Val(nvars(parent(f)))
     for h in distinct_poles
         indices = searchsorted(poles, h)
         basis = @view setup.basis[indices]
-        layers = _sperber_voight_group(work, basis, h, p, last, guard, units, small_powers)
+        layers = _sperber_voight_group(
+            work,
+            basis,
+            h,
+            p,
+            last,
+            guard,
+            units,
+            small_powers,
+            window,
+        )
         for (j, column) in enumerate(indices)
             residues =
                 _sperber_voight_residue_layers(@view(layers[:, j]), denominator, dimension)
@@ -389,6 +475,18 @@ function _sperber_voight_columns!(
     setup::_SperberVoightReduction{N},
     method,
 ) where {N}
+    if method === :harvey_window
+        return _sperber_voight_grouped_columns!(
+            A,
+            f,
+            lifted,
+            p,
+            digits,
+            last,
+            setup;
+            harvey_window = true,
+        )
+    end
     if method === :grouped || (method === :auto && length(lifted) > N + 1)
         return _sperber_voight_grouped_columns!(A, f, lifted, p, digits, last, setup)
     end

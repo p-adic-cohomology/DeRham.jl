@@ -14,13 +14,18 @@ const INVARIANT_NAME = "sperber_voight_frobenius"
 const EXPECTED_SOURCE = :lpoly
 
 function validate_parameters(name::AbstractString, params::AbstractDict)
-    all(key -> key in ("algorithm", "algorithm_precision"), keys(params)) ||
-        error("execution record $(repr(name)): unsupported Sperber–Voight parameter")
+    all(
+        key -> key in ("algorithm", "algorithm_precision", "cartier_method"),
+        keys(params),
+    ) || error("execution record $(repr(name)): unsupported Sperber–Voight parameter")
     get(params, "algorithm", nothing) == "sperber_voight" ||
         error("execution record $(repr(name)): expected algorithm sperber_voight")
     digits = get(params, "algorithm_precision", nothing)
     digits isa Int && digits >= 2 ||
         error("execution record $(repr(name)): algorithm_precision must be at least two")
+    get(params, "cartier_method", "auto") in
+    ("auto", "residue_classes", "grouped", "harvey_window") ||
+        error("execution record $(repr(name)): unsupported cartier_method")
     return nothing
 end
 
@@ -46,6 +51,7 @@ function execute(f, params::AbstractDict)
     (; matrix) = DeRham.sperber_voight_frobenius_matrix(
         f;
         algorithm_precision = params["algorithm_precision"],
+        cartier_method = Symbol(get(params, "cartier_method", "auto")),
     )
     modulus = BigInt(Oscar.modulus(Oscar.base_ring(matrix)))
     rank = Oscar.nrows(matrix)

@@ -129,9 +129,11 @@ comparison uses modulus `p^(4 - m)` from requested relative precision 1.
 Leave `algorithm_precision`, `series_precision`, and `givefrobmat` unset for
 these records.
 
-The `sperber_voight_frobenius` parameters must contain exactly
+The `sperber_voight_frobenius` parameters must contain
 `algorithm = "sperber_voight"` and an integer `algorithm_precision` of at
-least 2. Use a `plane_curve` or `projective_hypersurface` model with
+least 2. An optional `cartier_method` (`"auto"`, `"residue_classes"`,
+`"grouped"` or `"harvey_window"`) selects the coefficient method; omitting it
+uses `"auto"`. Use a `plane_curve` or `projective_hypersurface` model with
 `coeff_domain.kind = "integer"`. Use a smooth reduction of degree at least
 two over an odd prime field of characteristic prime to the degree. Set
 `non_middle_factors.kind = "projective_lefschetz"` and
