@@ -42,6 +42,7 @@ const UNIT_TEST_TIERS = [
     "reduction/AKRCutoff.jl" => :ci,
     "reduction/FrontendMethods.jl" => :ci,
     "reduction/SqrtLinearRecurrence.jl" => :ci,
+    "recurrence/PolynomialMatrixRecurrence.jl" => :ci,
     "reduction/EngineInterfaces.jl" => :ci,
     "reduction/AccountingEngine.jl" => :ci,
     "reduction/MatrixEngine.jl" => :ci,
