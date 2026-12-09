@@ -55,6 +55,7 @@ const UNIT_TEST_TIERS = [
     "reduction/PChunkLimits.jl" => :ci,
     "reduction/PChunkThreading.jl" => :ci,
     "graded_ring/GradedExpCache.jl" => :ci,
+    "graded_ring/NondegenerateGradedPieces.jl" => :ci,
     "e2e/test/runtests.jl" => :ci,
 ]
 
