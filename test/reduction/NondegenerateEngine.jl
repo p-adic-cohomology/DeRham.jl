@@ -43,11 +43,13 @@ end
     for p in (7, 11), d in (3, 4)
         f = DeRham.fermat_hypersurface(3, d, p)
         smooth = DeRham.zeta_coefficients(f; controlled_reduction_method = :Ssmooth, changef = false)
+        precision_info = DeRham.calculate_precision_information(f)
         reduced = DeRham.zeta_coefficients(
             f;
             controlled_reduction_method = :nondegenerate,
             algorithm = :depthfirst,
             changef = false,
+            precision_info,
         )
         @test reduced isa Vector{ZZRingElem}
         @test reduced == smooth
@@ -72,4 +74,15 @@ end
         fastevaluation = false,
         changef = false,
     ) == smooth
+end
+
+@testset "nondegenerate working precision" begin
+    f = DeRham.fermat_hypersurface(3, 3, 7)
+    polygon, requested, lengths, working = DeRham.calculate_precision_information(f)
+    @test_throws r"nondegenerate reduction requires working precision at least" DeRham.zeta_coefficients(
+        f;
+        controlled_reduction_method = :nondegenerate,
+        changef = false,
+        precision_info = (polygon, requested, lengths, working-1),
+    )
 end

@@ -277,6 +277,10 @@ function _nondegenerate_option_refusal(fe, algorithm, options)
     options.context === nothing || return "does not accept precomputed reduction contexts"
     (options.dense_reduction === nothing && options.handoff_pole_order === nothing) ||
         return "does not accept explicit dense handoff options"
+    f = polynomial(fe)
+    field = base_ring(parent(f))
+    field isa Oscar.FinField && Oscar.order(field) == characteristic(field) && is_homogeneous(f) ||
+        return "requires a homogeneous equation over a prime field"
     return nothing
 end
 

@@ -146,6 +146,12 @@ function _sharp_series_length(fe, p, a, h, r)
     return Int(retained)
 end
 
+function _prescaled_column_working_precision(fe, p, h, relative_precision, series_length)
+    m = frobenius_term_pole_order(fe, h, series_length - 1)
+    column_precision = max(big(relative_precision) + weight(fe) - h + 1, 1)
+    return column_precision - _frobenius_column_scale_exponent(fe, p, m)
+end
+
 function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
     a = terminal_pole_order(cohomology_quotient(fe))
     _validate_series_precision_request(p, a, r_m)
@@ -154,12 +160,44 @@ function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
     for h = 1:a
         iszero(polygon.slopelengths[a-h+1]) && continue
         lengths[h] = max(lengths[h], _sharp_series_length(fe, p, a, h, r_m[h]))
-        m = frobenius_term_pole_order(fe, h, lengths[h] - 1)
-        column_precision = max(big(r_m[h]) + weight(fe) - h + 1, 1)
-        working =
-            max(working, column_precision - _frobenius_column_scale_exponent(fe, p, m))
+        working = max(working, _prescaled_column_working_precision(fe, p, h, r_m[h], lengths[h]))
     end
     return lengths, Int(working)
+end
+
+"""
+    _nondegenerate_working_precision(fe, p, polygon, r_m, N_m, available)
+
+Use the certified projective working precision for the retained Frobenius
+terms. For a column of basis pole `h`, let `P = p*(h+N_m[h]-1)` be its last
+source pole. Its term of pole `t` already carries the integral factor
+`(P-1)!/(t-1)!`. The normalized chain represents that term with the same
+`(t-1)!` as the projective final reduction.
+
+Nondegeneracy gives an invertible monomial splitting modulo `p` in each
+relevant degree, so its Hensel lift is integral. The factor `(t-1)!` absorbs
+the Griffiths–Dwork denominator `t-1` when a cofactor descends to pole
+`t-1`. Projection into Ψ keeps the factorial at its existing pole.
+Consequently the iterated splitting, recurrence, dense handoff and final
+projection preserve the working digits. The original pole denominator bound
+for the omitted terms depends on their cohomology classes and still certifies
+the same series lengths.
+
+The final scale is `p^weight(fe)/(P-1)!`. With `M` working digits it gives
+`M + weight(fe) - v_p((P-1)!)` absolute digits for the column. The existing
+bound chooses enough working digits for each Hodge piece using this scale.
+Return the available precision once it meets that bound for every retained column.
+"""
+function _nondegenerate_working_precision(fe, p, polygon, r_m, N_m, available)
+    a = terminal_pole_order(cohomology_quotient(fe))
+    required = big(1)
+    for h = 1:a
+        (iszero(polygon.slopelengths[a-h+1]) || iszero(N_m[h])) && continue
+        required = max(required, _prescaled_column_working_precision(fe, p, h, r_m[h], N_m[h]))
+    end
+    available >= required ||
+        throw(ArgumentError("nondegenerate reduction requires working precision at least $required"))
+    return available
 end
 
 function _ibm_binomial_valuation(n::Int, k::Int, p::Int)

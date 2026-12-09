@@ -343,6 +343,9 @@ function zeta_coefficients(
         (hodge_polygon, r_m, N_m, M) =
             calculate_precision_information(fe, Basis, verbose; relative_precision)
     end
+    if controlled_reduction_method === :nondegenerate
+        M = _nondegenerate_working_precision(fe, p, hodge_polygon, r_m, N_m, M)
+    end
 
     if handoff_pole_order !== nothing
         max_source_order_bound = _maximum_frobenius_source_order(fe, Basis, N_m, P)
