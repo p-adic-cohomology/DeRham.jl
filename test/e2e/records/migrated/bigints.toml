@@ -2,7 +2,7 @@
 name = "bigints__dim_1_deg_3_fermat_1"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.618
+runtime = 0.389
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_fermat_2"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.78
+runtime = 0.015
 example = "dim_1_deg_3_fermat_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -18,7 +18,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_fermat_3"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.754
+runtime = 0.015
 example = "dim_1_deg_3_fermat_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -26,7 +26,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_fermat_4"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 15.931
+runtime = 0.01
 example = "dim_1_deg_3_fermat_4"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -34,7 +34,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_1"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.728
+runtime = 0.023
 example = "dim_1_deg_3_random_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -42,7 +42,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_2"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 26.532
+runtime = 5.527
 example = "dim_1_deg_3_random_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -50,7 +50,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_3"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.054
+runtime = 0.04
 example = "dim_1_deg_3_random_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -58,7 +58,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_4"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.902
+runtime = 0.018
 example = "dim_1_deg_3_random_4"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -66,7 +66,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_5"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.861
+runtime = 0.098
 example = "dim_1_deg_3_random_5"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -74,7 +74,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_6"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.78
+runtime = 0.021
 example = "dim_1_deg_3_random_6"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -82,7 +82,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_7"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 17.356
+runtime = 0.016
 example = "dim_1_deg_3_random_7"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -90,7 +90,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_8"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.724
+runtime = 6.877
 example = "dim_1_deg_3_random_8"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -98,7 +98,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_random_9"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.815
+runtime = 0.063
 example = "dim_1_deg_3_random_9"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -106,7 +106,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_1"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.779
+runtime = 0.028
 example = "dim_1_deg_3_many_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -114,7 +114,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_2"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.858
+runtime = 0.043
 example = "dim_1_deg_3_many_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -122,7 +122,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_3"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.206
+runtime = 0.099
 example = "dim_1_deg_3_many_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -130,7 +130,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_4"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.264
+runtime = 0.128
 example = "dim_1_deg_3_many_4"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -138,7 +138,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_5"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.776
+runtime = 0.067
 example = "dim_1_deg_3_many_5"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -146,7 +146,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_6"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.764
+runtime = 0.077
 example = "dim_1_deg_3_many_6"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -154,7 +154,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_7"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 27.502
+runtime = 0.024
 example = "dim_1_deg_3_many_7"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -162,7 +162,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_8"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.198
+runtime = 0.022
 example = "dim_1_deg_3_many_8"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -170,7 +170,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_9"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.827
+runtime = 0.152
 example = "dim_1_deg_3_many_9"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -178,7 +178,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_10"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.296
+runtime = 0.028
 example = "dim_1_deg_3_many_10"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -186,7 +186,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_11"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.961
+runtime = 0.028
 example = "dim_1_deg_3_many_11"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -194,7 +194,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_3_many_12"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.234
+runtime = 0.018
 example = "dim_1_deg_3_many_12"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -202,7 +202,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_fermat_1"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.092
+runtime = 0.258
 example = "dim_1_deg_4_fermat_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -210,7 +210,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_fermat_2"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.473
+runtime = 0.311
 example = "dim_1_deg_4_fermat_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -218,7 +218,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_fermat_3"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.234
+runtime = 0.236
 example = "dim_1_deg_4_fermat_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -226,7 +226,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_1"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.212
+runtime = 3.941
 example = "dim_1_deg_4_random_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -234,7 +234,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_2"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.678
+runtime = 3.667
 example = "dim_1_deg_4_random_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -242,7 +242,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_3"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.216
+runtime = 0.819
 example = "dim_1_deg_4_random_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -250,7 +250,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_4"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.427
+runtime = 4.633
 example = "dim_1_deg_4_random_4"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -258,7 +258,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_5"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 0.968
+runtime = 2.806
 example = "dim_1_deg_4_random_5"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -266,7 +266,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_6"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.165
+runtime = 4.411
 example = "dim_1_deg_4_random_6"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -274,7 +274,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_7"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.36
+runtime = 3.614
 example = "dim_1_deg_4_random_7"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -282,7 +282,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_8"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.654
+runtime = 0.909
 example = "dim_1_deg_4_random_8"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -290,7 +290,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_random_9"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.134
+runtime = 3.918
 example = "dim_1_deg_4_random_9"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -298,7 +298,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_many_1"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.104
+runtime = 3.22
 example = "dim_1_deg_4_many_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -306,7 +306,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_many_2"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.082
+runtime = 4.399
 example = "dim_1_deg_4_many_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -314,7 +314,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_many_3"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.241
+runtime = 1.114
 example = "dim_1_deg_4_many_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }
 
@@ -322,6 +322,6 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigin
 name = "bigints__dim_1_deg_4_many_4"
 type = "zeta_coefficients"
 tags = ["bigint"]
-runtime = 1.603
+runtime = 2.899
 example = "dim_1_deg_4_many_4"
 parameters = { algorithm = "depthfirst", fastevaluation = true, always_use_bigints = true }

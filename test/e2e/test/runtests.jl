@@ -557,6 +557,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             0.2,
             Dict{String,Any}(
                 "algorithm" => "default",
+                "controlled_reduction_method" => "auto",
                 "dense_reduction" => nothing,
                 "linear_recurrence_algorithm" => "finitediff",
                 "sqrt_linear_recurrence_min_length" => nothing,
@@ -575,6 +576,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
               E2E.priming_configuration_key(uncovered, example)
         for (option, value) in (
             "algorithm" => "pchunk",
+            "controlled_reduction_method" => "nondegenerate",
             "dense_reduction" => "akr_levelbylevel",
             "linear_recurrence_algorithm" => "sqrt",
             "fastevaluation" => false,
@@ -1252,6 +1254,16 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             @test E2E.Common.parse_kwargs(params) ==
                   Dict{Symbol,Any}(:algorithm => Symbol(algorithm))
         end
+        for method in ("auto", "Ssmooth", "nondegenerate")
+            params = Dict("controlled_reduction_method" => method)
+            @test isnothing(validate("shared", params))
+            @test E2E.Common.parse_kwargs(params) ==
+                  Dict(:controlled_reduction_method => Symbol(method))
+        end
+        @test_throws r"controlled_reduction_method must be a string" validate(
+            "invalid method",
+            Dict("controlled_reduction_method" => "unsupported"),
+        )
         dense_parameters = Dict{String,Any}(
             "dense_reduction" => "akr_levelbylevel",
             "handoff_pole_order" => 3,

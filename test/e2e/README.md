@@ -131,7 +131,8 @@ these records.
 
 All `Lpoly`-derived record types accept the shared DeRham computation options
 recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
-`algorithm`, `dense_reduction`, `handoff_pole_order`, `termorder`, `vars_reversed`,
+`algorithm`, `controlled_reduction_method`, `dense_reduction`, `handoff_pole_order`,
+`termorder`, `vars_reversed`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
@@ -151,6 +152,9 @@ validation checks that the handoff lies between the terminal and declared
 source orders. Execution checks the declaration against the generated bound
 before reduction.
 `S` must be an array and `termorder` must be a string.
+`controlled_reduction_method` accepts `"auto"`, `"Ssmooth"`, or
+`"nondegenerate"`. Select explicit nondegenerate records with
+`--tag=nondegenerate`.
 `linear_recurrence_algorithm` accepts `"finitediff"` or `"sqrt"`. Set
 `sqrt_linear_recurrence_min_length` to a positive integer to enable the
 square-root method with `"sqrt"`. Omitting the cutoff uses finite differences.
@@ -242,7 +246,8 @@ Keep the complete priming set under five minutes in one fresh Julia 1.13.2
 process. A validation guard requires a priming record for every configuration
 whose cheapest catalogue record has `runtime < ci_seconds`; configurations
 whose records all meet or exceed that threshold are exempt. A configuration
-uses variety dimension and the code-path options `algorithm`, `dense_reduction`,
+uses variety dimension and the code-path options `algorithm`,
+`controlled_reduction_method`, `dense_reduction`,
 `linear_recurrence_algorithm`, `sqrt_linear_recurrence_min_length`,
 `fastevaluation`, `changef`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `termorder`, and `k`. The cutoff contributes when the record requests

@@ -1,0 +1,47 @@
+[[test]]
+name = "nondegenerate_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["nondegenerate"]
+runtime = 0.165
+example = "dim_1_deg_3_fermat_1"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
+
+[[test]]
+name = "nondegenerate_fermat_cubic_p7_newton"
+type = "newton_polygon"
+tags = ["nondegenerate"]
+runtime = 2.151
+example = "dim_1_deg_3_fermat_1"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
+
+[[test]]
+name = "nondegenerate_fermat_cubic_p7_point_counts"
+type = "point_counts"
+tags = ["nondegenerate"]
+runtime = 0.358
+example = "dim_1_deg_3_fermat_1"
+parameters = { k = 2, algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
+
+[[test]]
+name = "nondegenerate_fermat_quartic_p7"
+type = "zeta_coefficients"
+tags = ["nondegenerate"]
+runtime = 0.517
+example = "dim_1_deg_4_fermat_1"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
+
+[[test]]
+name = "nondegenerate_fermat_quartic_p11"
+type = "zeta_coefficients"
+tags = ["nondegenerate"]
+runtime = 0.439
+example = "dim_1_deg_4_fermat_2"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
+
+[[test]]
+name = "nondegenerate_sparse_quartic_p7"
+type = "zeta_coefficients"
+tags = ["nondegenerate"]
+runtime = 2.854
+example = "supportcone_sparse_plane_quartic"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }

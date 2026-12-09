@@ -4,7 +4,14 @@ ci_seconds = 30.0
 presubmit_budget_seconds = 35.0
 
 [presubmit]
-records = ["double_cover_conic_nonsplit_p3", "double_cover_conic_split_p3"]
+records = [
+    "double_cover_conic_nonsplit_p3",
+    "double_cover_conic_split_p3",
+    "nondegenerate_fermat_cubic_p7_newton",
+    "nondegenerate_fermat_quartic_p7",
+    "nondegenerate_fermat_quartic_p11",
+    "nondegenerate_sparse_quartic_p7",
+]
 
 [priming]
 records = [
@@ -40,7 +47,9 @@ records = [
     "empty_s_depthfirst_fermat_k3_p3_matrix",
     "empty_s_varbyvar_fermat_cubic_p7",
     "empty_s_supportcone_plane_quartic_p7",
+    "nondegenerate_fermat_cubic_p7",
+    "nondegenerate_fermat_cubic_p7_point_counts",
 ]
 
 [tags]
-allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection"]
+allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection", "nondegenerate"]
