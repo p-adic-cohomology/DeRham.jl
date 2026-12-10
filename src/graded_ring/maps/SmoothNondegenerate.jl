@@ -1,9 +1,19 @@
+function _is_diagonal_hypersurface(f, variables, degree)
+    degree > 0 && length(f) == variables || return false
+    return all(1:length(f)) do i
+        exponent = exponent_vector(f, i)
+        return sum(exponent) == degree && count(!iszero, exponent) == 1
+    end
+end
 
 function is_Ssmooth(f, P, S)
     p = characteristic(parent(f))
     n = length(gens(parent(f))) - 1
     d = total_degree(f)
     _validate_controlled_selection(n, S)
+    if isempty(S) && p > 0 && _is_diagonal_hypersurface(f, n + 1, d)
+        return !iszero(rem(d, p))
+    end
     l = _reduction_g_degree(P) + d - length(S)
 
     PR = parent(f)
@@ -86,18 +96,20 @@ function _find_Ssmooth_model(build_setup, f, params, changef)
     for i = 1:num_iter
         try
             return f_changed, f_transformed, build_setup(f_transformed)
-        catch e
+        catch exception
+            exception isa ArgumentError || rethrow()
+            message = exception.msg
+            message == "f is not smooth" && return false, false, false
+            (
+                message == "matrix from f is not right invertible" ||
+                message == "f is not nondegenerate"
+            ) || rethrow()
             (0 < params.verbose) &&
                 println("This f is not S-smooth, changing to one that is")
-            if isa(e, ArgumentError) && e.msg == "f is not smooth"
-
-                return false, false, false
-            else
-                mat = rand(SLn)
-                new_vars = matrix(mat) * vars
-                f_transformed = evaluate(f, new_vars)
-                f_changed = true
-            end
+            mat = rand(SLn)
+            new_vars = matrix(mat) * vars
+            f_transformed = evaluate(f, new_vars)
+            f_changed = true
         end
     end
     return (false, false, false)

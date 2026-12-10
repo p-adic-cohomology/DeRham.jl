@@ -25,7 +25,11 @@ function testEllCurve1_7()
     (_, automatic_relative_precision, _, _) =
         DeRham.calculate_precision_information(f, basis)
     @test automatic_relative_precision == [1, 2]
-    frobmat = DeRham.zeta_coefficients(f, givefrobmat = true)[1]
+    frobmat = DeRham.zeta_coefficients(
+        f;
+        givefrobmat = true,
+        controlled_reduction_method = :Ssmooth,
+    )[1]
     @test frobmat isa MatElem
     @test modulus(base_ring(frobmat)) == 343
     expected = Matrix(ZZ[231 11; 294 17])

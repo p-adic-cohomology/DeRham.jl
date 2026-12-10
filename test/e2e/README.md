@@ -142,7 +142,8 @@ Use `--tag=sperber_voight` to select these records together.
 
 The other `Lpoly`-derived record types share the DeRham computation options
 `S`, `verbose`, `changef`, `givefrobmat`,
-`algorithm`, `dense_reduction`, `handoff_pole_order`, `termorder`, `vars_reversed`,
+`algorithm`, `controlled_reduction_method`, `dense_reduction`, `handoff_pole_order`,
+`termorder`, `vars_reversed`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
@@ -162,6 +163,9 @@ validation checks that the handoff lies between the terminal and declared
 source orders. Execution checks the declaration against the generated bound
 before reduction.
 `S` must be an array and `termorder` must be a string.
+`controlled_reduction_method` accepts `"auto"`, `"Ssmooth"`, or
+`"nondegenerate"`. Select explicit nondegenerate records with
+`--tag=nondegenerate`.
 `linear_recurrence_algorithm` accepts `"finitediff"` or `"sqrt"`. Set
 `sqrt_linear_recurrence_min_length` to a positive integer to enable the
 square-root method with `"sqrt"`. Omitting the cutoff uses finite differences.
@@ -253,7 +257,8 @@ Keep the complete priming set under five minutes in one fresh Julia 1.13.2
 process. A validation guard requires a priming record for every configuration
 whose cheapest catalogue record has `runtime < ci_seconds`; configurations
 whose records all meet or exceed that threshold are exempt. A configuration
-uses variety dimension and the code-path options `algorithm`, `dense_reduction`,
+uses variety dimension and the code-path options `algorithm`,
+`controlled_reduction_method`, `dense_reduction`,
 `linear_recurrence_algorithm`, `sqrt_linear_recurrence_min_length`,
 `fastevaluation`, `changef`, `always_use_bigints`, `use_gpu`, `use_threads`,
 `termorder`, and `k`. The cutoff contributes when the record requests
@@ -269,7 +274,10 @@ method, so `akr` and `akr_naive` share a configuration when used as
 controlled reduction, intermediate controlled-to-dense reduction, and
 dense-only reduction at the maximum. It derives the route from the record's
 orders. The executor verifies the bound at its effective precision during the
-timed run. `S` does not split configurations.
+timed run. The key uses the controlled reduction method for the input model
+and execution options. Automatic cases that would search for a nondegenerate
+model have their own key because selection can succeed or fall back to S-smooth.
+The selection `S` contributes through the method and handoff route.
 For a projective record with `S=[]` and a controlled policy, omitting both
 handoff options uses the level-by-level method and the intermediate route in
 the priming key. The `empty_selection` tag selects the corresponding regressions.
@@ -403,6 +411,20 @@ Julia 1.13.2 on the shared host. The run used the fixed priming set, which
 includes the cubic surface, and then ran the two quartic cases. The explicit
 handoff uses the stored quartic reference, independently verified by counting
 11, 83, and 296 points over F7, F49, and F343, respectively.
+
+The December 10, 2026 refresh of 100 declarations uses the harness's
+post-priming `actual_runtime` from exact-name selections on source
+`8d6518fc804db34c3981c6536a5625d85add3949` with Julia 1.13.2 on the shared
+development host. The fixed priming set took 83.898 seconds. Fixed seeds
+selected the nondegenerate engine for records whose default searches for a
+model.
+
+The small-characteristic quartic selection update uses the median of three
+post-priming `actual_runtime` measurements for each of the 59 Artin-invariant
+records and `baseline__vanishing_3`. The exact-name runs used Julia 1.13.2
+on source `d255a0d0e45a4e29ba0178dadf1f39773289859b` and on main at
+`0efa60f13b05edc3e45cc43dce3a6ef8c976a7e5`. Both arms ran the fixed priming
+list from that main revision plus `zenodo_artin_invariant_p5_r135`.
 
 The Sperber–Voight runtime refresh uses Julia 1.13.2 and source `b8de73e`
 on the shared host. The boundary cubic and dense quartic declarations use

@@ -8,91 +8,91 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 [[test]]
 name = "baseline__dim_2_deg_4_many_1"
 type = "zeta_coefficients"
-runtime = 13.472
+runtime = 2.674
 example = "dim_2_deg_4_many_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_2"
 type = "zeta_coefficients"
-runtime = 12.134
+runtime = 2.950
 example = "dim_2_deg_4_many_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_3"
 type = "zeta_coefficients"
-runtime = 13.484
+runtime = 2.986
 example = "dim_2_deg_4_many_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_4"
 type = "zeta_coefficients"
-runtime = 20.019
+runtime = 2.847
 example = "dim_2_deg_4_many_4"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_5"
 type = "zeta_coefficients"
-runtime = 211.701
+runtime = 33.858
 example = "dim_2_deg_4_many_5"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_6"
 type = "zeta_coefficients"
-runtime = 268.721
+runtime = 35.174
 example = "dim_2_deg_4_many_6"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_7"
 type = "zeta_coefficients"
-runtime = 14.328
+runtime = 3.088
 example = "dim_2_deg_4_many_7"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_4_many_8"
 type = "zeta_coefficients"
-runtime = 13.788
+runtime = 2.871
 example = "dim_2_deg_4_many_8"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_5_fermat_1"
 type = "zeta_coefficients"
-runtime = 150.0
+runtime = 72.503
 example = "dim_2_deg_5_fermat_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_5_fermat_2"
 type = "zeta_coefficients"
-runtime = 624.640
+runtime = 85.106
 example = "dim_2_deg_5_fermat_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__dim_2_deg_5_many_1"
 type = "zeta_coefficients"
-runtime = 1884.736
+runtime = 235.668
 example = "dim_2_deg_5_many_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__vanishing_2"
 type = "zeta_coefficients"
-runtime = 3.131
+runtime = 0.995
 example = "vanishing_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__vanishing_3"
 type = "zeta_coefficients"
-runtime = 100.0
+runtime = 149.945
 example = "vanishing_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 

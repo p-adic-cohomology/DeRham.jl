@@ -26,7 +26,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p3_h8"
 type = "artin_mazur_height"
 tags = []
-runtime = 10.128
+runtime = 4.857
 example = "zenodo_22784396_p3_r3994"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -34,7 +34,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p3_h8"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 476.193
+runtime = 206.909
 example = "zenodo_22784396_p3_r3994"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -42,7 +42,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p3_h8"
 type = "picard_rank_bound"
 tags = []
-runtime = 476.193
+runtime = 250.609
 example = "zenodo_22784396_p3_r3994"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -146,7 +146,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p5_h9"
 type = "artin_mazur_height"
 tags = []
-runtime = 5.515
+runtime = 3.445
 example = "zenodo_22784396_p5_r2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -154,7 +154,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p5_h9"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 200.118
+runtime = 101.845
 example = "zenodo_22784396_p5_r2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -162,7 +162,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p5_h9"
 type = "picard_rank_bound"
 tags = []
-runtime = 241.028
+runtime = 123.457
 example = "zenodo_22784396_p5_r2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -290,7 +290,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p7_h10"
 type = "artin_mazur_height"
 tags = []
-runtime = 8.968
+runtime = 3.610
 example = "zenodo_22784396_p7_r917"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -298,7 +298,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p7_h10"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 44.602
+runtime = 48.614
 example = "zenodo_22784396_p7_r917"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -306,7 +306,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p7_h10"
 type = "picard_rank_bound"
 tags = []
-runtime = 57.491
+runtime = 56.795
 example = "zenodo_22784396_p7_r917"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -338,7 +338,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_artin_mazur_height_p11_h3"
 type = "artin_mazur_height"
 tags = []
-runtime = 11.469
+runtime = 5.283
 example = "zenodo_22784396_p11_r244"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -346,7 +346,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_k3_geometric_picard_rank_p11_h3"
 type = "k3_geometric_picard_rank"
 tags = []
-runtime = 58.205
+runtime = 31.503
 example = "zenodo_22784396_p11_r244"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -354,7 +354,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 name = "zenodo_picard_rank_bound_p11_h3"
 type = "picard_rank_bound"
 tags = []
-runtime = 59.981
+runtime = 46.387
 example = "zenodo_22784396_p11_r244"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 

@@ -75,7 +75,46 @@ function _priming_handoff_route(record, example)
     return handoff_order == terminal_order ? :controlled_to_terminal : :controlled_to_dense
 end
 
-function priming_configuration_key(record::ExecutionRecord, example::ExampleCase)
+function _priming_controlled_method(record, example, nondegenerate_models)
+    parameters = record.parameters
+    method = Symbol(get(parameters, "controlled_reduction_method", "auto"))
+    method === :auto || return method
+    model = get(example.variety, "model", nothing)
+    model isa AbstractDict &&
+    get(model, "kind", nothing) in ("plane_curve", "projective_hypersurface") ||
+        return :Ssmooth
+    S = get(parameters, "S", [-1])
+    algorithm = Symbol(get(parameters, "algorithm", "default"))
+    recurrence = Symbol(get(parameters, "linear_recurrence_algorithm", "finitediff"))
+    options = (;
+        use_gpu = get(parameters, "use_gpu", false),
+        use_threads = get(parameters, "use_threads", false),
+        context = nothing,
+        dense_reduction = get(parameters, "dense_reduction", nothing),
+        handoff_pole_order = get(parameters, "handoff_pole_order", nothing),
+    )
+    fe = DeRham.ProjectiveHypersurface(Common.build_input(example, record))
+    refusal = DeRham._nondegenerate_selection_refusal(fe, S, algorithm, recurrence, options)
+    refusal === nothing || return :Ssmooth
+    changef = get(parameters, "changef", true)
+    preference = DeRham._automatic_nondegenerate_model_preference(fe, algorithm, changef)
+    preference === :Ssmooth && return :Ssmooth
+    p = Common.resolve_prime(example, record)
+    nondegenerate = get!(
+        () -> DeRham.is_Ssmooth(DeRham.polynomial(fe), Int[]),
+        nondegenerate_models,
+        (example.id, p),
+    )
+    nondegenerate && return :nondegenerate
+    search = changef && preference === :model_search
+    return search ? :model_search : :Ssmooth
+end
+
+function priming_configuration_key(
+    record::ExecutionRecord,
+    example::ExampleCase,
+    nondegenerate_models = Dict{Tuple{String,Int},Bool}(),
+)
     parameters = record.parameters
     include_cutoff =
         get(parameters, "linear_recurrence_algorithm", "finitediff") == "sqrt" &&
@@ -101,9 +140,15 @@ function priming_configuration_key(record::ExecutionRecord, example::ExampleCase
     else
         DeRham._normalize_dense_reduction_method(Symbol(dense_option))
     end
+    method = _priming_controlled_method(record, example, nondegenerate_models)
     return (
         Int(example.variety["dim"]),
-        (options..., "dense_reduction" => dense_method, "handoff_route" => route),
+        (
+            options...,
+            "controlled_reduction_method" => method,
+            "dense_reduction" => dense_method,
+            "handoff_route" => route,
+        ),
     )
 end
 
@@ -169,12 +214,17 @@ function priming_coverage_errors(
     priming_names = Set(config.priming_records)
     primed_configurations = Set{Any}()
     configurations = Dict{Any,Vector{ExecutionRecord}}()
+    nondegenerate_models = Dict{Tuple{String,Int},Bool}()
     errors = String[]
     for record in records
         example = get(catalogue.examples, record.example, nothing)
         example === nothing && continue
         key = try
-            priming_configuration_key(record, example)
+            if record.runtime >= config.ci_seconds && record.name ∉ priming_names
+                _priming_handoff_route(record, example)
+                continue
+            end
+            priming_configuration_key(record, example, nondegenerate_models)
         catch e
             push!(
                 errors,

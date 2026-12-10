@@ -234,8 +234,12 @@ function priming_records_for(
     records_by_name = Dict(record.name => record for record in records)
     priming = [records_by_name[name] for name in config.priming_records]
     selection.mode == :workflow && selection.value == :presubmit || return priming
-    configuration(record) =
-        priming_configuration_key(record, catalogue.examples[record.example])
+    nondegenerate_models = Dict{Tuple{String,Int},Bool}()
+    configuration(record) = priming_configuration_key(
+        record,
+        catalogue.examples[record.example],
+        nondegenerate_models,
+    )
     selected_configurations = Set(
         configuration(record) for
         record in selected.records if haskey(catalogue.examples, record.example)
@@ -270,7 +274,13 @@ function run_e2e(
     args::AbstractVector{<:AbstractString};
     primed::Union{Nothing,AbstractVector{<:AbstractString}} = nothing,
 )
-    loaded = _load_e2e_selection(e2e_root, args)
+    return run_e2e(_load_e2e_selection(e2e_root, args); primed)
+end
+
+function run_e2e(
+    loaded::NamedTuple;
+    primed::Union{Nothing,AbstractVector{<:AbstractString}} = nothing,
+)
     if primed === nothing
         return run_selected(
             loaded.catalogue,
@@ -295,7 +305,10 @@ names, so that other tests can run on the compiled code paths before the
 selected records.
 """
 function prime_e2e(e2e_root::AbstractString, args::AbstractVector{<:AbstractString})
-    loaded = _load_e2e_selection(e2e_root, args)
+    return prime_e2e(_load_e2e_selection(e2e_root, args))
+end
+
+function prime_e2e(loaded::NamedTuple)
     run_selected(
         loaded.catalogue,
         (broad = true, records = ExecutionRecord[]),

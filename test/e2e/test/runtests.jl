@@ -557,6 +557,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             0.2,
             Dict{String,Any}(
                 "algorithm" => "default",
+                "controlled_reduction_method" => "auto",
                 "dense_reduction" => nothing,
                 "linear_recurrence_algorithm" => "finitediff",
                 "sqrt_linear_recurrence_min_length" => nothing,
@@ -575,6 +576,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
               E2E.priming_configuration_key(uncovered, example)
         for (option, value) in (
             "algorithm" => "pchunk",
+            "controlled_reduction_method" => "nondegenerate",
             "dense_reduction" => "akr_levelbylevel",
             "linear_recurrence_algorithm" => "sqrt",
             "fastevaluation" => false,
@@ -671,6 +673,30 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         actual_config = E2E.load_config(joinpath(e2e_root, "config.toml"))
         actual_catalogue = E2E.load_example_catalogue(e2e_root)
         actual_records = E2E.load_execution_records(e2e_root)
+        fermat = actual_catalogue.examples["dim_1_deg_3_fermat_1"]
+        degenerate = actual_catalogue.examples["dim_1_deg_3_random_2"]
+        fixed_model = Dict{String,Any}("algorithm" => "depthfirst", "changef" => false)
+        auto_fermat = record("auto_fermat", 0.1, fixed_model; example = fermat.id)
+        auto_degenerate =
+            record("auto_degenerate", 0.1, fixed_model; example = degenerate.id)
+        explicit_smooth = record(
+            "explicit_smooth",
+            0.1,
+            merge(fixed_model, Dict("controlled_reduction_method" => "Ssmooth"));
+            example = degenerate.id,
+        )
+        @test E2E.priming_configuration_key(auto_fermat, fermat) !=
+              E2E.priming_configuration_key(auto_degenerate, degenerate)
+        @test E2E.priming_configuration_key(explicit_smooth, degenerate) ==
+              E2E.priming_configuration_key(auto_degenerate, degenerate)
+        fermat_priming = E2E.CatalogueConfig(0.1, 0.25, Set{String}(), [auto_fermat.name])
+        method_errors = E2E.priming_coverage_errors(
+            actual_catalogue,
+            [auto_fermat, auto_degenerate],
+            fermat_priming,
+        )
+        @test occursin(repr(auto_degenerate.name), only(method_errors))
+
         dense_example = actual_catalogue.examples["dense_handoff_fermat_p2"]
         dense_parameters = Dict{String,Any}(
             "algorithm" => "depthfirst",
@@ -1252,6 +1278,16 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             @test E2E.Common.parse_kwargs(params) ==
                   Dict{Symbol,Any}(:algorithm => Symbol(algorithm))
         end
+        for method in ("auto", "Ssmooth", "nondegenerate")
+            params = Dict("controlled_reduction_method" => method)
+            @test isnothing(validate("shared", params))
+            @test E2E.Common.parse_kwargs(params) ==
+                  Dict(:controlled_reduction_method => Symbol(method))
+        end
+        @test_throws r"controlled_reduction_method must be a string" validate(
+            "invalid method",
+            Dict("controlled_reduction_method" => "unsupported"),
+        )
         dense_parameters = Dict{String,Any}(
             "dense_reduction" => "akr_levelbylevel",
             "handoff_pole_order" => 3,

@@ -43,9 +43,13 @@ const UNIT_TEST_TIERS = [
     "reduction/AKRCutoff.jl" => :ci,
     "reduction/FrontendMethods.jl" => :ci,
     "reduction/SqrtLinearRecurrence.jl" => :ci,
+    "recurrence/PolynomialMatrixRecurrence.jl" => :ci,
     "reduction/EngineInterfaces.jl" => :ci,
     "reduction/AccountingEngine.jl" => :ci,
     "reduction/MatrixEngine.jl" => :ci,
+    "reduction/NondegenerateMatrix.jl" => :ci,
+    "reduction/NondegenerateEngine.jl" => :ci,
+    "reduction/NondegenerateSelection.jl" => :ci,
     "reduction/RuvRebinding.jl" => :ci,
     "reduction/DepthFirstPolicy.jl" => :ci,
     "reduction/SupportCone.jl" => :ci,
@@ -55,6 +59,7 @@ const UNIT_TEST_TIERS = [
     "reduction/PChunkLimits.jl" => :ci,
     "reduction/PChunkThreading.jl" => :ci,
     "graded_ring/GradedExpCache.jl" => :ci,
+    "graded_ring/NondegenerateGradedPieces.jl" => :ci,
     "e2e/test/runtests.jl" => :ci,
 ]
 
@@ -88,9 +93,11 @@ end
 
 function run_de_rham_test_suite!(args::AbstractVector{<:AbstractString})
     workflow = unit_test_workflow(args)
+    loaded = nothing
     primed = String[]
     priming_timing = @timed @testset "E2E priming" begin
-        append!(primed, E2E.prime!(args))
+        loaded = E2E._load_e2e_selection(joinpath(@__DIR__, "e2e"), args)
+        append!(primed, E2E.prime_e2e(loaded))
     end
     println(
         "[tests] priming: wall=$(round(priming_timing.time, digits = 3))s " *
@@ -102,7 +109,7 @@ function run_de_rham_test_suite!(args::AbstractVector{<:AbstractString})
     e2e_timing = nothing
     if workflow == :presubmit
         e2e_timing = @timed @testset "E2E" begin
-            E2E.run!(args; primed = primed)
+            E2E.run_e2e(loaded; primed)
         end
     end
 
@@ -119,7 +126,7 @@ function run_de_rham_test_suite!(args::AbstractVector{<:AbstractString})
 
     if e2e_timing === nothing
         e2e_timing = @timed @testset "E2E" begin
-            E2E.run!(args; primed = primed)
+            E2E.run_e2e(loaded; primed)
         end
     end
 

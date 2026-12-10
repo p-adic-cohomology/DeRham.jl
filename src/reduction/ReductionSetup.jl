@@ -125,6 +125,7 @@ struct ReductionSetup{F,S}
     use_threads::Bool
     always_use_bigints::Bool
     fastevaluation::Bool
+    controlled_reduction_method::Symbol
 end
 
 function _normalize_dense_reduction_method(method)
@@ -267,6 +268,112 @@ function _validate_reduction_setup(
     return nothing
 end
 
+function _nondegenerate_option_refusal(fe, algorithm, options)
+    fe isa ProjectiveHypersurface || return "requires a projective hypersurface"
+    algorithm in (:default, :depthfirst, :varbyvar, :pchunk, :supportcone) ||
+        return "does not support algorithm=$algorithm"
+    options.use_gpu && return "requires CPU execution"
+    options.use_threads && return "requires unthreaded execution"
+    options.context === nothing || return "does not accept precomputed reduction contexts"
+    (options.dense_reduction === nothing && options.handoff_pole_order === nothing) ||
+        return "does not accept explicit dense handoff options"
+    f = polynomial(fe)
+    field = base_ring(parent(f))
+    field isa Oscar.FinField &&
+    Oscar.order(field) == characteristic(field) &&
+    is_homogeneous(f) || return "requires a homogeneous equation over a prime field"
+    d = total_degree(f)
+    d > 0 && !iszero(rem(d, characteristic(field))) ||
+        return "requires positive degree prime to the field characteristic"
+    return nothing
+end
+
+function _nondegenerate_selection_refusal(fe, S, algorithm, recurrence_algorithm, options)
+    refusal = _nondegenerate_option_refusal(fe, algorithm, options)
+    refusal === nothing || return refusal
+    isequal(S, [-1]) || return "requires the default S option"
+    recurrence_algorithm === :finitediff || return "requires finite-difference recurrences"
+    return nothing
+end
+
+function _automatic_nondegenerate_model_preference(
+    fe::ProjectiveHypersurface,
+    algorithm,
+    changef,
+)
+    algorithm in (:default, :depthfirst) || return :model_search
+    f = polynomial(fe)
+    P = cohomology_quotient(fe)
+    p = characteristic(parent(f))
+    if changef && P.n == 3 && P.d == 4 && p <= 7
+        return length(f) >= 27 ? :Ssmooth : :original_model
+    end
+    if P.n == 2 && p <= 11 && P.d >= 7 && length(f) == binomial(widen(P.d) + 2, 2)
+        return :Ssmooth
+    end
+    return :model_search
+end
+
+"""
+    _has_coordinate_powers(f, d)
+
+Each coordinate point must have a nonzero logarithmic partial derivative
+for a degree-`d` equation to be nondegenerate. This requires its pure power
+in `f`.
+"""
+function _has_coordinate_powers(f, d)
+    return all(x -> !iszero(coeff(f, x^d)), gens(parent(f)))
+end
+
+function _nondegenerate_model(fe, changef, verbose)
+    f = polynomial(fe)
+    if !changef
+        return is_Ssmooth(f, Int[]) ? fe : nothing
+    end
+    changed, model, _ = _find_Ssmooth_model(f, (; verbose), changef) do candidate
+        is_Ssmooth(candidate, Int[]) || throw(ArgumentError("f is not nondegenerate"))
+        return nothing
+    end
+    model === false && return nothing
+    return changed ? ProjectiveHypersurface(model) : fe
+end
+
+function _select_controlled_reduction_method(
+    fe,
+    method,
+    S,
+    algorithm,
+    changef,
+    verbose,
+    recurrence_algorithm,
+    options,
+)
+    method === :Ssmooth && return fe, method
+    (method === :auto || method === :nondegenerate) || throw(
+        ArgumentError(
+            "controlled_reduction_method must be :auto, :Ssmooth, or :nondegenerate",
+        ),
+    )
+    refusal =
+        _nondegenerate_selection_refusal(fe, S, algorithm, recurrence_algorithm, options)
+    if refusal === nothing
+        if method === :auto
+            preference = _automatic_nondegenerate_model_preference(fe, algorithm, changef)
+            preference === :Ssmooth && return fe, :Ssmooth
+            if preference === :original_model
+                _has_coordinate_powers(polynomial(fe), cohomology_quotient(fe).d) ||
+                    return fe, :Ssmooth
+                changef = false
+            end
+        end
+        model = _nondegenerate_model(fe, changef, verbose)
+        model === nothing || return model, :nondegenerate
+        refusal = "could not find a nondegenerate model for the requested options"
+    end
+    method === :auto && return fe, :Ssmooth
+    throw(ArgumentError("nondegenerate reduction $refusal"))
+end
+
 """
     reduction_setup(fe, S, algorithm; kwargs...)
 
@@ -289,13 +396,31 @@ function reduction_setup(
     dense_reduction = nothing,
     handoff_pole_order = nothing,
     dense_only = false,
+    controlled_reduction_method = :Ssmooth,
 )
     allowed_policies = _reduction_allowed_policies(fe)
     _validate_reduction_setup(fe, algorithm; use_gpu, context, controlled = !dense_only)
+    nondegenerate = controlled_reduction_method === :nondegenerate
+    if nondegenerate
+        options = (; use_gpu, use_threads, context, dense_reduction, handoff_pole_order)
+        refusal = _nondegenerate_option_refusal(fe, algorithm, options)
+        refusal === nothing || throw(ArgumentError("nondegenerate reduction $refusal"))
+        isempty(S) ||
+            throw(ArgumentError("nondegenerate reduction uses an empty selection"))
+        dense_only &&
+            throw(ArgumentError("nondegenerate reduction requires controlled reduction"))
+    elseif controlled_reduction_method !== :Ssmooth
+        throw(
+            ArgumentError(
+                "unknown controlled reduction method $controlled_reduction_method",
+            ),
+        )
+    end
     P = cohomology_quotient(fe)
     terminal_order = terminal_pole_order(P)
     minimum_order =
-        dense_only ? terminal_order : _minimum_controlled_handoff_order(fe, S, algorithm)
+        dense_only || nondegenerate ? terminal_order :
+        _minimum_controlled_handoff_order(fe, S, algorithm)
     if minimum_order > terminal_order &&
        dense_reduction === nothing &&
        handoff_pole_order === nothing
@@ -321,6 +446,9 @@ function reduction_setup(
         selected_handoff_order === nothing &&
             throw(ArgumentError("dense-only reduction requires a handoff pole order"))
         policy, selected_S, selected_variable = :dense_handoff, Int[], nothing
+    elseif nondegenerate
+        policy = algorithm === :default ? :depthfirst : algorithm
+        selected_S, selected_variable = S, nothing
     elseif algorithm == :default
         policy, selected_S, selected_variable, required_S = varbyvar_reduction_setup(fe, S)
     else
@@ -357,6 +485,7 @@ function reduction_setup(
         use_threads,
         always_use_bigints,
         fastevaluation,
+        controlled_reduction_method,
     )
 end
 

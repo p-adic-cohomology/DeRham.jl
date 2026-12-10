@@ -20,6 +20,7 @@ const COMMON_PARAMETERS = Set([
     "changef",
     "givefrobmat",
     "algorithm",
+    "controlled_reduction_method",
     "dense_reduction",
     "handoff_pole_order",
     "handoff_source_order",
@@ -65,6 +66,13 @@ function validate_common_parameters(name::AbstractString, params::AbstractDict)
         params["algorithm"] in COMMON_ALGORITHMS || error(
             "execution record $(repr(name)): unknown algorithm $(repr(get(params, "algorithm", nothing)))",
         )
+    end
+    if haskey(params, "controlled_reduction_method")
+        method = params["controlled_reduction_method"]
+        method isa AbstractString && method in ("auto", "Ssmooth", "nondegenerate") ||
+            error(
+                "execution record $(repr(name)): controlled_reduction_method must be a string naming auto, Ssmooth, or nondegenerate",
+            )
     end
     if haskey(params, "dense_reduction")
         value = params["dense_reduction"]
@@ -298,8 +306,13 @@ function parse_kwargs(params::AbstractDict)
         k == "handoff_source_order" && continue
         sym = Symbol(k)
         kwargs[sym] =
-            if sym in
-               (:algorithm, :dense_reduction, :termorder, :linear_recurrence_algorithm)
+            if sym in (
+                :algorithm,
+                :controlled_reduction_method,
+                :dense_reduction,
+                :termorder,
+                :linear_recurrence_algorithm,
+            )
                 Symbol(v)
             elseif sym in (:S, :sqrt_linear_recurrence_min_length)
                 Int.(v)
