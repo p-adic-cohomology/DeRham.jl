@@ -2,7 +2,7 @@
 name = "nondegenerate_fermat_cubic_p7"
 type = "zeta_coefficients"
 tags = ["nondegenerate"]
-runtime = 0.735
+runtime = 0.003
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
 
@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "nondegenerate_fermat_cubic_p7_newton"
 type = "newton_polygon"
 tags = ["nondegenerate"]
-runtime = 3.957
+runtime = 1.087
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
 
@@ -18,7 +18,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "nondegenerate_fermat_cubic_p7_point_counts"
 type = "point_counts"
 tags = ["nondegenerate"]
-runtime = 1.109
+runtime = 0.002
 example = "dim_1_deg_3_fermat_1"
 parameters = { k = 2, algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
 
@@ -26,7 +26,7 @@ parameters = { k = 2, algorithm = "depthfirst", changef = false, controlled_redu
 name = "nondegenerate_fermat_quartic_p7"
 type = "zeta_coefficients"
 tags = ["nondegenerate"]
-runtime = 1.272
+runtime = 0.132
 example = "dim_1_deg_4_fermat_1"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
 
@@ -34,7 +34,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "nondegenerate_fermat_quartic_p11"
 type = "zeta_coefficients"
 tags = ["nondegenerate"]
-runtime = 0.795
+runtime = 0.596
 example = "dim_1_deg_4_fermat_2"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }
 
@@ -42,6 +42,6 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "nondegenerate_sparse_quartic_p7"
 type = "zeta_coefficients"
 tags = ["nondegenerate"]
-runtime = 0.801
+runtime = 3.433
 example = "supportcone_sparse_plane_quartic"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate" }

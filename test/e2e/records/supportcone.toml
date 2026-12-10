@@ -1,28 +1,28 @@
 [[test]]
 name = "supportcone__dim_1_deg_3_fermat_1"
 type = "zeta_coefficients"
-runtime = 2.259
+runtime = 0.002
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "supportcone", changef = false }
 
 [[test]]
 name = "supportcone__dim_1_deg_4_random_1"
 type = "zeta_coefficients"
-runtime = 0.241
+runtime = 0.096
 example = "dim_1_deg_4_random_1"
 parameters = { algorithm = "supportcone", changef = false }
 
 [[test]]
 name = "supportcone__dim_1_deg_3_transformed_fermat_1"
 type = "zeta_coefficients"
-runtime = 0.094
+runtime = 0.008
 example = "supportcone_transformed_fermat_curve_1"
 parameters = { algorithm = "supportcone" }
 
 [[test]]
 name = "supportcone_sparse_plane_quartic_p7"
 type = "zeta_coefficients"
-runtime = 0.855
+runtime = 0.019
 example = "supportcone_sparse_plane_quartic"
 parameters = { algorithm = "supportcone", changef = false }
 

@@ -2,7 +2,7 @@
 name = "derived_newton_curve_p7"
 type = "newton_polygon"
 tags = []
-runtime = 0.698
+runtime = 0.508
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", fastevaluation = true }
 
@@ -26,7 +26,7 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_point_counts_curve_p7_k2"
 type = "point_counts"
 tags = []
-runtime = 0.222
+runtime = 0.001
 example = "dim_1_deg_3_fermat_1"
 parameters = { k = 2, algorithm = "depthfirst", fastevaluation = true }
 
