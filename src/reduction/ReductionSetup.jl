@@ -288,6 +288,22 @@ function _nondegenerate_option_refusal(fe, algorithm, options)
     return nothing
 end
 
+function _nondegenerate_selection_refusal(fe, S, algorithm, recurrence_algorithm, options)
+    refusal = _nondegenerate_option_refusal(fe, algorithm, options)
+    refusal === nothing || return refusal
+    isequal(S, [-1]) || return "requires the default S option"
+    recurrence_algorithm === :finitediff || return "requires finite-difference recurrences"
+    return nothing
+end
+
+function _prefer_nondegenerate_reduction(fe::ProjectiveHypersurface, algorithm)
+    algorithm in (:default, :depthfirst) || return true
+    f = polynomial(fe)
+    nvars(parent(f)) == 3 && characteristic(parent(f)) <= 11 || return true
+    degree = total_degree(f)
+    return degree < 7 || length(f) != binomial(widen(degree) + 2, 2)
+end
+
 function _nondegenerate_model(fe, changef, verbose)
     f = polynomial(fe)
     if !changef
@@ -317,17 +333,15 @@ function _select_controlled_reduction_method(
             "controlled_reduction_method must be :auto, :Ssmooth, or :nondegenerate",
         ),
     )
-    refusal = _nondegenerate_option_refusal(fe, algorithm, options)
+    refusal =
+        _nondegenerate_selection_refusal(fe, S, algorithm, recurrence_algorithm, options)
     if refusal === nothing
-        if !isequal(S, [-1])
-            refusal = "requires the default S option"
-        elseif recurrence_algorithm !== :finitediff
-            refusal = "requires finite-difference recurrences"
-        else
-            model = _nondegenerate_model(fe, changef, verbose)
-            model === nothing || return model, :nondegenerate
-            refusal = "could not find a nondegenerate model for the requested options"
-        end
+        method === :auto &&
+            !_prefer_nondegenerate_reduction(fe, algorithm) &&
+            return fe, :Ssmooth
+        model = _nondegenerate_model(fe, changef, verbose)
+        model === nothing || return model, :nondegenerate
+        refusal = "could not find a nondegenerate model for the requested options"
     end
     method === :auto && return fe, :Ssmooth
     throw(ArgumentError("nondegenerate reduction $refusal"))

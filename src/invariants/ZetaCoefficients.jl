@@ -108,7 +108,8 @@ Keyword arguments:
   to try a random change of variables to find one. The controlled
   model search returns `false` if it finds no suitable model.
 - `givefrobmat=false`: if true, returns `(F, coeffs)`, the Frobenius matrix
-  and the coefficient vector, instead of just the coefficient vector.
+  and the coefficient vector. The matrix uses a cohomology basis of the
+  model chosen for reduction.
 - `algorithm=:default`: selects the controlled-reduction algorithm; `:default`
   chooses automatically. Projective hypersurfaces also accept the experimental
   selectors `:akr`, `:akr_naive`, and `:akr_levelbylevel` (see
@@ -117,8 +118,11 @@ Keyword arguments:
   Projective hypersurfaces also support the experimental CPU-only
   `:supportcone` policy.
 - `controlled_reduction_method=:auto` prefers Costa's Proposition 1.18 on
-  eligible nondegenerate projective hypersurfaces. Use `:Ssmooth` for
-  Proposition 1.15 or `:nondegenerate` to require Proposition 1.18.
+  eligible nondegenerate projective hypersurfaces. With the default or
+  DepthFirst policy, it chooses S-smooth reduction for plane curves of degree
+  at least seven with all monomials of that degree present and characteristic
+  at most eleven.
+  Use `:Ssmooth` for Proposition 1.15 or `:nondegenerate` to require Proposition 1.18.
   A non-default `S`, including `S=[]`, or an incompatible execution option
   selects `:Ssmooth` under `:auto`. With `changef=true`, the frontend can
   search for a nondegenerate model and compute the cohomology basis of that

@@ -43,13 +43,19 @@
 end
 
 @testset "nondegenerate zeta agreement" begin
-    for p in (7, 11), d in (3, 4)
-        f = DeRham.fermat_hypersurface(3, d, p)
-        smooth = DeRham.zeta_coefficients(
-            f;
-            controlled_reduction_method = :Ssmooth,
-            changef = false,
-        )
+    e2e_root = joinpath(@__DIR__, "..", "e2e")
+    catalogue = E2E.load_example_catalogue(e2e_root)
+    records = Dict(record.name => record for record in E2E.load_execution_records(e2e_root))
+    for name in (
+        "nondegenerate_fermat_cubic_p7",
+        "fast_eval__dim_1_deg_3_fermat_2",
+        "nondegenerate_fermat_quartic_p7",
+        "nondegenerate_fermat_quartic_p11",
+    )
+        record = records[name]
+        example = catalogue.examples[record.example]
+        f = E2E.Common.build_input(example, record)
+        expected = E2E.Common.stored_lpoly_descending(example, record)
         precision_info = DeRham.calculate_precision_information(f)
         reduced = DeRham.zeta_coefficients(
             f;
@@ -59,21 +65,20 @@ end
             precision_info,
         )
         @test reduced isa Vector{ZZRingElem}
-        @test reduced == smooth
+        @test reduced == expected
     end
 
-    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
-    f = x^4 + y^4 + z^4 + x^2*y^2
-    smooth =
-        DeRham.zeta_coefficients(f; controlled_reduction_method = :Ssmooth, changef = false)
-    @test smooth == ZZ.([343, 0, 147, 0, 21, 0, 1])
+    record = records["nondegenerate_sparse_quartic_p7"]
+    example = catalogue.examples[record.example]
+    f = E2E.Common.build_input(example, record)
+    expected = E2E.Common.stored_lpoly_descending(example, record)
     for algorithm in (:depthfirst, :varbyvar, :pchunk, :supportcone)
         @test DeRham.zeta_coefficients(
             f;
             controlled_reduction_method = :nondegenerate,
             algorithm,
             changef = false,
-        ) == smooth
+        ) == expected
     end
     @test DeRham.zeta_coefficients(
         f;
@@ -81,7 +86,7 @@ end
         always_use_bigints = true,
         fastevaluation = false,
         changef = false,
-    ) == smooth
+    ) == expected
 end
 
 @testset "nondegenerate working precision" begin

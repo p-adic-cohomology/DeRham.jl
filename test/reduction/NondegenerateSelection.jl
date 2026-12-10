@@ -48,6 +48,24 @@
         @test_throws ArgumentError choose(fe, :nondegenerate; options...)
     end
 
+    e2e_root = joinpath(@__DIR__, "..", "e2e")
+    catalogue = E2E.load_example_catalogue(e2e_root)
+    records = Dict(record.name => record for record in E2E.load_execution_records(e2e_root))
+    dense_septic = records["baseline__vanishing_3"]
+    dense_quintic = records["baseline__vanishing_2"]
+    plane_curve(record) = DeRham.ProjectiveHypersurface(
+        E2E.Common.build_input(catalogue.examples[record.example], record),
+    )
+    septic = plane_curve(dense_septic)
+    quintic = plane_curve(dense_quintic)
+    sparse = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(3, 7, 11))
+    @test choose(septic, :auto) === (septic, :Ssmooth)
+    @test choose(septic, :auto; changef = true) === (septic, :Ssmooth)
+    @test choose(septic, :nondegenerate) === (septic, :nondegenerate)
+    @test choose(septic, :auto; algorithm = :varbyvar) === (septic, :nondegenerate)
+    @test choose(quintic, :auto) === (quintic, :nondegenerate)
+    @test choose(sparse, :auto) === (sparse, :nondegenerate)
+
     cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(3, 4, 7))
     @test choose(cover, :auto) === (cover, :Ssmooth)
     @test_throws ArgumentError choose(cover, :nondegenerate)

@@ -13,7 +13,7 @@ input, such as an ordinary quartic, can produce an incorrect value or an
 assertion error. The polynomial method requires a homogeneous quartic in four
 variables over the prime field ``𝔽_p`` for an odd prime. It computes the
 Frobenius matrix with relative precision `[0, 1, 2]`, using the optional `basis`
-for its cohomology basis and forwarding the remaining keyword arguments to
+to compute the precision requirements. The remaining keywords go to
 `frobenius_matrix_with_precision`. It returns `false` if that computation
 rejects the polynomial as non-smooth.
 

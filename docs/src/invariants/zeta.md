@@ -36,6 +36,9 @@ The polynomial overloads of `L_polynomial` and `zeta_function` forward it.
 Choose the pole reduction policy separately with `algorithm`.
 
 - `:auto` prefers `:nondegenerate` on a compatible nondegenerate equation.
+  With the default or DepthFirst policy, it chooses `:Ssmooth` for plane curves
+  of degree $d \geq 7$ with all degree-$d$ monomials present and characteristic
+  at most eleven.
   With `changef=true`, the frontend can try changes of coordinates to find
   a nondegenerate model and computes the cohomology basis of the chosen
   equation. With `changef=false`, a degenerate equation uses `:Ssmooth`
