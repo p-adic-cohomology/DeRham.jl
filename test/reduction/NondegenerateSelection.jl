@@ -31,6 +31,17 @@
     @test choose(fe, :Ssmooth) === (fe, :Ssmooth)
     @test_throws ArgumentError choose(fe, :unknown_method)
 
+    @testset "model search propagates callback exceptions" begin
+        params = (; verbose = 0)
+        @test_throws InterruptException DeRham._find_Ssmooth_model(f, params, true) do _
+            throw(InterruptException())
+        end
+        unexpected = ArgumentError("unexpected setup failure")
+        @test_throws unexpected DeRham._find_Ssmooth_model(f, params, true) do _
+            throw(unexpected)
+        end
+    end
+
     for options in (
         (; S = Int[]),
         (; S = [2]),

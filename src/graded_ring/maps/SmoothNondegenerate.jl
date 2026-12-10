@@ -96,18 +96,20 @@ function _find_Ssmooth_model(build_setup, f, params, changef)
     for i = 1:num_iter
         try
             return f_changed, f_transformed, build_setup(f_transformed)
-        catch e
+        catch exception
+            exception isa ArgumentError || rethrow()
+            message = exception.msg
+            message == "f is not smooth" && return false, false, false
+            (
+                message == "matrix from f is not right invertible" ||
+                message == "f is not nondegenerate"
+            ) || rethrow()
             (0 < params.verbose) &&
                 println("This f is not S-smooth, changing to one that is")
-            if isa(e, ArgumentError) && e.msg == "f is not smooth"
-
-                return false, false, false
-            else
-                mat = rand(SLn)
-                new_vars = matrix(mat) * vars
-                f_transformed = evaluate(f, new_vars)
-                f_changed = true
-            end
+            mat = rand(SLn)
+            new_vars = matrix(mat) * vars
+            f_transformed = evaluate(f, new_vars)
+            f_changed = true
         end
     end
     return (false, false, false)
