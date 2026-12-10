@@ -2,7 +2,7 @@
 name = "akr_cutoff_prime_akr"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.002
+runtime = 0.027
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "akr" }
 
@@ -10,7 +10,7 @@ parameters = { algorithm = "akr" }
 name = "akr_cutoff_prime_akr_naive"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.001
+runtime = 0.023
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "akr_naive" }
 
@@ -18,7 +18,7 @@ parameters = { algorithm = "akr_naive" }
 name = "akr_cutoff_prime_akr_levelbylevel"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.000427
+runtime = 0.019
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "akr_levelbylevel" }
 
@@ -26,7 +26,7 @@ parameters = { algorithm = "akr_levelbylevel" }
 name = "akr_cutoff_uint64_modulus_akr_naive"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.025
+runtime = 0.077
 example = "dim_1_deg_3_fermat_1"
 p = 7
 parameters = { algorithm = "akr_naive", algorithm_precision = 12 }
@@ -35,7 +35,7 @@ parameters = { algorithm = "akr_naive", algorithm_precision = 12 }
 name = "akr_cutoff_uint64_modulus_akr_levelbylevel"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.000550
+runtime = 0.048
 example = "dim_1_deg_3_fermat_1"
 p = 7
 parameters = { algorithm = "akr_levelbylevel", algorithm_precision = 12 }
@@ -44,7 +44,7 @@ parameters = { algorithm = "akr_levelbylevel", algorithm_precision = 12 }
 name = "akr_cutoff_plane_quartic_p7_akr"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.431
+runtime = 0.592
 example = "akr_nonfermat_plane_quartic_cutoff"
 p = 7
 parameters = { algorithm = "akr" }
@@ -53,7 +53,7 @@ parameters = { algorithm = "akr" }
 name = "akr_cutoff_plane_quartic_p11_akr"
 type = "zeta_coefficients"
 tags = []
-runtime = 3.644
+runtime = 3.247
 example = "akr_nonfermat_plane_quartic_cutoff"
 p = 11
 parameters = { algorithm = "akr" }
@@ -62,7 +62,7 @@ parameters = { algorithm = "akr" }
 name = "akr_cutoff_modulus_2_63_akr"
 type = "zeta_coefficients"
 tags = []
-runtime = 0.008
+runtime = 0.089
 example = "akr_fermat_cubic_p2"
 parameters = { algorithm = "akr", algorithm_precision = 63 }
 
@@ -70,7 +70,7 @@ parameters = { algorithm = "akr", algorithm_precision = 63 }
 name = "akr_cutoff_modulus_2_64_akr"
 type = "zeta_coefficients"
 tags = []
-runtime = 2.629
+runtime = 2.87
 example = "akr_fermat_cubic_p2"
 parameters = { algorithm = "akr", algorithm_precision = 64 }
 

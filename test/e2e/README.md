@@ -90,10 +90,9 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
   cases, and `--tag=sextic_k3` for the degree-2 K3 sextic records. A `gpu` tag
   (or `parameters.use_gpu = true`) marks the record as requiring a functional
   CUDA device.
-- For `Lpoly`-derived records, common computation options are passed through as
-  keyword arguments to the selected DeRham invariant. `point_counts` and
-  `k3_picard_rank` also require a positive integer `k`; the notes-based
-  `a_number` and `artin_invariant` executors accept no parameters.
+- Use the record-specific parameters below. `point_counts` and `k3_picard_rank`
+  require a positive integer `k`. The notes-based `a_number` and
+  `artin_invariant` executors accept no parameters.
 
 ### Supported record types
 
@@ -101,6 +100,7 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 | --- | --- | --- |
 | `zeta_coefficients` | Stored `Lpoly`; plane curves or projective hypersurfaces | None required |
 | `akr_frobenius_matrix` | Frobenius matrix stored in `derham-invariants` notes; quartic K3 | `algorithm`, `relative_precision = 1`, `changef = false` |
+| `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; integral plane curves or projective hypersurfaces | `algorithm = "sperber_voight"`, integer `algorithm_precision` ≥ 2 |
 | `newton_polygon` | Stored `Lpoly` and the example polynomial | None required |
 | `point_counts` | Stored `Lpoly` and the example dimension | `k`: positive extension degree |
 | `picard_rank_bound` | Stored `Lpoly`; projective surface | None required |
@@ -129,8 +129,19 @@ comparison uses modulus `p^(4 - m)` from requested relative precision 1.
 Leave `algorithm_precision`, `series_precision`, and `givefrobmat` unset for
 these records.
 
-All `Lpoly`-derived record types accept the shared DeRham computation options
-recognized by the catalogue: `S`, `verbose`, `changef`, `givefrobmat`,
+The `sperber_voight_frobenius` parameters must contain exactly
+`algorithm = "sperber_voight"` and an integer `algorithm_precision` of at
+least 2. Use a `plane_curve` or `projective_hypersurface` model with
+`coeff_domain.kind = "integer"`. Use a smooth reduction of degree at least
+two over an odd prime field of characteristic prime to the degree. Set
+`non_middle_factors.kind = "projective_lefschetz"` and
+`middle_factor_content = "primitive"`. In odd dimension, `"full"` is also
+accepted because the full and primitive middle factors coincide. The executor
+compares `det(1 - T*α)` with `Lpoly(p*T)` modulo `p^algorithm_precision`.
+Use `--tag=sperber_voight` to select these records together.
+
+The other `Lpoly`-derived record types share the DeRham computation options
+`S`, `verbose`, `changef`, `givefrobmat`,
 `algorithm`, `controlled_reduction_method`, `dense_reduction`, `handoff_pole_order`,
 `termorder`, `vars_reversed`,
 `fastevaluation`, `always_use_bigints`, `use_gpu`, `use_threads`,
@@ -362,6 +373,18 @@ three affected priming records. The longest wall times include periods of
 shared-host contention. The affected CUDA record requires a CUDA-capable host
 for a new measurement.
 
+The AKR and dense handoff records that use the shared cutoff table were timed
+alongside the Sperber–Voight records on source `4cf0e37` with Julia 1.13.2 on
+the shared host. The targeted timing run completed the fixed priming set in
+108.313 seconds and checked each selected record using the harness's
+post-priming `actual_runtime`. Bead `dr-ayb5j.2` records the commands and raw
+timing log.
+
+The four Sperber–Voight declarations use the harness's post-priming
+`actual_runtime` from the same serial 23-record selection on source `958d1bf`
+with Julia 1.13.2 on the shared host. Fixed priming took 100.955 seconds.
+Bead `dr-ayb5j.3` records the command and raw timing log.
+
 The empty-selection curve declarations use post-priming `actual_runtime`
 from the stock `--tag=empty_selection` run on source tree
 `e5329f0dd413821caa3dd1cc52c5869dfbe72ee5`. The K3 declaration uses the same
@@ -402,3 +425,9 @@ records and `baseline__vanishing_3`. The exact-name runs used Julia 1.13.2
 on source `d255a0d0e45a4e29ba0178dadf1f39773289859b` and on main at
 `0efa60f13b05edc3e45cc43dce3a6ef8c976a7e5`. Both arms ran the fixed priming
 list from that main revision plus `zenodo_artin_invariant_p5_r135`.
+
+The Sperber–Voight runtime refresh uses Julia 1.13.2 and source `b8de73e`
+on the shared host. The boundary cubic and dense quartic declarations use
+post-priming `actual_runtime` from stock `--tag=sperber_voight`. The Fermat
+cubic and threefold are themselves primers, so their declarations use the
+harness's checked execution after their isolated priming set.

@@ -33,6 +33,7 @@ const UNIT_TEST_TIERS = [
     "invariants/ArtinInvariant.jl" => :ci,
     "invariants/CharPolyFrob.jl" => :presubmit,
     "invariants/Jacobian.jl" => :ci,
+    "invariants/SperberVoight.jl" => :ci,
     "quotients/CohomologyQuotient.jl" => :ci,
     "frontends/ProjectiveHypersurface.jl" => :ci,
     "frontends/DoubleCover.jl" => :ci,
