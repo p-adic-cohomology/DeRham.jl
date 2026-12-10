@@ -388,3 +388,10 @@ Julia 1.13.2 on the shared host. The run used the fixed priming set, which
 includes the cubic surface, and then ran the two quartic cases. The explicit
 handoff uses the stored quartic reference, independently verified by counting
 11, 83, and 296 points over F7, F49, and F343, respectively.
+
+The December 10, 2026 refresh of 100 declarations uses the harness's
+post-priming `actual_runtime` from exact-name selections on source
+`8d6518fc804db34c3981c6536a5625d85add3949` with Julia 1.13.2 on the shared
+development host. The fixed priming set took 83.898 seconds. Fixed seeds
+selected the nondegenerate engine for records whose default searches for a
+model.
