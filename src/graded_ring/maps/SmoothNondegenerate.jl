@@ -1,9 +1,19 @@
+function _is_diagonal_hypersurface(f, variables, degree)
+    degree > 0 && length(f) == variables || return false
+    return all(1:length(f)) do i
+        exponent = exponent_vector(f, i)
+        return sum(exponent) == degree && count(!iszero, exponent) == 1
+    end
+end
 
 function is_Ssmooth(f, P, S)
     p = characteristic(parent(f))
     n = length(gens(parent(f))) - 1
     d = total_degree(f)
     _validate_controlled_selection(n, S)
+    if isempty(S) && p > 0 && _is_diagonal_hypersurface(f, n + 1, d)
+        return !iszero(rem(d, p))
+    end
     l = _reduction_g_degree(P) + d - length(S)
 
     PR = parent(f)

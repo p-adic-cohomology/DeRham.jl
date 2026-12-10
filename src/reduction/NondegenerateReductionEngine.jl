@@ -3,17 +3,18 @@ A CPU reduction engine whose flat chain coordinates lie in Ψ₀ ⊕ ⋯ ⊕ Ψ�
 A key `(u, m)` has `|u| = d*m - n - 1`, so a block Ψᵢ represents
 `(m+i-1)! * x^u * aᵢ * Ω/f^(m+i)`.
 
-Chunks with the same destination exponent and direction reuse the same
-recurrence coefficients across Frobenius columns. Both evaluators read
-these coefficients and allocate their own working matrices.
+Symbolic coefficients are built once per direction. Chunks with the same
+destination exponent and direction also reuse the specialized recurrence
+coefficients across Frobenius columns.
 """
-mutable struct NondegenerateReductionEngine{F,M,D,V,C} <: AbstractReductionEngine
+mutable struct NondegenerateReductionEngine{F,M,D,V,C,B} <: AbstractReductionEngine
     polynomial::F
     maps::M
     directions::D
     geometry::ReductionEngineGeometry
     fastevaluation::Bool
     recurrences::C
+    direction_maps::B
     live::Dict{Int,MatrixReductionChainState{V}}
     next_identifier::Int
 end
@@ -42,6 +43,11 @@ function _nondegenerate_recurrence_cache(maps, ::Val{N}) where {N}
     )
 end
 
+function _nondegenerate_direction_cache(maps, ::Val{N}) where {N}
+    M = typeof(first(maps.pieces).decomposition)
+    return Dict{NTuple{N,Int},NondegenerateDirection{N,M}}()
+end
+
 function NondegenerateReductionEngine(f, maps, directions, fastevaluation = true)
     (; n, d) = maps.quotient
     geometry = ReductionEngineGeometry(0, cld(n+1, d))
@@ -54,6 +60,7 @@ function NondegenerateReductionEngine(f, maps, directions, fastevaluation = true
         geometry,
         fastevaluation,
         _nondegenerate_recurrence_cache(maps, Val(n + 1)),
+        _nondegenerate_direction_cache(maps, Val(n + 1)),
         live,
         1,
     )
@@ -158,17 +165,16 @@ function reduce!(
     direction = ntuple(i -> Int(v[i]), length(key.u))
     next_u = ntuple(i -> key.u[i] - Int(k)*direction[i], length(key.u))
     recurrence = get!(engine.recurrences, (next_u, direction)) do
-        nondegenerate_step_polynomial(engine.maps, next_u, direction)
+        symbolic = get!(engine.direction_maps, direction) do
+            nondegenerate_direction(engine.maps, direction)
+        end
+        nondegenerate_step_polynomial(symbolic, next_u)
     end
     vector = _copy_reduction_vector(state.vector)
-    if engine.fastevaluation
+    if engine.fastevaluation && k > length(recurrence.coefficients)
         finitediff_prodeval_polynomial!(recurrence, 0, k-1, vector)
     else
-        scratch = _zero_reduction_vector(vector)
-        for y = (Int(k)-1):-1:0
-            my_matvecmul!(scratch, evaluate_polynomial_matrix(recurrence, y), vector)
-            vector, scratch = scratch, vector
-        end
+        _horner_prodeval_polynomial!(recurrence, 0, Int(k)-1, vector)
     end
     next_key = ReductionChainKey(next_u, key.order - Int(k))
     state.key = next_key
@@ -281,17 +287,28 @@ function _reduce_frobenius_transform(
     engine = NondegenerateReductionEngine(f, maps, directions, params.fastevaluation)
     policy = _nondegenerate_policy(setup.policy, f, P.d, p)
     result = similar(FT)
+    terminal = engine.geometry.terminal_order
+    target = terminal_pole_order(P)
     for i in eachindex(FT)
-        numerators = Dict{Int,typeof(f)}()
-        on_terminal = terms -> begin
-            for (numerator, order) in terms
-                _add_akr_numerator!(numerators, order, numerator)
+        builders = [MPolyBuildCtx(parent(f)) for _ in maps.blocks]
+        on_terminal =
+            terms -> begin
+                for (numerator, order) in terms
+                    builder = builders[order-terminal+1]
+                    for j = 1:length(numerator)
+                        push_term!(builder, coeff(numerator, j), exponent_vector(numerator, j))
+                    end
+                end
             end
-        end
         keys_by_order = _nondegenerate_input_keys(engine, FT[i])
         run_reduction_policy!(policy, engine, keys_by_order, directions, on_terminal)
-        result[i] = _ordered_akr_terms(numerators, parent(f), terminal_pole_order(P))
+        numerators = Dict{Int,typeof(f)}()
+        for (l, builder) in enumerate(builders)
+            _add_akr_numerator!(numerators, terminal + l - 1, finish(builder))
+        end
+        result[i] = _ordered_akr_terms(numerators, parent(f), target)
     end
+    _highest_akr_pole_order(result, target) <= target && return result
     return _reduce_handoff_terms!(
         result,
         _EMPTY_SELECTION_DENSE_METHOD,

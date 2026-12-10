@@ -6,7 +6,8 @@
     cache = DeRham.PolyExpCache(n+1, params.termorder)
     maps = DeRham.NondegenerateReductionMaps(f, precision, ring, params, cache)
     u, v = [2, 2, 1], [2, 1, 1]
-    recurrence = DeRham.nondegenerate_step_polynomial(maps, u, v)
+    direction = DeRham.nondegenerate_direction(maps, Tuple(v))
+    recurrence = DeRham.nondegenerate_step_polynomial(direction, u)
     @test size(first(recurrence.coefficients)) == (d^n, d^n)
     @test isempty(last(maps.pieces).basis)
 
@@ -21,19 +22,34 @@
     @test first(recurrence.coefficients)[maps.blocks[2][basis_row], only(maps.blocks[1])] ==
           one(ring)
 
-    for y = 0:3
-        updated_u = u + y*v
-        numerical = hcat(
-            [
-                DeRham.nondegenerate_iterated_reduction(
-                    maps,
-                    DeRham._nondegenerate_shifted_basis(maps, i, v),
-                    i + 1,
-                    updated_u,
-                ) for i = 0:n if !isempty(maps.blocks[i+1])
-            ]...,
+    for modulus in (7^3, ZZ(7)^25), dense in (false, true)
+        test_ring, = residue_ring(ZZ, modulus)
+        model = dense ? f + 2*prod(gens(parent(f)))*first(gens(parent(f))) : f
+        maps = DeRham.NondegenerateReductionMaps(
+            model,
+            ndigits(BigInt(modulus); base = 7) - 1,
+            test_ring,
+            params,
+            cache,
         )
-        @test DeRham.evaluate_polynomial_matrix(recurrence, y) == numerical
+        direction = DeRham.nondegenerate_direction(maps, Tuple(v))
+        for test_u in (u, [7, 1, 4], [0, 0, 0])
+            recurrence = DeRham.nondegenerate_step_polynomial(direction, test_u)
+            for y = 0:3
+                updated_u = test_u + y*v
+                numerical = hcat(
+                    [
+                        DeRham.nondegenerate_iterated_reduction(
+                            maps,
+                            DeRham._nondegenerate_shifted_basis(maps, i, v),
+                            i + 1,
+                            updated_u,
+                        ) for i = 0:n if !isempty(maps.blocks[i+1])
+                    ]...,
+                )
+                @test DeRham.evaluate_polynomial_matrix(recurrence, y) == numerical
+            end
+        end
     end
 end
 
@@ -52,7 +68,8 @@ end
     u, v = [2, 2, 1], [4, 0, 0]
 
     maps = DeRham.NondegenerateReductionMaps(f, precision, ring, params, cache)
-    recurrence = DeRham.nondegenerate_step_polynomial(maps, u, v)
+    direction = DeRham.nondegenerate_direction(maps, Tuple(v))
+    recurrence = DeRham.nondegenerate_step_polynomial(direction, u)
     result = first(recurrence.coefficients)[:, 1:1]
     @test all(iszero(result[block, :]) for block in maps.blocks[2:end])
     numerator = result[1, 1] * prod(gens(PR) .^ u)

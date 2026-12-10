@@ -10,7 +10,11 @@
                 end for j = 0:degree
             ]
             recurrence = DeRham.PolynomialMatrixRecurrence(coefficients)
-            for steps in (0, 1, 257)
+            at_zero = deepcopy(initial)
+            DeRham._horner_prodeval_polynomial!(recurrence, 0, 0, at_zero)
+            first_step = first(coefficients) * matrix(ring, 3, 1, initial)
+            @test at_zero == [data(first_step[i, 1]) for i = 1:3]
+            for steps in (0, 1, 3, 257)
                 last_index = first_index + steps - 1
                 expected = matrix(ring, 3, 1, initial)
                 for y = last_index:-1:first_index
@@ -26,6 +30,17 @@
                     input,
                 ) === input
                 @test input == [data(expected[i, 1]) for i = 1:3]
+
+                if steps <= 3
+                    short = deepcopy(initial)
+                    @test DeRham._horner_prodeval_polynomial!(
+                        recurrence,
+                        first_index,
+                        last_index,
+                        short,
+                    ) === short
+                    @test short == input
+                end
 
                 if degree <= 1 && steps > 0
                     linear = deepcopy(initial)

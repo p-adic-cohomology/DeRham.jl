@@ -26,14 +26,49 @@ struct PolynomialMatrixRecurrence{M}
 end
 
 function evaluate_polynomial_matrix(recurrence::PolynomialMatrixRecurrence, y::Int)
+    (iszero(y) || isone(length(recurrence.coefficients))) &&
+        return deepcopy(first(recurrence.coefficients))
+    value = zero(last(recurrence.coefficients))
+    return _evaluate_polynomial_matrix!(value, recurrence, y)
+end
+
+function _evaluate_polynomial_matrix!(value, recurrence::PolynomialMatrixRecurrence, y::Int)
     coefficients = recurrence.coefficients
-    value = deepcopy(last(coefficients))
     point = value isa zzModMatrix ? data(base_ring(value)(y)) : y
-    for j = (length(coefficients)-1):-1:1
+    my_mul!(value, last(coefficients), point)
+    my_add!(value, value, coefficients[end-1])
+    for j = (length(coefficients)-2):-1:1
         my_mul!(value, value, point)
         my_add!(value, value, coefficients[j])
     end
     return value
+end
+
+"""
+Apply the factors from stop down to start, reusing one matrix for Horner
+evaluation. Use the constant coefficient directly when the index is zero.
+"""
+function _horner_prodeval_polynomial!(
+    recurrence::PolynomialMatrixRecurrence,
+    start::Int,
+    stop::Int,
+    g,
+)
+    start > stop && return g
+    constant = first(recurrence.coefficients)
+    scratch = _zero_reduction_vector(g)
+    needs_evaluation = length(recurrence.coefficients) > 1 && !(start == stop == 0)
+    evaluated = needs_evaluation ? zero(constant) : constant
+    current = g
+    for y = stop:-1:start
+        factor =
+            needs_evaluation && !iszero(y) ?
+            _evaluate_polynomial_matrix!(evaluated, recurrence, y) : constant
+        my_matvecmul!(scratch, factor, current)
+        scratch, current = current, scratch
+    end
+    current === g || my_copy!(g, current)
+    return g
 end
 
 """
@@ -95,13 +130,15 @@ function finitediff_prodeval_polynomial!(
         end
     end
 
+    current = g
     for step = 1:steps
-        my_matvecmul!(scratch, differences[1], g)
-        my_copy!(g, scratch)
+        my_matvecmul!(scratch, differences[1], current)
+        scratch, current = current, scratch
         step == steps && break
         for i = 1:(count-1)
             my_add!(differences[i], differences[i], differences[i+1])
         end
     end
+    current === g || my_copy!(g, current)
     return g
 end
