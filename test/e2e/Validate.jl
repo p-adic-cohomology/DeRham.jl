@@ -96,7 +96,9 @@ function _priming_controlled_method(record, example, nondegenerate_models)
     fe = DeRham.ProjectiveHypersurface(Common.build_input(example, record))
     refusal = DeRham._nondegenerate_selection_refusal(fe, S, algorithm, recurrence, options)
     refusal === nothing || return :Ssmooth
-    DeRham._prefer_nondegenerate_reduction(fe, algorithm) || return :Ssmooth
+    changef = get(parameters, "changef", true)
+    preference = DeRham._automatic_nondegenerate_model_preference(fe, algorithm, changef)
+    preference === :Ssmooth && return :Ssmooth
     p = Common.resolve_prime(example, record)
     nondegenerate = get!(
         () -> DeRham.is_Ssmooth(DeRham.polynomial(fe), Int[]),
@@ -104,7 +106,8 @@ function _priming_controlled_method(record, example, nondegenerate_models)
         (example.id, p),
     )
     nondegenerate && return :nondegenerate
-    return get(parameters, "changef", true) ? :model_search : :Ssmooth
+    search = changef && preference === :model_search
+    return search ? :model_search : :Ssmooth
 end
 
 function priming_configuration_key(

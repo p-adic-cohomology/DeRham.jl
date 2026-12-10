@@ -296,12 +296,33 @@ function _nondegenerate_selection_refusal(fe, S, algorithm, recurrence_algorithm
     return nothing
 end
 
-function _prefer_nondegenerate_reduction(fe::ProjectiveHypersurface, algorithm)
-    algorithm in (:default, :depthfirst) || return true
+function _automatic_nondegenerate_model_preference(
+    fe::ProjectiveHypersurface,
+    algorithm,
+    changef,
+)
+    algorithm in (:default, :depthfirst) || return :model_search
     f = polynomial(fe)
-    nvars(parent(f)) == 3 && characteristic(parent(f)) <= 11 || return true
-    degree = total_degree(f)
-    return degree < 7 || length(f) != binomial(widen(degree) + 2, 2)
+    P = cohomology_quotient(fe)
+    p = characteristic(parent(f))
+    if changef && P.n == 3 && P.d == 4 && p <= 7
+        return length(f) >= 27 ? :Ssmooth : :original_model
+    end
+    if P.n == 2 && p <= 11 && P.d >= 7 && length(f) == binomial(widen(P.d) + 2, 2)
+        return :Ssmooth
+    end
+    return :model_search
+end
+
+"""
+    _has_coordinate_powers(f, d)
+
+Each coordinate point must have a nonzero logarithmic partial derivative
+for a degree-`d` equation to be nondegenerate. This requires its pure power
+in `f`.
+"""
+function _has_coordinate_powers(f, d)
+    return all(x -> !iszero(coeff(f, x^d)), gens(parent(f)))
 end
 
 function _nondegenerate_model(fe, changef, verbose)
@@ -336,9 +357,15 @@ function _select_controlled_reduction_method(
     refusal =
         _nondegenerate_selection_refusal(fe, S, algorithm, recurrence_algorithm, options)
     if refusal === nothing
-        method === :auto &&
-            !_prefer_nondegenerate_reduction(fe, algorithm) &&
-            return fe, :Ssmooth
+        if method === :auto
+            preference = _automatic_nondegenerate_model_preference(fe, algorithm, changef)
+            preference === :Ssmooth && return fe, :Ssmooth
+            if preference === :original_model
+                _has_coordinate_powers(polynomial(fe), cohomology_quotient(fe).d) ||
+                    return fe, :Ssmooth
+                changef = false
+            end
+        end
         model = _nondegenerate_model(fe, changef, verbose)
         model === nothing || return model, :nondegenerate
         refusal = "could not find a nondegenerate model for the requested options"

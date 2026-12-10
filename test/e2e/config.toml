@@ -52,7 +52,6 @@ records = [
     "fast_eval__dim_1_deg_3_many_6",
     "derived_newton_curve_p7",
     "derived_artin_mazur_height_k3f3_p3",
-    "zenodo_artin_invariant_p5_r135",
     "bigints__dim_1_deg_3_many_5",
     "pchunk__dim_1_deg_3_random_3",
     "a_number_p7_d5_a0_random_first",

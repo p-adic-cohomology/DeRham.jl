@@ -121,7 +121,10 @@ Keyword arguments:
   eligible nondegenerate projective hypersurfaces. With the default or
   DepthFirst policy, it chooses S-smooth reduction for plane curves of degree
   at least seven with all monomials of that degree present and characteristic
-  at most eleven.
+  at most eleven. With `changef=true`, the same policies choose S-smooth
+  reduction for quartic surfaces of characteristic at most seven whose
+  equations have at least 27 terms or require a change of coordinates for
+  nondegenerate reduction.
   Use `:Ssmooth` for Proposition 1.15 or `:nondegenerate` to require Proposition 1.18.
   A non-default `S`, including `S=[]`, or an incompatible execution option
   selects `:Ssmooth` under `:auto`. With `changef=true`, the frontend can
