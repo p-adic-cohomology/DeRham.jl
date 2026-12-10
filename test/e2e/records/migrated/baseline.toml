@@ -85,14 +85,14 @@ parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false 
 [[test]]
 name = "baseline__vanishing_2"
 type = "zeta_coefficients"
-runtime = 4.95
+runtime = 0.995
 example = "vanishing_2"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
 [[test]]
 name = "baseline__vanishing_3"
 type = "zeta_coefficients"
-runtime = 3411.999
+runtime = 343.336
 example = "vanishing_3"
 parameters = { algorithm = "depthfirst", fastevaluation = true, changef = false }
 
