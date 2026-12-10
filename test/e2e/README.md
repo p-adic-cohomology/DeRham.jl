@@ -395,3 +395,10 @@ post-priming `actual_runtime` from exact-name selections on source
 development host. The fixed priming set took 83.898 seconds. Fixed seeds
 selected the nondegenerate engine for records whose default searches for a
 model.
+
+The small-characteristic quartic selection update uses the median of three
+post-priming `actual_runtime` measurements for each of the 59 Artin-invariant
+records and `baseline__vanishing_3`. The exact-name runs used Julia 1.13.2
+on source `d255a0d0e45a4e29ba0178dadf1f39773289859b` and on main at
+`0efa60f13b05edc3e45cc43dce3a6ef8c976a7e5`. Both arms ran the fixed priming
+list from that main revision plus `zenodo_artin_invariant_p5_r135`.
