@@ -2,15 +2,44 @@
 A CPU reduction engine whose flat chain coordinates lie in Ψ₀ ⊕ ⋯ ⊕ Ψₙ.
 A key `(u, m)` has `|u| = d*m - n - 1`, so a block Ψᵢ represents
 `(m+i-1)! * x^u * aᵢ * Ω/f^(m+i)`.
+
+Chunks with the same destination exponent and direction reuse the same
+recurrence coefficients across Frobenius columns. Both evaluators read
+these coefficients and allocate their own working matrices.
 """
-mutable struct NondegenerateReductionEngine{F,M,D,V} <: AbstractReductionEngine
+mutable struct NondegenerateReductionEngine{F,M,D,V,C} <: AbstractReductionEngine
     polynomial::F
     maps::M
     directions::D
     geometry::ReductionEngineGeometry
     fastevaluation::Bool
+    recurrences::C
     live::Dict{Int,MatrixReductionChainState{V}}
     next_identifier::Int
+end
+
+const _NONDEGENERATE_RECURRENCE_CACHE_BYTES = 16 * 1024^2
+
+"""
+Size the cache by the estimated storage of its dense coefficient matrices.
+Large FLINT residues can occupy an extra GMP header and limbs per entry.
+A recurrence larger than the budget is constructed on demand.
+"""
+function _nondegenerate_recurrence_cache(maps, ::Val{N}) where {N}
+    decomposition = first(maps.pieces).decomposition
+    M = typeof(decomposition)
+    dimension = sum(length, maps.blocks)
+    word_bits = 8 * sizeof(UInt)
+    modulus_bits = ndigits(BigInt(modulus(base_ring(decomposition))); base = 2)
+    words_per_entry = if M === ZZModMatrix && modulus_bits > word_bits - 2
+        4 + cld(modulus_bits, word_bits)
+    else
+        1
+    end
+    coefficient_bytes = (N + 1) * dimension^2 * words_per_entry * sizeof(UInt)
+    return LRU{Tuple{NTuple{N,Int},NTuple{N,Int}},PolynomialMatrixRecurrence{M}}(
+        maxsize = _NONDEGENERATE_RECURRENCE_CACHE_BYTES ÷ coefficient_bytes,
+    )
 end
 
 function NondegenerateReductionEngine(f, maps, directions, fastevaluation = true)
@@ -24,6 +53,7 @@ function NondegenerateReductionEngine(f, maps, directions, fastevaluation = true
         directions,
         geometry,
         fastevaluation,
+        _nondegenerate_recurrence_cache(maps, Val(n + 1)),
         live,
         1,
     )
@@ -125,8 +155,11 @@ function reduce!(
     engine.directions(key.u, k, v) ||
         throw(ArgumentError("the reduction direction is outside V_S(u, k)"))
 
-    next_u = ntuple(i -> key.u[i] - k*v[i], length(key.u))
-    recurrence = nondegenerate_step_polynomial(engine.maps, next_u, v)
+    direction = ntuple(i -> Int(v[i]), length(key.u))
+    next_u = ntuple(i -> key.u[i] - Int(k)*direction[i], length(key.u))
+    recurrence = get!(engine.recurrences, (next_u, direction)) do
+        nondegenerate_step_polynomial(engine.maps, next_u, direction)
+    end
     vector = _copy_reduction_vector(state.vector)
     if engine.fastevaluation
         finitediff_prodeval_polynomial!(recurrence, 0, k-1, vector)

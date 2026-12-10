@@ -33,6 +33,8 @@
     chains = [DeRham.materialize(engine, key, input) for _ = 1:2]
     @test_throws ArgumentError DeRham.reduce!(engine, first(chains), direction, 3)
     @test DeRham.reduce_batched!(engine, chains, [direction, direction], 2) === chains
+    reuse = DeRham.LRUCache.cache_info(engine.recurrences)
+    @test reuse.misses == reuse.hits == 1
     @test all(chain -> DeRham.reduction_chain_key(engine, chain).order == 1, chains)
     survivor = only(DeRham.combine!(engine, 1))
     @test DeRham.finish!(engine, survivor) == [(ring(3)*inv(ring(2))*x, 1)]
