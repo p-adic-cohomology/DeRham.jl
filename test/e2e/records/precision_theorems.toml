@@ -1,0 +1,83 @@
+[[test]]
+name = "precision_akr_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 5.317
+example = "dim_1_deg_3_fermat_1"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRPrecision" }
+
+[[test]]
+name = "precision_akr_fermat_quartic_p7"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 0.039
+example = "dim_1_deg_4_fermat_1"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRPrecision" }
+
+[[test]]
+name = "precision_akr_fermat_quartic_p11"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 0.03
+example = "dim_1_deg_4_fermat_2"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRPrecision" }
+
+[[test]]
+name = "precision_akr_toric_fermat_cubic_p7"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 0.387
+example = "dim_1_deg_3_fermat_1"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "precision_akr_toric_fermat_quartic_p11"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 0.024
+example = "dim_1_deg_4_fermat_2"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "precision_akr_toric_hyperelliptic_g2_p7"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 1.882
+example = "g2_d5_a"
+p = 7
+parameters = { algorithm = "depthfirst", relative_precision = [2, 2], precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "precision_akr_toric_hyperelliptic_g2_p11"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 1.165
+example = "g2_d5_b"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "precision_akr_toric_hyperelliptic_g1_p53"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 1.257
+example = "g1_d3_a"
+p = 53
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "precision_costa_sparse_quartic_p7"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 0.669
+example = "supportcone_sparse_plane_quartic"
+parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "precision_costa_hyperelliptic_g1_p5"
+type = "zeta_coefficients"
+tags = ["precision_theorem"]
+runtime = 1.35
+example = "g1_d3_b"
+p = 5
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }

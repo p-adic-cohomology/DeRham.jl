@@ -1288,6 +1288,24 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             "invalid method",
             Dict("controlled_reduction_method" => "unsupported"),
         )
+        for (name, theorem) in (
+            ("auto", :auto),
+            ("AKRPrecision", DeRham.AKRPrecision()),
+            ("AKRToricPrecision", DeRham.AKRToricPrecision()),
+            ("CostaPrecision", DeRham.CostaPrecision()),
+        )
+            params = Dict("precision_theorem" => name)
+            @test isnothing(validate("shared", params))
+            @test E2E.Common.parse_kwargs(params) == Dict(:precision_theorem => theorem)
+        end
+        @test_throws r"precision_theorem must name" validate(
+            "invalid theorem",
+            Dict("precision_theorem" => 1),
+        )
+        @test_throws r"precision_theorem cannot be combined" validate(
+            "conflicting precision",
+            Dict("precision_theorem" => "AKRPrecision", "algorithm_precision" => 3),
+        )
         dense_parameters = Dict{String,Any}(
             "dense_reduction" => "akr_levelbylevel",
             "handoff_pole_order" => 3,

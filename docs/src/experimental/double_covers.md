@@ -12,12 +12,14 @@ projective space. The supported input has even branch degree, odd
 characteristic, and a smooth branch polynomial over $\mathbb{F}_p$.
 
 Over the prime field, automatic precision is available for smooth branch
-degree $2w$ with $p\nmid 2w$ and $p > 2n + 1$. Outside that domain, supply
-explicit `series_precision` and `algorithm_precision` values. The pair also
-overrides automatic precision within the domain. An explicit pair sets an
-uncertified precision plan. `relative_precision` is optional and defaults to
-the Weil-bound formula. With automatic precision, a supplied relative
-precision raises the request wherever it exceeds the Weil requirement.
+degree $2w$ with $p\nmid 2w$ and $p > 2n + 1$. Choose an applicable
+[Frobenius precision theorem](@ref "Frobenius precision theorems") with
+`precision_theorem`. With `precision_theorem = :auto`, supplying both
+`series_precision` and `algorithm_precision` uses an uncertified explicit
+plan. Supply this pair for an automatic request outside its domain.
+`relative_precision` is optional and defaults to the Weil-bound formula.
+A supplied relative precision raises the theorem's request wherever it
+exceeds the Weil requirement.
 
 The depth-first CPU algorithm is used by default. The VarByVar algorithm is
 also supported when
@@ -34,9 +36,9 @@ including empty Hodge pieces. The automatic plan requires nonnegative integers.
 entry per pole order in ascending order.
 `algorithm_precision` is a single integer.
 
-The only supported entry points for this frontend are
-`DeRham.zeta_coefficients` and `DeRham.get_basis_of_cohomology`. Other
-invariants are not implemented for double covers.
+This frontend supports `DeRham.zeta_coefficients`,
+`DeRham.zeta_coefficients_with_precision`, `DeRham.frobenius_matrix_with_precision`,
+`DeRham.get_basis_of_cohomology`, and the precision-information functions.
 
 ## Automatic precision for double covers
 

@@ -170,7 +170,10 @@ before reduction.
 `sqrt_linear_recurrence_min_length` to a positive integer to enable the
 square-root method with `"sqrt"`. Omitting the cutoff uses finite differences.
 The common option parser also accepts
-`relative_precision`, `series_precision`, and `algorithm_precision`;
+`relative_precision`, `series_precision`, and `algorithm_precision`.
+Set `precision_theorem` to `"auto"`, `"AKRPrecision"`, `"AKRToricPrecision"`,
+or `"CostaPrecision"`. An explicit theorem uses its own series and working
+precisions. Use `--tag=precision_theorem` for the forced-theorem records.
 `relative_precision` and `series_precision` take an integer or an array of
 integers, while `algorithm_precision` takes an integer. For a double-cover
 zeta record in the automatic domain ($p > 2n+1$ and unit branch degree over
@@ -431,3 +434,9 @@ on the shared host. The boundary cubic and dense quartic declarations use
 post-priming `actual_runtime` from stock `--tag=sperber_voight`. The Fermat
 cubic and threefold are themselves primers, so their declarations use the
 harness's checked execution after their isolated priming set.
+
+The precision-theorem declarations use post-priming `actual_runtime` from
+`--tag=precision_theorem` with Julia 1.13.2 on the shared host and source tree
+`4acc9e7fa98789a7033ed9c436f3bee678b92f2b`. The ten selected records took 12.120
+seconds in total. The 41 runnable primers took 188.734 seconds of measured
+execution time.

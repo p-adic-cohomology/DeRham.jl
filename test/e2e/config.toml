@@ -61,4 +61,4 @@ records = [
 ]
 
 [tags]
-allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection", "nondegenerate", "sperber_voight"]
+allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection", "nondegenerate", "sperber_voight", "precision_theorem"]

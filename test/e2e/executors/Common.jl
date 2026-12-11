@@ -35,7 +35,14 @@ const COMMON_PARAMETERS = Set([
     "relative_precision",
     "series_precision",
     "algorithm_precision",
+    "precision_theorem",
 ])
+const PRECISION_THEOREMS = Dict{String,Union{Symbol,DeRham.PrecisionTheorem}}(
+    "auto" => :auto,
+    "AKRPrecision" => DeRham.AKRPrecision(),
+    "AKRToricPrecision" => DeRham.AKRToricPrecision(),
+    "CostaPrecision" => DeRham.CostaPrecision(),
+)
 const COMMON_ALGORITHMS = Set([
     "default",
     "depthfirst",
@@ -162,6 +169,19 @@ function validate_common_parameters(name::AbstractString, params::AbstractDict)
         value = params["algorithm_precision"]
         value isa Integer && !(value isa Bool) ||
             error("execution record $(repr(name)): algorithm_precision must be an integer")
+    end
+    if haskey(params, "precision_theorem")
+        theorem = params["precision_theorem"]
+        theorem isa AbstractString && haskey(PRECISION_THEOREMS, theorem) ||
+            error(
+                "execution record $(repr(name)): precision_theorem must name auto, AKRPrecision, AKRToricPrecision, or CostaPrecision",
+            )
+        if theorem != "auto" &&
+           (haskey(params, "series_precision") || haskey(params, "algorithm_precision"))
+            error(
+                "execution record $(repr(name)): precision_theorem cannot be combined with series_precision or algorithm_precision",
+            )
+        end
     end
     return nothing
 end
@@ -320,6 +340,8 @@ function parse_kwargs(params::AbstractDict)
                 DeRham._DenseHandoffRequest(Int(v), Int(params["handoff_source_order"]))
             elseif sym in (:relative_precision, :series_precision, :algorithm_precision)
                 v isa AbstractVector ? Int.(v) : Int(v)
+            elseif sym == :precision_theorem
+                PRECISION_THEOREMS[v]
             else
                 v
             end

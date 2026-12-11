@@ -59,6 +59,60 @@ A non-default `S`, GPU execution, threads, a square-root recurrence,
 an AKR preset, a precomputed context, or an explicit dense handoff selects
 `:Ssmooth` under `:auto`. Double covers use `:Ssmooth`.
 
+## Frobenius precision theorems
+
+Use `precision_theorem` to select the bound for the Frobenius series lengths
+and working precision. The keyword is available on `zeta_coefficients`,
+`zeta_coefficients_with_precision`, `frobenius_matrix_with_precision`, and
+the precision-information functions. The polynomial overloads of
+`L_polynomial` and `zeta_function` forward it.
+
+- `AKRPrecision()` applies to smooth projective hypersurfaces over a prime
+  field. It uses the certified series selector with the original AKR
+  lattice bound and skips the tabulated minimum series lengths.
+  [Abbott–Kedlaya–Roe, Theorem 3.4.6](https://arxiv.org/abs/math/0601508)
+- `AKRToricPrecision()` applies to nondegenerate projective hypersurfaces
+  and to smooth double covers in odd characteristic $p > 2n+1$, where
+  $n$ is the base dimension. Both cases require a prime field and
+  $p \ge 2(w+1)+\max_m r_m$, where $w$ is the weight and $r_m$ is the
+  requested relative precision at pole order $m$.
+  [Costa–Harvey–Kedlaya](https://arxiv.org/abs/1806.00368),
+  [`N_vector.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/N_vector.cpp),
+  [`working_precision.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/working_precision.cpp)
+- `CostaPrecision()` applies over a prime field to projective hypersurfaces
+  of degree greater than one and double covers with positive base dimension
+  $n$ and $p > 2n+1$. The defining degree must be prime to $p$.
+  It uses the pole-denominator bound and honors the tabulated minimum lengths
+  on projective paths that use them.
+  [Automatic precision estimates](@ref)
+
+`:auto` chooses `CostaPrecision()` when its hypotheses hold. For other
+projective inputs, it uses the AKR estimate with any available table floors.
+Double covers outside the automatic domain can use an applicable theorem
+or the [experimental explicit precision inputs](@ref "Double covers (experimental)").
+
+An explicit theorem raises `ArgumentError` if a hypothesis fails.
+It also raises `ArgumentError` when combined with `series_precision`,
+`algorithm_precision`, or `precision_info`. A `relative_precision` request
+on a double-cover zeta computation sets a lower bound on the automatic
+relative precisions passed to the chosen theorem. Positive `verbose` prints
+the theorem used.
+
+```julia
+f = DeRham.fermat_hypersurface(3, 3, 7)
+zeta_coefficients(f; precision_theorem = AKRPrecision())
+```
+
+```@docs
+DeRham.PrecisionTheorem
+DeRham.AKRPrecision
+DeRham.AKRToricPrecision
+DeRham.CostaPrecision
+DeRham.applies
+DeRham.calculate_precision_information
+DeRham.precision_information
+```
+
 ## Automatic precision estimates
 
 For a smooth degree-$D$ hypersurface in $\mathbb{P}^n$ over $\mathbb{F}_p$ with
