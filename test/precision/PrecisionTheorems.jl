@@ -1,9 +1,8 @@
 @testset "Automatic precision plans" begin
     function automatic_info(fe, hodge_numbers)
         unit = one(DeRham.polynomial(fe))
-        basis = [
-            (unit, m) for (m, count) in enumerate(reverse(hodge_numbers)) for _ = 1:count
-        ]
+        basis =
+            [(unit, m) for (m, count) in enumerate(reverse(hodge_numbers)) for _ = 1:count]
         return DeRham.calculate_precision_information(fe, basis)
     end
 
@@ -161,19 +160,11 @@ end
         relative_precision = [3, 1],
     )
     @test lower_bound[2] == [3, 2]
-    @test DeRham.precision_information_max_auto_r_m(
-        f,
-        [3, 1];
-        basis,
-        precision_theorem,
-    ) == lower_bound
+    @test DeRham.precision_information_max_auto_r_m(f, [3, 1]; basis, precision_theorem) ==
+          lower_bound
     @test DeRham.precision_information_max_auto_r(fe, 1; basis, precision_theorem) == auto
-    @test DeRham.precision_information_user_r_m(
-        fe,
-        [1, 1];
-        basis,
-        precision_theorem,
-    )[3:4] == ([2, 1], 2)
+    @test DeRham.precision_information_user_r_m(fe, [1, 1]; basis, precision_theorem)[3:4] ==
+          ([2, 1], 2)
     @test DeRham.precision_information_user_r(f, 1; basis, precision_theorem)[3:4] ==
           ([2, 1], 2)
     @test DeRham.precision_information(fe; precision_theorem) == auto
@@ -208,8 +199,11 @@ end
     @test cover_plan[2:4] == ([3, 2], [5, 3], 8)
     @test DeRham.precision_information_auto(cover, GF(5); precision_theorem = costa) ==
           DeRham.precision_information(cover; precision_theorem = costa)
-    @test zeta_coefficients(cover; relative_precision = [3, 1], precision_theorem = costa) ==
-          ZZ.([5, -2, 1])
+    @test zeta_coefficients(
+        cover;
+        relative_precision = [3, 1],
+        precision_theorem = costa,
+    ) == ZZ.([5, -2, 1])
     @test zeta_coefficients_with_precision(cover, 1; precision_theorem = costa) ==
           ZZ.([5, -2, 1])
     @test size(frobenius_matrix_with_precision(cover, 1; precision_theorem = costa)) ==

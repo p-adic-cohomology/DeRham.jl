@@ -172,10 +172,9 @@ function validate_common_parameters(name::AbstractString, params::AbstractDict)
     end
     if haskey(params, "precision_theorem")
         theorem = params["precision_theorem"]
-        theorem isa AbstractString && haskey(PRECISION_THEOREMS, theorem) ||
-            error(
-                "execution record $(repr(name)): precision_theorem must name auto, AKRPrecision, AKRToricPrecision, or CostaPrecision",
-            )
+        theorem isa AbstractString && haskey(PRECISION_THEOREMS, theorem) || error(
+            "execution record $(repr(name)): precision_theorem must name auto, AKRPrecision, AKRToricPrecision, or CostaPrecision",
+        )
         if theorem != "auto" &&
            (haskey(params, "series_precision") || haskey(params, "algorithm_precision"))
             error(

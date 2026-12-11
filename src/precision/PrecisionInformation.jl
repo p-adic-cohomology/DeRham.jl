@@ -55,7 +55,8 @@ function _series_and_working_precision(
     verbose = 0,
 )
     theorem = _resolve_precision_theorem(fe, p, r_m, precision_theorem; verbose)
-    use_table = use_default_table && (precision_theorem === :auto || theorem isa CostaPrecision)
+    use_table =
+        use_default_table && (precision_theorem === :auto || theorem isa CostaPrecision)
     return _precision_plan(theorem, fe, p, polygon, r_m; use_default_table = use_table)
 end
 
@@ -212,8 +213,14 @@ function precision_information_max_auto_r_m(
     hodge_polygon, r_m_auto = _automatic_relative_precision(fe, Basis, p, verbose)
     r_m_user = _relative_precision_request(p, hodge_polygon, r_m)
     r_m_max = max.(r_m_auto, r_m_user)
-    N_m, M =
-        _series_and_working_precision(fe, p, hodge_polygon, r_m_max; precision_theorem, verbose)
+    N_m, M = _series_and_working_precision(
+        fe,
+        p,
+        hodge_polygon,
+        r_m_max;
+        precision_theorem,
+        verbose,
+    )
     return (hodge_polygon, r_m_max, N_m, M)
 end
 

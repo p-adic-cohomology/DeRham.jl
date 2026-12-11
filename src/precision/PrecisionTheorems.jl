@@ -54,11 +54,17 @@ applies(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m) =
 _precision_theorem_refusal(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m) =
     _precision_theorem_refusal(theorem, fe, p)
 
-_precision_theorem_refusal(::PrecisionTheorem, ::ZetaFrontend, p) =
-    "is unavailable for this frontend"
+_precision_theorem_refusal(
+    ::PrecisionTheorem,
+    ::ZetaFrontend,
+    p,
+) = "is unavailable for this frontend"
 
-_precision_theorem_refusal(::AKRPrecision, ::ZetaFrontend, p) =
-    "requires a smooth projective hypersurface"
+_precision_theorem_refusal(
+    ::AKRPrecision,
+    ::ZetaFrontend,
+    p,
+) = "requires a smooth projective hypersurface"
 
 function _is_prime_field_equation(f, p)
     field = coefficient_ring(parent(f))
@@ -114,8 +120,7 @@ function _precision_theorem_refusal(
         return "requires odd characteristic p > 2n+1 for a double cover of base dimension n"
     end
     minimum_prime = 2 * big(a) + maximum(r_m)
-    p >= minimum_prime ||
-        return "requires p ≥ 2(w+1) + maximum(r_m) = $minimum_prime"
+    p >= minimum_prime || return "requires p ≥ 2(w+1) + maximum(r_m) = $minimum_prime"
     return _toric_precision_model_refusal(fe, p)
 end
 
@@ -147,9 +152,12 @@ function _validate_precision_theorem_choice(
     algorithm_precision = nothing,
 )
     theorem === :auto && return nothing
-    theorem isa PrecisionTheorem ||
-        throw(ArgumentError("precision_theorem must be :auto or a PrecisionTheorem instance"))
-    if precision_info !== nothing || series_precision !== nothing || algorithm_precision !== nothing
+    theorem isa PrecisionTheorem || throw(
+        ArgumentError("precision_theorem must be :auto or a PrecisionTheorem instance"),
+    )
+    if precision_info !== nothing ||
+       series_precision !== nothing ||
+       algorithm_precision !== nothing
         throw(
             ArgumentError(
                 "precision_theorem cannot be combined with precision_info, series_precision, or algorithm_precision",
@@ -187,7 +195,14 @@ function _precision_plan(::AKRPrecision, fe, p, polygon, r_m; use_default_table 
     return N_m, algorithm_precision(p, n, d, r_m, N_m)
 end
 
-function _precision_plan(::AKRToricPrecision, fe, p, polygon, r_m; use_default_table = false)
+function _precision_plan(
+    ::AKRToricPrecision,
+    fe,
+    p,
+    polygon,
+    r_m;
+    use_default_table = false,
+)
     a = weight(fe) + 1
     N_m = [iszero(r) ? 0 : a + r - m for (m, r) in enumerate(r_m)]
     M = maximum(eachindex(r_m)) do m
@@ -201,7 +216,8 @@ end
 
 function _precision_plan(::CostaPrecision, fe, p, polygon, r_m; use_default_table = true)
     (; n, d) = cohomology_quotient(fe)
-    table = use_default_table && fe isa ProjectiveHypersurface ?
-            series_precision_default(p, n, d) : nothing
+    table =
+        use_default_table && fe isa ProjectiveHypersurface ?
+        series_precision_default(p, n, d) : nothing
     return _sharp_precision_plan(fe, p, polygon, r_m, table)
 end

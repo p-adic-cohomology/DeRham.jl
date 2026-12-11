@@ -382,15 +382,15 @@ function _zeta_coefficients(
             hodge_polygon,
             weight(fe),
             p;
-            relative_precision = relative_request === nothing ?
-                                 relative_precision : relative_request.values,
+            relative_precision = relative_request === nothing ? relative_precision :
+                                 relative_request.values,
             series_precision = series_precision,
             algorithm_precision = algorithm_precision,
         )
     elseif relative_request !== nothing
-        precision_information_for_request = relative_request.use_automatic_floor ?
-                                            precision_information_max_auto_r_m :
-                                            precision_information_user_r_m
+        precision_information_for_request =
+            relative_request.use_automatic_floor ? precision_information_max_auto_r_m :
+            precision_information_user_r_m
         (hodge_polygon, r_m, N_m, M) = precision_information_for_request(
             fe,
             relative_request.values;
@@ -921,7 +921,8 @@ function zeta_coefficients_with_precision(
     precision_theorem = :auto,
     kwargs...,
 )
-    if precision_theorem === :auto && fe isa ProjectiveHypersurface &&
+    if precision_theorem === :auto &&
+       fe isa ProjectiveHypersurface &&
        (handoff_pole_order === nothing || basis !== nothing)
         precision_info = precision_information_max_auto_r_m(fe, r; basis, verbose)
         return zeta_coefficients(fe; precision_info, verbose, handoff_pole_order, kwargs...)
