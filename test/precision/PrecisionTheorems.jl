@@ -1,0 +1,50 @@
+@testset "Automatic precision plans" begin
+    function automatic_info(fe, hodge_numbers)
+        unit = one(DeRham.polynomial(fe))
+        basis = [
+            (unit, m) for (m, count) in enumerate(reverse(hodge_numbers)) for _ = 1:count
+        ]
+        return DeRham.calculate_precision_information(fe, basis)
+    end
+
+    @testset "Small characteristic fallback" begin
+        _, (x, y, z) = polynomial_ring(GF(3), ["x", "y", "z"])
+        cubic = DeRham.ProjectiveHypersurface(y^2*z - x^3 + x*z^2)
+        @test automatic_info(cubic, [1, 1])[3:4] == ([2, 3], 5)
+
+        _, (x, y, z) = polynomial_ring(GF(2), ["x", "y", "z"])
+        quartic = DeRham.ProjectiveHypersurface(x^3*y + y^3*z + z^3*x)
+        @test automatic_info(quartic, [3, 3])[3:4] == ([7, 8], 19)
+    end
+
+    @testset "Nondegenerate projective models" begin
+        for (n, d, p, hodge_numbers, series, working) in (
+            (2, 3, 7, [1, 1], [2, 2], 3),
+            (2, 4, 11, [3, 3], [3, 3], 5),
+            (3, 3, 5, [0, 6, 0], [1, 3, 1], 4),
+            (3, 4, 3, [1, 19, 1], [7, 7, 8], 16),
+        )
+            f = DeRham.fermat_hypersurface(n + 1, d, p)
+            fe = DeRham.ProjectiveHypersurface(f)
+            polygon, r_m, N_m, M = automatic_info(fe, hodge_numbers)
+            @test (N_m, M) == (series, working)
+            @test DeRham.is_Ssmooth(f, Int[])
+            @test DeRham._nondegenerate_working_precision(fe, p, polygon, r_m, N_m, M) ==
+                  working
+        end
+    end
+
+    @testset "Double covers" begin
+        cover(n, p) = DeRham.DoubleCover(DeRham.fermat_hypersurface(n + 1, 4, p))
+        @test automatic_info(cover(1, 5), [1, 1])[3:4] == ([2, 3], 5)
+        @test automatic_info(cover(2, 7), [0, 7, 0])[3:4] == ([1, 4, 1], 6)
+        @test_throws r"automatic precision is unavailable" automatic_info(
+            cover(1, 3),
+            [1, 1],
+        )
+        @test_throws r"automatic precision is unavailable" automatic_info(
+            cover(2, 5),
+            [0, 7, 0],
+        )
+    end
+end
