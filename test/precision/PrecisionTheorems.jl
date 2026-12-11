@@ -145,3 +145,112 @@ end
         precision_theorem = theorem,
     )
 end
+
+@testset "Precision theorem entry points" begin
+    f = DeRham.fermat_hypersurface(3, 3, 7)
+    fe = DeRham.ProjectiveHypersurface(f)
+    basis = DeRham.get_basis_of_cohomology(f)
+    precision_theorem = AKRPrecision()
+    auto = DeRham.calculate_precision_information(f)
+    @test DeRham.calculate_precision_information(fe, basis; precision_theorem = :auto) ==
+          auto
+    lower_bound = DeRham.calculate_precision_information(
+        fe,
+        basis;
+        precision_theorem,
+        relative_precision = [3, 1],
+    )
+    @test lower_bound[2] == [3, 2]
+    @test DeRham.precision_information_max_auto_r_m(
+        f,
+        [3, 1];
+        basis,
+        precision_theorem,
+    ) == lower_bound
+    @test DeRham.precision_information_max_auto_r(fe, 1; basis, precision_theorem) == auto
+    @test DeRham.precision_information_user_r_m(
+        fe,
+        [1, 1];
+        basis,
+        precision_theorem,
+    )[3:4] == ([2, 1], 2)
+    @test DeRham.precision_information_user_r(f, 1; basis, precision_theorem)[3:4] ==
+          ([2, 1], 2)
+    @test DeRham.precision_information(fe; precision_theorem) == auto
+    @test DeRham.precision_information_auto(fe, GF(7); basis, precision_theorem) == auto
+
+    mktemp() do _, io
+        redirect_stdout(io) do
+            DeRham.precision_information(f, basis; precision_theorem, verbose = 1)
+        end
+        seekstart(io)
+        @test occursin("Using AKRPrecision for Frobenius precision", read(io, String))
+    end
+
+    expected = ZZ.([7, 1, 1])
+    @test zeta_coefficients(f; precision_theorem, changef = false) == expected
+    _, (u, v, w) = polynomial_ring(ZZ, ["u", "v", "w"])
+    @test zeta_coefficients(u^3 + v^3 + w^3, 7; precision_theorem, changef = false) ==
+          expected
+    @test zeta_coefficients_with_precision(fe, 1; precision_theorem, changef = false) ==
+          expected
+    @test size(frobenius_matrix_with_precision(fe, [1, 2]; precision_theorem)) == (2, 2)
+    @test iszero(frobenius_matrix_with_precision(f, 0; precision_theorem))
+
+    branch = DeRham.fermat_hypersurface(2, 4, 5)
+    cover = DeRham.DoubleCover(branch)
+    costa = CostaPrecision()
+    cover_plan = DeRham.calculate_precision_information(
+        cover;
+        precision_theorem = costa,
+        relative_precision = [3, 1],
+    )
+    @test cover_plan[2:4] == ([3, 2], [5, 3], 8)
+    @test DeRham.precision_information_auto(cover, GF(5); precision_theorem = costa) ==
+          DeRham.precision_information(cover; precision_theorem = costa)
+    @test zeta_coefficients(cover; relative_precision = [3, 1], precision_theorem = costa) ==
+          ZZ.([5, -2, 1])
+    @test zeta_coefficients_with_precision(cover, 1; precision_theorem = costa) ==
+          ZZ.([5, -2, 1])
+    @test size(frobenius_matrix_with_precision(cover, 1; precision_theorem = costa)) ==
+          (2, 2)
+
+    @test_throws r"precision_theorem must be :auto or a PrecisionTheorem instance" zeta_coefficients(
+        fe;
+        precision_theorem = :akr,
+    )
+    @test_throws r"precision_theorem cannot be combined" zeta_coefficients(
+        fe;
+        precision_info = auto,
+        precision_theorem,
+    )
+    @test_throws r"precision_theorem cannot be combined" zeta_coefficients(
+        cover;
+        series_precision = 2,
+        algorithm_precision = 4,
+        precision_theorem = costa,
+    )
+    @test_throws r"precision_theorem cannot be combined" frobenius_matrix_with_precision(
+        cover,
+        0;
+        algorithm_precision = 4,
+        precision_theorem = costa,
+    )
+    @test_throws r"precision_theorem cannot be combined" zeta_coefficients_with_precision(
+        f,
+        [1, 1],
+        [1, 2],
+        [2, 2],
+        3;
+        precision_theorem,
+    )
+    @test_throws r"explicit precision keywords are not supported" zeta_coefficients(
+        fe;
+        relative_precision = 1,
+        precision_theorem,
+    )
+    @test_throws r"AKRPrecision requires a smooth projective hypersurface" zeta_coefficients(
+        cover;
+        precision_theorem,
+    )
+end

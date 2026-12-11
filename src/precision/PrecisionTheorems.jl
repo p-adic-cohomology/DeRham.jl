@@ -140,19 +140,44 @@ end
 _supports_sharp_pole_bound(fe::ZetaFrontend, p) =
     _precision_theorem_refusal(CostaPrecision(), fe, p) === nothing
 
-function _resolve_precision_theorem(fe, p, r_m, choice)
-    if choice === :auto
-        costa = CostaPrecision()
-        applies(costa, fe, p, r_m) && return costa
-        fe isa DoubleCover &&
-            throw(ArgumentError("automatic precision is unavailable for this double cover"))
-        return AKRPrecision()
-    end
-    choice isa PrecisionTheorem ||
+function _validate_precision_theorem_choice(
+    theorem;
+    precision_info = nothing,
+    series_precision = nothing,
+    algorithm_precision = nothing,
+)
+    theorem === :auto && return nothing
+    theorem isa PrecisionTheorem ||
         throw(ArgumentError("precision_theorem must be :auto or a PrecisionTheorem instance"))
-    refusal = _precision_theorem_refusal(choice, fe, p, r_m)
-    refusal === nothing || throw(ArgumentError("$(nameof(typeof(choice))) $refusal"))
-    return choice
+    if precision_info !== nothing || series_precision !== nothing || algorithm_precision !== nothing
+        throw(
+            ArgumentError(
+                "precision_theorem cannot be combined with precision_info, series_precision, or algorithm_precision",
+            ),
+        )
+    end
+    return nothing
+end
+
+function _automatic_precision_theorem(fe, p, r_m)
+    costa = CostaPrecision()
+    applies(costa, fe, p, r_m) && return costa
+    fe isa DoubleCover &&
+        throw(ArgumentError("automatic precision is unavailable for this double cover"))
+    return AKRPrecision()
+end
+
+function _resolve_precision_theorem(fe, p, r_m, choice; verbose = 0)
+    if choice === :auto
+        theorem = _automatic_precision_theorem(fe, p, r_m)
+    else
+        _validate_precision_theorem_choice(choice)
+        refusal = _precision_theorem_refusal(choice, fe, p, r_m)
+        refusal === nothing || throw(ArgumentError("$(nameof(typeof(choice))) $refusal"))
+        theorem = choice
+    end
+    verbose > 0 && println("Using $(nameof(typeof(theorem))) for Frobenius precision")
+    return theorem
 end
 
 function _precision_plan(::AKRPrecision, fe, p, polygon, r_m; use_default_table = false)

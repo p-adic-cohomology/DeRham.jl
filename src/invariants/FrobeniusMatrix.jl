@@ -1,9 +1,9 @@
 """
     frobenius_matrix_with_precision(
-        f, r::Integer; basis=nothing, verbose=0, kwargs...
+        f, r::Integer; basis=nothing, verbose=0, precision_theorem=:auto, kwargs...
     )
 
-Compute the Frobenius matrix for the smooth hypersurface defined by ``f`` to
+Compute the Frobenius matrix for a projective hypersurface or double cover to
 the requested relative ``p``-adic precision ``r``. The scalar request is applied
 to every Hodge-filtered piece. With a proven algorithm the returned matrix
 meets at least this relative precision for each piece. See
@@ -13,16 +13,18 @@ The matrix is expressed in a cohomology basis of the model used for
 reduction. With `changef=true`, the selected method can change the model.
 
 A request of zero returns the Hodge-bound zero matrix and requires
-`p ≥ nvars(parent(f)) - 1` and both `dense_reduction` and
+`p` at least the number of pole orders, with both `dense_reduction` and
 `handoff_pole_order` to be `nothing`.
 
-- `f`: homogeneous polynomial defining the hypersurface.
+- `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
 - `r`: requested relative ``p``-adic precision for each Hodge-filtered piece.
 - `basis`: optional cohomology basis for computing the precision requirements.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
 - `controlled_reduction_method=:auto` selects the method as in
   [`zeta_coefficients`](@ref). An explicit `:nondegenerate` request requires
   an eligible model and execution options.
+- `precision_theorem=:auto` selects the default precision theorem. Pass a
+  [`PrecisionTheorem`](@ref) instance to select a theorem explicitly.
 - `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
   when `r > 0`.
 
@@ -39,15 +41,15 @@ julia> size(DeRham.frobenius_matrix_with_precision(f, 2))
 ```
 """
 function frobenius_matrix_with_precision(
-    f,
+    fe::ZetaFrontend,
     r::Integer;
     basis = nothing,
     verbose = 0,
     kwargs...,
 )
-    r_m = fill(Int(r), nvars(parent(f)) - 1)
+    r_m = fill(Int(r), length(pole_orders(cohomology_quotient(fe))))
     return frobenius_matrix_with_precision(
-        f,
+        fe,
         r_m;
         basis = basis,
         verbose = verbose,
@@ -57,44 +59,54 @@ end
 
 """
     frobenius_matrix_with_precision(
-        f, r_m::AbstractVector; basis=nothing, verbose=0, kwargs...
+        f, r_m::AbstractVector; basis=nothing, verbose=0, precision_theorem=:auto, kwargs...
     )
 
 Vector-precision overload of [`frobenius_matrix_with_precision`](@ref).
-Let `n = nvars(parent(f)) - 1`. The vector `r_m` has `n` entries in
+Let `a` be the number of pole orders. The vector `r_m` has `a` entries in
 ascending pole order. Entry `r_m[m]` requests the relative ``p``-adic
 precision for pole order `m`, including orders with no basis columns.
 With a proven algorithm the returned matrix meets at least these relative
 precisions. See [Dense reduction handoff](@ref) for the precision status
 of the experimental options. Any zero entry requires
-`p ≥ nvars(parent(f)) - 1`. An all-zero request returns the Hodge-bound
+`p ≥ a`. An all-zero request returns the Hodge-bound
 zero matrix and requires both `dense_reduction` and `handoff_pole_order`
 to be `nothing`. The matrix is expressed in a cohomology basis of the model
 used for reduction, which may change with `changef=true`.
 
-- `f`: homogeneous polynomial defining the hypersurface.
+- `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
 - `r_m`: vector of requested relative precisions, one per Hodge-filtered piece.
 - `basis`: optional cohomology basis for computing the precision requirements.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
 - `controlled_reduction_method=:auto`: same method selection as the scalar overload.
+- `precision_theorem=:auto`: same theorem selection as the scalar overload.
 - `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
   when any entry of `r_m` is positive.
 
 """
 function frobenius_matrix_with_precision(
-    f,
+    fe::ZetaFrontend,
     r::AbstractVector;
     basis = nothing,
     verbose = 0,
     dense_reduction = nothing,
     handoff_pole_order = nothing,
     controlled_reduction_method = :auto,
+    precision_theorem = :auto,
     kwargs...,
 )
+    _validate_precision_theorem_choice(
+        precision_theorem;
+        precision_info = get(kwargs, :precision_info, nothing),
+        series_precision = get(kwargs, :series_precision, nothing),
+        algorithm_precision = get(kwargs, :algorithm_precision, nothing),
+    )
+    check_input(fe)
+    f = polynomial(fe)
     p = Int(characteristic(parent(f)))
-    n = nvars(parent(f)) - 1
+    P = cohomology_quotient(fe)
     r_m = [Int(x) for x in r]
-    _validate_series_precision_request(p, n, r_m)
+    _validate_series_precision_request(p, length(pole_orders(P)), r_m)
     if all(iszero, r_m)
         (dense_reduction === nothing && handoff_pole_order === nothing) || throw(
             ArgumentError(
@@ -109,8 +121,8 @@ function frobenius_matrix_with_precision(
                 dense_reduction,
                 handoff_pole_order,
             )
-            model, _ = _select_controlled_reduction_method(
-                ProjectiveHypersurface(f),
+            fe, _ = _select_controlled_reduction_method(
+                fe,
                 controlled_reduction_method,
                 get(kwargs, :S, [-1]),
                 get(kwargs, :algorithm, :default),
@@ -119,11 +131,14 @@ function frobenius_matrix_with_precision(
                 something(get(kwargs, :linear_recurrence_algorithm, nothing), :finitediff),
                 options,
             )
-            f = polynomial(model)
+            f = polynomial(fe)
+        end
+        if precision_theorem !== :auto
+            _resolve_precision_theorem(fe, p, r_m, precision_theorem; verbose)
         end
         check_smoothness(f) || return false
-        cohomology_basis = basis === nothing ? get_basis_of_cohomology(f) : basis
-        hodge_polygon = _hodge_polygon(cohomology_basis, n)
+        cohomology_basis = basis === nothing ? get_basis_of_cohomology(fe) : basis
+        hodge_polygon = _hodge_polygon(cohomology_basis, P)
         hodge_numbers = hodge_polygon.slopelengths
         first_nonzero_piece = findfirst(x -> x > 0, hodge_numbers)
         absolute_precision = first_nonzero_piece === nothing ? 1 : first_nonzero_piece
@@ -132,11 +147,7 @@ function frobenius_matrix_with_precision(
         frobenius_matrix = zero_matrix(precision_ring, dimension, dimension)
         return frobenius_matrix
     end
-    precision_info =
-        precision_information_user_r_m(f, r_m; basis = basis, verbose = verbose)
-    result = zeta_coefficients(
-        f;
-        precision_info = precision_info,
+    options = (;
         givefrobmat = true,
         verbose = verbose,
         dense_reduction = dense_reduction,
@@ -144,8 +155,18 @@ function frobenius_matrix_with_precision(
         controlled_reduction_method,
         kwargs...,
     )
+    result = if precision_theorem === :auto && fe isa ProjectiveHypersurface
+        precision_info = precision_information_user_r_m(fe, r_m; basis, verbose)
+        zeta_coefficients(fe; precision_info, options...)
+    else
+        request = _RequestedRelativePrecision(r_m, basis, false)
+        _zeta_coefficients(fe, request; precision_theorem, options...)
+    end
     if result == false
         return false
     end
     return result[1]
 end
+
+frobenius_matrix_with_precision(f, r::Union{Integer,AbstractVector}; kwargs...) =
+    frobenius_matrix_with_precision(ProjectiveHypersurface(f), r; kwargs...)

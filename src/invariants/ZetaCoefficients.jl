@@ -63,8 +63,10 @@ function _maximum_frobenius_source_order(fe, Basis, N_m, P)
     return maximum_order
 end
 
-struct _RequestedRelativePrecision{T<:AbstractVector}
+struct _RequestedRelativePrecision{T<:AbstractVector,B}
     values::T
+    basis::B
+    use_automatic_floor::Bool
 end
 
 struct _DenseHandoffRequest
@@ -183,6 +185,12 @@ current defaults are `:invlex`, `false`, `true`, `false`, `:finitediff`, `nothin
 The returned coefficients can be passed to [`L_polynomial`](@ref),
 [`zeta_function`](@ref), and other coefficient-taking invariants.
 
+`precision_theorem = :auto` selects the default Frobenius precision plan.
+Pass a [`PrecisionTheorem`](@ref) instance to select a theorem explicitly.
+An unmet hypothesis or a combination with `precision_info`, `series_precision`,
+or `algorithm_precision` raises `ArgumentError`. Positive `verbose` reports
+the theorem used.
+
 ### Examples
 
 ```jldoctest
@@ -197,8 +205,13 @@ julia> DeRham.zeta_coefficients(fe)
  1
 ```
 """
-function zeta_coefficients(
-    fe::ZetaFrontend;
+function zeta_coefficients(fe::ZetaFrontend; precision_theorem = :auto, kwargs...)
+    return _zeta_coefficients(fe, nothing; precision_theorem, kwargs...)
+end
+
+function _zeta_coefficients(
+    fe::ZetaFrontend,
+    relative_request;
     S = [-1],
     verbose = 0,
     changef = true,
@@ -220,7 +233,14 @@ function zeta_coefficients(
     relative_precision = nothing,
     series_precision = nothing,
     algorithm_precision = nothing,
+    precision_theorem = :auto,
 )
+    _validate_precision_theorem_choice(
+        precision_theorem;
+        precision_info,
+        series_precision,
+        algorithm_precision,
+    )
     expected_source_order = nothing
     if handoff_pole_order isa _DenseHandoffRequest
         expected_source_order = handoff_pole_order.source_order
@@ -253,12 +273,23 @@ function zeta_coefficients(
     else
         precision_info === nothing ||
             throw(ArgumentError("precision_info is not accepted for $(typeof(fe))"))
+        if relative_request !== nothing && relative_precision !== nothing
+            throw(
+                ArgumentError(
+                    "provide relative precision as either a positional argument or a keyword",
+                ),
+            )
+        end
         use_explicit_precision =
             series_precision !== nothing ||
             algorithm_precision !== nothing ||
-            !(
-                fe isa DoubleCover &&
-                _supports_sharp_pole_bound(fe, Int(characteristic(parent(polynomial(fe)))))
+            (
+                precision_theorem === :auto && !(
+                    fe isa DoubleCover && _supports_sharp_pole_bound(
+                        fe,
+                        Int(characteristic(parent(polynomial(fe)))),
+                    )
+                )
             )
         if use_explicit_precision
             series_precision === nothing &&
@@ -342,14 +373,7 @@ function zeta_coefficients(
     #println("Basis of cohomology is $Basis")
     (9 < verbose) && println("Basis of cohomology is $Basis")
 
-    if precision_info isa _RequestedRelativePrecision
-        (hodge_polygon, r_m, N_m, M) = precision_information_max_auto_r_m(
-            f,
-            precision_info.values;
-            basis = Basis,
-            verbose,
-        )
-    elseif precision_info !== nothing
+    if precision_info !== nothing
         (hodge_polygon, r_m, N_m, M) = precision_info
     elseif use_explicit_precision
         hodge_polygon = _hodge_polygon(Basis, P)
@@ -358,13 +382,30 @@ function zeta_coefficients(
             hodge_polygon,
             weight(fe),
             p;
-            relative_precision = relative_precision,
+            relative_precision = relative_request === nothing ?
+                                 relative_precision : relative_request.values,
             series_precision = series_precision,
             algorithm_precision = algorithm_precision,
         )
+    elseif relative_request !== nothing
+        precision_information_for_request = relative_request.use_automatic_floor ?
+                                            precision_information_max_auto_r_m :
+                                            precision_information_user_r_m
+        (hodge_polygon, r_m, N_m, M) = precision_information_for_request(
+            fe,
+            relative_request.values;
+            basis = something(relative_request.basis, Basis),
+            precision_theorem,
+            verbose,
+        )
     else
-        (hodge_polygon, r_m, N_m, M) =
-            calculate_precision_information(fe, Basis, verbose; relative_precision)
+        (hodge_polygon, r_m, N_m, M) = calculate_precision_information(
+            fe,
+            Basis,
+            verbose;
+            relative_precision,
+            precision_theorem,
+        )
     end
     if controlled_reduction_method === :nondegenerate
         M = _nondegenerate_working_precision(fe, p, hodge_polygon, r_m, N_m, M)
@@ -625,6 +666,7 @@ function zeta_coefficients(
     relative_precision = nothing,
     series_precision = nothing,
     algorithm_precision = nothing,
+    precision_theorem = :auto,
 )
     return zeta_coefficients(
         ProjectiveHypersurface(f);
@@ -649,6 +691,7 @@ function zeta_coefficients(
         relative_precision = relative_precision,
         series_precision = series_precision,
         algorithm_precision = algorithm_precision,
+        precision_theorem,
     )
 end
 
@@ -684,10 +727,18 @@ function zeta_coefficients(
     dense_reduction = nothing,
     handoff_pole_order = nothing,
     context = nothing,
+    precision_info = nothing,
     relative_precision = nothing,
     series_precision = nothing,
     algorithm_precision = nothing,
+    precision_theorem = :auto,
 )
+    _validate_precision_theorem_choice(
+        precision_theorem;
+        precision_info,
+        series_precision,
+        algorithm_precision,
+    )
     @assert is_prime(p) "p must be prime"
     f = polynomial(fe)
     PR = parent(f)
@@ -711,9 +762,11 @@ function zeta_coefficients(
         dense_reduction = dense_reduction,
         handoff_pole_order = handoff_pole_order,
         context = context,
+        precision_info,
         relative_precision = relative_precision,
         series_precision = series_precision,
         algorithm_precision = algorithm_precision,
+        precision_theorem,
     )
 end
 
@@ -737,9 +790,11 @@ function zeta_coefficients(
     dense_reduction = nothing,
     handoff_pole_order = nothing,
     context = nothing,
+    precision_info = nothing,
     relative_precision = nothing,
     series_precision = nothing,
     algorithm_precision = nothing,
+    precision_theorem = :auto,
 )
     return zeta_coefficients(
         ProjectiveHypersurface(f),
@@ -761,9 +816,11 @@ function zeta_coefficients(
         dense_reduction = dense_reduction,
         handoff_pole_order = handoff_pole_order,
         context = context,
+        precision_info,
         relative_precision = relative_precision,
         series_precision = series_precision,
         algorithm_precision = algorithm_precision,
+        precision_theorem,
     )
 end
 
@@ -785,7 +842,7 @@ sets the working precision calculation. The resulting accuracy is uncertified.
 - `basis`: optional cohomology basis; the package computes one by default.
 - `verbose`: diagnostic verbosity.
 - `kwargs...`: keywords forwarded to [`zeta_coefficients`](@ref), including
-  `controlled_reduction_method`.
+  `controlled_reduction_method` and `precision_theorem`.
 
 Returns the descending `ZZRingElem` coefficient vector, or `false` when no
 smooth model is found. An explicit dense handoff with `changef=false` raises
@@ -807,7 +864,7 @@ function zeta_coefficients_with_precision(
     verbose = 0,
     kwargs...,
 )
-    r_m = fill(Int(r), nvars(parent(polynomial(fe))) - 1)
+    r_m = fill(Int(r), length(pole_orders(cohomology_quotient(fe))))
     return zeta_coefficients_with_precision(
         fe,
         r_m;
@@ -861,16 +918,23 @@ function zeta_coefficients_with_precision(
     basis = nothing,
     verbose = 0,
     handoff_pole_order = nothing,
+    precision_theorem = :auto,
     kwargs...,
 )
-    use_handoff_basis =
-        fe isa ProjectiveHypersurface && handoff_pole_order !== nothing && basis === nothing
-    precision_info = if use_handoff_basis
-        _RequestedRelativePrecision(r)
-    else
-        precision_information_max_auto_r_m(polynomial(fe), r; basis, verbose)
+    if precision_theorem === :auto && fe isa ProjectiveHypersurface &&
+       (handoff_pole_order === nothing || basis !== nothing)
+        precision_info = precision_information_max_auto_r_m(fe, r; basis, verbose)
+        return zeta_coefficients(fe; precision_info, verbose, handoff_pole_order, kwargs...)
     end
-    return zeta_coefficients(fe; precision_info, verbose, handoff_pole_order, kwargs...)
+    request = _RequestedRelativePrecision(r, basis, true)
+    return _zeta_coefficients(
+        fe,
+        request;
+        precision_theorem,
+        verbose,
+        handoff_pole_order,
+        kwargs...,
+    )
 end
 
 function zeta_coefficients_with_precision(
@@ -896,7 +960,7 @@ Advanced overload that supplies the Hodge numbers and the algorithm's
 precision data directly. These parameters are tied to the current algorithm
 and may change; prefer one of the ``r`` overloads unless you need to reproduce
 the current precision calculation. Returns the same value as
-[`zeta_coefficients`](@ref).
+[`zeta_coefficients`](@ref). This overload requires `precision_theorem = :auto`.
 """
 function zeta_coefficients_with_precision(
     fe::ZetaFrontend,
