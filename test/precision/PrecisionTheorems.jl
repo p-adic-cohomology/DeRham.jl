@@ -48,3 +48,48 @@
         )
     end
 end
+
+@testset "Projective precision theorems" begin
+    f = DeRham.fermat_hypersurface(3, 6, 17)
+    fe = DeRham.ProjectiveHypersurface(f)
+    polygon = DeRham.hodge_polygon(2, 6)
+    r_m = [1, 1]
+    @test DeRham.applies(AKRPrecision(), fe, 17, r_m)
+    @test DeRham.applies(CostaPrecision(), fe, 17, r_m)
+    @test DeRham._series_and_working_precision(
+        fe,
+        17,
+        polygon,
+        r_m;
+        precision_theorem = AKRPrecision(),
+    ) == ([2, 1], 2)
+    @test DeRham._series_and_working_precision(
+        fe,
+        17,
+        polygon,
+        r_m;
+        precision_theorem = CostaPrecision(),
+    ) == ([6, 6], 6)
+
+    cover = DeRham.DoubleCover(f)
+    @test !DeRham.applies(AKRPrecision(), cover, 17, r_m)
+    @test_throws r"AKRPrecision requires a smooth projective hypersurface" DeRham._series_and_working_precision(
+        cover,
+        17,
+        polygon,
+        r_m;
+        precision_theorem = AKRPrecision(),
+    )
+
+    _, (x, y, z) = polynomial_ring(GF(3), ["x", "y", "z"])
+    cubic = DeRham.ProjectiveHypersurface(y^2*z - x^3 + x*z^2)
+    @test DeRham.applies(AKRPrecision(), cubic, 3, r_m)
+    @test !DeRham.applies(CostaPrecision(), cubic, 3, r_m)
+    @test_throws r"CostaPrecision requires the defining degree to be prime to p" DeRham._series_and_working_precision(
+        cubic,
+        3,
+        DeRham.hodge_polygon(2, 3),
+        r_m;
+        precision_theorem = CostaPrecision(),
+    )
+end

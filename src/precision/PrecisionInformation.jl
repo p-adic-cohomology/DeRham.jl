@@ -41,50 +41,17 @@ function _automatic_relative_precision(fe, basis, p, verbose)
     return hodge_polygon, r_m
 end
 
-_supports_sharp_pole_bound(::ZetaFrontend, p) = false
-
-function _supports_sharp_pole_bound(fe::ProjectiveHypersurface, p)
-    f = polynomial(fe)
-    P = cohomology_quotient(fe)
-    return P.n >= 1 &&
-           p >= 2 &&
-           P.d > 1 &&
-           !iszero(rem(P.d, p)) &&
-           is_homogeneous(f) &&
-           Oscar.order(coefficient_ring(parent(f))) == p
-end
-
-function _supports_sharp_pole_bound(fe::DoubleCover, p)
-    P = cohomology_quotient(fe)
-    R = coefficient_ring(parent(polynomial(fe)))
-    return 1 <= P.n < p ÷ 2 &&
-           P.d >= 2 &&
-           !iszero(rem(P.d, p)) &&
-           R isa Oscar.FinField &&
-           Oscar.order(R) == p
-end
-
 function _series_and_working_precision(
     fe::ZetaFrontend,
     p,
     polygon,
     r_m;
     use_default_table = true,
+    precision_theorem = :auto,
 )
-    (; n, d) = cohomology_quotient(fe)
-    if _supports_sharp_pole_bound(fe, p)
-        table = use_default_table ? series_precision_default(p, n, d) : nothing
-        return _sharp_precision_plan(fe, p, polygon, r_m, table)
-    end
-    N_m = series_precision(p, n, d, r_m; use_default_table)
-    N_m[N_m .== 0] .= 1
-    return N_m, algorithm_precision(p, n, d, r_m, N_m)
-end
-
-function _series_and_working_precision(fe::DoubleCover, p, polygon, r_m)
-    _supports_sharp_pole_bound(fe, p) ||
-        throw(ArgumentError("automatic precision is unavailable for this double cover"))
-    return _sharp_precision_plan(fe, p, polygon, r_m)
+    theorem = _resolve_precision_theorem(fe, p, r_m, precision_theorem)
+    use_table = use_default_table && (precision_theorem === :auto || theorem isa CostaPrecision)
+    return _precision_plan(theorem, fe, p, polygon, r_m; use_default_table = use_table)
 end
 
 calculate_precision_information(f, basis, verbose = 0) =
