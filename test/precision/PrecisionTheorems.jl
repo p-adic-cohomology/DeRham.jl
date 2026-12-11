@@ -93,3 +93,55 @@ end
         precision_theorem = CostaPrecision(),
     )
 end
+
+@testset "Toric precision theorem" begin
+    theorem = AKRToricPrecision()
+    cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, 7))
+    cover_polygon = DeRham.SlopesPolygon([1, 1])
+    cubic(p) = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(4, 3, p))
+    cubic_polygon = DeRham.SlopesPolygon([0, 6, 0])
+    for (fe, p, polygon, r_m, expected) in (
+        (cover, 7, cover_polygon, [0, 3], ([1, 3], 5)),
+        (cubic(7), 7, cubic_polygon, [1, 0, 1], ([3, 1, 1], 3)),
+        (cubic(11), 11, cubic_polygon, [3, 0, 2], ([5, 1, 2], 7)),
+    )
+        @test DeRham.applies(theorem, fe, p, r_m)
+        @test DeRham._series_and_working_precision(
+            fe,
+            p,
+            polygon,
+            r_m;
+            precision_theorem = theorem,
+        ) == expected
+    end
+
+    @test !DeRham.applies(theorem, cover, 7, [0, 4])
+    @test_throws r"requires p ≥ 2\(w\+1\) \+ maximum\(r_m\) = 8" DeRham._series_and_working_precision(
+        cover,
+        7,
+        cover_polygon,
+        [0, 4];
+        precision_theorem = theorem,
+    )
+
+    small_cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, 3))
+    @test !DeRham.applies(theorem, small_cover, 3, [0, 0])
+    @test_throws r"p > 2n\+1" DeRham._series_and_working_precision(
+        small_cover,
+        3,
+        cover_polygon,
+        [0, 0];
+        precision_theorem = theorem,
+    )
+
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    degenerate = DeRham.ProjectiveHypersurface(y^2*z - x^3 + x*z^2)
+    @test !DeRham.applies(theorem, degenerate, 7, [1, 1])
+    @test_throws r"requires a nondegenerate projective hypersurface" DeRham._series_and_working_precision(
+        degenerate,
+        7,
+        cover_polygon,
+        [1, 1];
+        precision_theorem = theorem,
+    )
+end

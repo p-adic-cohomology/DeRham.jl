@@ -16,6 +16,23 @@ certified series selector without tabulated lower bounds.
 struct AKRPrecision <: PrecisionTheorem end
 
 """
+    AKRToricPrecision()
+
+Use the Costa–Harvey–Kedlaya precision formulas for nondegenerate projective
+hypersurfaces over a prime field and double covers with `p > 2n+1` for base
+dimension `n`. Both cases require `p ≥ 2(w+1) + maximum(r_m)`, where `w` is
+the weight and `r_m` is the vector of relative precisions in pole order.
+
+The working precision uses the original series lengths, including zeros.
+DeRham then replaces zero lengths with one for its Frobenius pipeline.
+The formulas follow ToricControlledReduction.
+[`N_vector.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/N_vector.cpp),
+[`working_precision.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/working_precision.cpp),
+[`valuation_of_factorial.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/tools/valuation_of_factorial.cpp).
+"""
+struct AKRToricPrecision <: PrecisionTheorem end
+
+"""
     CostaPrecision()
 
 Use the certified pole-denominator bound. It applies to homogeneous projective
@@ -81,6 +98,45 @@ function _precision_theorem_refusal(::CostaPrecision, fe::DoubleCover, p)
     return nothing
 end
 
+function _precision_theorem_refusal(
+    ::AKRToricPrecision,
+    fe::Union{ProjectiveHypersurface,DoubleCover},
+    p,
+    r_m,
+)
+    _is_prime_field_equation(polynomial(fe), p) || return "requires a prime field"
+    a = weight(fe) + 1
+    a >= 1 || return "requires nonnegative weight"
+    r_m isa AbstractVector{<:Integer} && length(r_m) == a ||
+        return "requires one relative precision per pole order"
+    all(>=(0), r_m) || return "requires nonnegative relative precisions"
+    if fe isa DoubleCover && !(p > 2 * fe.P.n + 1 && isodd(p))
+        return "requires odd characteristic p > 2n+1 for a double cover of base dimension n"
+    end
+    minimum_prime = 2 * big(a) + maximum(r_m)
+    p >= minimum_prime ||
+        return "requires p ≥ 2(w+1) + maximum(r_m) = $minimum_prime"
+    return _toric_precision_model_refusal(fe, p)
+end
+
+function _toric_precision_model_refusal(fe::ProjectiveHypersurface, p)
+    f = polynomial(fe)
+    d = cohomology_quotient(fe).d
+    d > 0 && !iszero(rem(d, p)) && is_homogeneous(f) ||
+        return "requires a homogeneous projective equation of positive degree prime to p"
+    is_Ssmooth(f, Int[]) || return "requires a nondegenerate projective hypersurface"
+    return nothing
+end
+
+function _toric_precision_model_refusal(fe::DoubleCover, p)
+    f = polynomial(fe)
+    d = cohomology_quotient(fe).d
+    iseven(d) && d >= 2 && is_homogeneous(f) ||
+        return "requires a homogeneous branch equation of positive even degree"
+    check_smoothness(f) || return "requires a smooth branch hypersurface"
+    return nothing
+end
+
 _supports_sharp_pole_bound(fe::ZetaFrontend, p) =
     _precision_theorem_refusal(CostaPrecision(), fe, p) === nothing
 
@@ -104,6 +160,18 @@ function _precision_plan(::AKRPrecision, fe, p, polygon, r_m; use_default_table 
     N_m = series_precision(p, n, d, r_m; use_default_table)
     N_m[N_m .== 0] .= 1
     return N_m, algorithm_precision(p, n, d, r_m, N_m)
+end
+
+function _precision_plan(::AKRToricPrecision, fe, p, polygon, r_m; use_default_table = false)
+    a = weight(fe) + 1
+    N_m = [iszero(r) ? 0 : a + r - m for (m, r) in enumerate(r_m)]
+    M = maximum(eachindex(r_m)) do m
+        factorial_argument = max(0, widemul(p, m + N_m[m] - 1) - 1)
+        loss = max(0, _ibm_vp_factorial(factorial_argument, p) - (m - 1))
+        r_m[m] + loss
+    end
+    replace!(N_m, 0 => 1)
+    return N_m, Int(M)
 end
 
 function _precision_plan(::CostaPrecision, fe, p, polygon, r_m; use_default_table = true)
