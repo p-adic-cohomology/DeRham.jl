@@ -2021,7 +2021,13 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
     end
 
     @testset "domino_u02_type catalogue domain" begin
-        function validate_domino_model(p, monomials, coeffs, lpoly)
+        function validate_domino_model(
+            p,
+            monomials,
+            coeffs,
+            lpoly;
+            parameters = Dict{String,Any}(),
+        )
             variety = Dict{String,Any}(
                 "coeff_domain" => Dict("kind" => "integer"),
                 "dim" => 2,
@@ -2050,7 +2056,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
                 1.0,
                 example.id,
                 nothing,
-                Dict{String,Any}(),
+                parameters,
                 "synthetic.toml",
             )
             catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
@@ -2060,6 +2066,25 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
 
         split_quadric = [[1, 1, 0, 0], [0, 0, 1, 1]]
         @test validate_domino_model(3, split_quadric, [1, 1], [1, -3]) == Int[]
+        @test_throws r"pole_one_shear requires two pole-order-one vectors" validate_domino_model(
+            3,
+            split_quadric,
+            [1, 1],
+            [1, -3];
+            parameters = Dict{String,Any}("pole_one_shear" => true),
+        )
+        @test_throws r"primitive L-polynomial must have degree 1" validate_domino_model(
+            3,
+            split_quadric,
+            [1, 1],
+            [1],
+        )
+        @test_throws r"primitive L-polynomial must have degree 1" validate_domino_model(
+            3,
+            split_quadric,
+            [1, 1],
+            [1, 0],
+        )
         @test_throws r"requires an odd prime field" validate_domino_model(
             2,
             split_quadric,

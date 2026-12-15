@@ -40,7 +40,17 @@ function expected(example::ExampleCase, record::ExecutionRecord)
     iszero(rem(d, p)) && error(
         "example $(repr(example.id)): domino_u02_type requires degree prime to p=$p, got d=$d",
     )
+    hodge_numbers = DeRham.hodge_polygon(3, d).slopelengths
+    get(record.parameters, "pole_one_shear", false) &&
+        hodge_numbers[1] < 2 &&
+        error(
+            "example $(repr(example.id)): pole_one_shear requires two pole-order-one vectors",
+        )
+
     coeffs = Common.stored_lpoly_descending(example, record)
+    rank = sum(hodge_numbers)
+    length(coeffs) == rank + 1 && !iszero(first(coeffs)) ||
+        error("example $(repr(example.id)): primitive L-polynomial must have degree $rank")
     all(isone, DeRham.newton_polygon(coeffs, p).slopes) ||
         error("example $(repr(example.id)) must have pure slope-one H²")
     return normalize(Common.notes_invariant_value(example, p, INVARIANT_NAME))
