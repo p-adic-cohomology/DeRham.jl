@@ -19,9 +19,10 @@ struct AKRPrecision <: PrecisionTheorem end
     AKRToricPrecision()
 
 Use the Costa–Harvey–Kedlaya precision formulas for nondegenerate projective
-hypersurfaces over a prime field and double covers with `p > 2n+1` for base
-dimension `n`. Both cases require `p ≥ 2(w+1) + maximum(r_m)`, where `w` is
-the weight and `r_m` is the vector of relative precisions in pole order.
+hypersurfaces over a prime field and double covers with branch degree prime to
+`p` and `p > 2n+1` for base dimension `n`. Both cases require
+`p ≥ 2(w+1) + maximum(r_m)`, where `w` is the weight and `r_m` is the vector
+of relative precisions in pole order.
 
 At pole order `m` the column needs `r_m[m] + w - m + 1` absolute digits.
 The final scale contributes `w - v_p(prescale)` digits, so the working
@@ -155,8 +156,8 @@ end
 function _toric_precision_model_refusal(fe::DoubleCover, p)
     f = polynomial(fe)
     d = cohomology_quotient(fe).d
-    iseven(d) && d >= 2 && is_homogeneous(f) ||
-        return "requires a homogeneous branch equation of positive even degree"
+    iseven(d) && d >= 2 && !iszero(rem(d, p)) && is_homogeneous(f) ||
+        return "requires a homogeneous branch equation of positive even degree prime to p"
     check_smoothness(f) || return "requires a smooth branch hypersurface"
     return nothing
 end

@@ -14,7 +14,8 @@ reduction. With `changef=true`, the selected method can change the model.
 
 A request of zero returns the Hodge-bound zero matrix and requires
 `p` at least the number of pole orders, with both `dense_reduction` and
-`handoff_pole_order` to be `nothing`.
+`handoff_pole_order` to be `nothing`. For a double cover the selected precision
+theorem must also apply to the model.
 
 - `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
 - `r`: requested relative ``p``-adic precision for each Hodge-filtered piece.
@@ -71,8 +72,9 @@ precisions. See [Dense reduction handoff](@ref) for the precision status
 of the experimental options. Any zero entry requires
 `p ≥ a`. An all-zero request returns the Hodge-bound
 zero matrix and requires both `dense_reduction` and `handoff_pole_order`
-to be `nothing`. The matrix is expressed in a cohomology basis of the model
-used for reduction, which may change with `changef=true`.
+to be `nothing`. For a double cover the selected precision theorem must also
+apply to the model. The matrix is expressed in a cohomology basis of the
+model used for reduction, which may change with `changef=true`.
 
 - `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
 - `r_m`: vector of requested relative precisions, one per Hodge-filtered piece.
@@ -133,7 +135,7 @@ function frobenius_matrix_with_precision(
             )
             f = polynomial(fe)
         end
-        if precision_theorem !== :auto
+        if precision_theorem !== :auto || fe isa DoubleCover
             _resolve_precision_theorem(fe, p, r_m, precision_theorem; verbose)
         end
         check_smoothness(f) || return false

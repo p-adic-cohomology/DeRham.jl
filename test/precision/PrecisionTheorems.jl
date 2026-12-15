@@ -156,6 +156,20 @@ end
     )
 end
 
+@testset "Double-cover branch degree divisible by the characteristic" begin
+    _, (x, z) = polynomial_ring(GF(7), ["x", "z"])
+    cover = DeRham.DoubleCover(x^14 + x*z^13 + z^14)
+    theorem = AKRToricPrecision()
+    r_m = [0, 0]
+    @test !DeRham.applies(theorem, cover, 7, r_m)
+    @test_throws ArgumentError frobenius_matrix_with_precision(
+        cover,
+        r_m;
+        precision_theorem = theorem,
+    )
+    @test_throws ArgumentError frobenius_matrix_with_precision(cover, r_m)
+end
+
 @testset "Toric precision agrees with CHK for projective hypersurfaces" begin
     theorem = AKRToricPrecision()
     for (p, n, d) in ((7, 2, 3), (11, 2, 4), (11, 3, 3), (17, 3, 4))
