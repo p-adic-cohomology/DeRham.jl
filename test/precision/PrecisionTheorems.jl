@@ -274,6 +274,14 @@ end
     @test size(computed) == (1, 1)
     @test iszero(rem(modulus(base_ring(computed)), 7))
     @test iszero(mod(lift(ZZ, computed[1, 1]), 7))
+
+    precision_theorem = AKRToricPrecision()
+    default_matrix = frobenius_matrix_with_precision(cover, [1, 0, 1]; precision_theorem)
+    @test size(default_matrix) == (1, 1)
+    @test iszero(rem(modulus(base_ring(default_matrix)), 7))
+    @test iszero(mod(lift(ZZ, default_matrix[1, 1]), 7))
+    @test zeta_coefficients_with_precision(cover, [1, 0, 1]; precision_theorem) ==
+          ZZ.([7, 1])
 end
 
 @testset "Toric precision with empty primitive cohomology" begin

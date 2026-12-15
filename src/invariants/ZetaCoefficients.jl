@@ -40,8 +40,11 @@ function _default_reduction_selection(f, P, S)
     return _default_reduction_selection(fe, S)
 end
 
-function _resolve_controlled_selection(S, n, d)
-    S == [-1] && (S = collect(0:n))
+function _resolve_controlled_selection(fe::ZetaFrontend, S)
+    (; n, d) = cohomology_quotient(fe)
+    if S == [-1]
+        S = collect(0:(fe isa DoubleCover ? min(n, d - 1) : n))
+    end
     _validate_controlled_selection(n, S)
     length(S) <= d || error("Length of S must be <= $d")
     return S
@@ -100,7 +103,8 @@ defining model fails its smoothness check.
 Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction; the default
   sentinel expands to all indices `0:n`, where `n` is the dimension of the
-  ambient projective space. On a projective hypersurface, `S=[]` with a
+  ambient projective space. For a double cover with branch degree `d`, it
+  selects `0:min(n, d - 1)`. On a projective hypersurface, `S=[]` with a
   controlled DepthFirst, PChunk, VarByVar, or SupportCone policy uses the
   [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
   nondegenerate models.
@@ -349,7 +353,7 @@ function _zeta_frobenius(
     if handoff_pole_order === nothing
         S =
             controlled_reduction_method === :nondegenerate ? Int[] :
-            _resolve_controlled_selection(S, n, d)
+            _resolve_controlled_selection(fe, S)
         configuration = reduction_setup(
             fe,
             S,
@@ -446,7 +450,7 @@ function _zeta_frobenius(
             )
         end
         dense_only = handoff_order == max_source_order_bound
-        dense_only || (S = _resolve_controlled_selection(S, n, d))
+        dense_only || (S = _resolve_controlled_selection(fe, S))
         configuration = reduction_setup(
             fe,
             S,
