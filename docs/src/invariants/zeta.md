@@ -89,7 +89,7 @@ the precision-information functions. The polynomial overloads of
 `:auto` chooses `CostaPrecision()` when its hypotheses hold. For other
 projective inputs, it uses the AKR estimate with any available table floors.
 Double covers outside the automatic domain can use an applicable theorem
-or the [experimental explicit precision inputs](@ref "Double covers (experimental)").
+or the [experimental explicit precision inputs](@ref "Cyclic covers (experimental)").
 
 An explicit theorem raises `ArgumentError` if a hypothesis fails.
 It also raises `ArgumentError` when combined with `series_precision`,

@@ -91,7 +91,8 @@ end
     zeta_coefficients(fe::ZetaFrontend; ...)
 
 Computes the zeta coefficients for a supported ``ZetaFrontend`` over a finite
-field. Supported frontends are ``ProjectiveHypersurface`` and ``DoubleCover``.
+field. Supported frontends are ``ProjectiveHypersurface`` and ``CyclicCover``.
+The degree-two cyclic-cover frontend is also available as ``DoubleCover``.
 The returned vector contains the coefficients of the middle-cohomology
 L-polynomial in descending powers of ``T``, as `ZZRingElem`s, with constant
 coefficient `1` last. A nonsmooth frontend generally returns `false`. An
@@ -116,7 +117,7 @@ Keyword arguments:
 - `algorithm=:default`: selects the controlled-reduction algorithm; `:default`
   chooses automatically. Projective hypersurfaces also accept the experimental
   selectors `:akr`, `:akr_naive`, and `:akr_levelbylevel` (see
-  [AKR pole reduction](@ref)). Double covers default to `:depthfirst` and also
+  [AKR pole reduction](@ref)). Cyclic covers default to `:depthfirst` and also
   support explicit CPU execution with `:varbyvar` and `S=[n]`, or `:pchunk`.
   Projective hypersurfaces also support the experimental CPU-only
   `:supportcone` policy.
@@ -137,10 +138,11 @@ Keyword arguments:
   request raises `ArgumentError` when its model or options are inapplicable.
 - `relative_precision`, `series_precision`, and `algorithm_precision`: precision
   inputs for non-hypersurface frontends. Hypersurface frontends reject these
-  keywords. ``DoubleCover`` selects precision automatically over the prime field
-  when `p > 2n + 1` and `p` does not divide the branch degree. Supply both
-  `series_precision` and `algorithm_precision` to use an explicit, uncertified
-  plan. Outside the automatic domain both values are required.
+  keywords. ``CyclicCover`` selects precision automatically over the prime
+  field when `p > r(n+1)-1` and `p` does not divide the branch degree, for
+  cover degree `r` and base dimension `n`. Supply both `series_precision` and
+  `algorithm_precision` for an explicit, uncertified plan. Double covers
+  over smaller odd primes require the explicit pair.
   `relative_precision` defaults to the Weil-bound formula and acts as a lower
   bound with the automatic plan. It accepts an integer for all pole orders
   or a vector with one entry for each pole order from `1` through `n+1`, in

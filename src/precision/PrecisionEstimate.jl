@@ -103,11 +103,36 @@ _prescale_valuation(::ProjectiveHypersurface, p, m) = _ibm_vp_factorial(m - 1, p
 _prescale_valuation(::DoubleCover, p, m) =
     _ibm_vp_factorial(widemul(2, m - 1), p) - _ibm_vp_factorial(m - 1, p)
 
+"""
+    _prescale_valuation(fe::CyclicCover, p, m)
+
+Count factors divisible by each power of `p` in the progression
+`r*t + j` for `0 <= t < m - 1`. At the next level the divisible terms,
+after division by `p`, again lie in a progression of step `r`.
+"""
+function _prescale_valuation(fe::CyclicCover, p, m)
+    P = cohomology_quotient(fe)
+    r = _cover_degree(P)
+    inverse_p = invmod(p, r)
+    character = P.j
+    count = m - 1
+    value = zero(count)
+    while count > 0
+        next_character = Int(mod(widemul(inverse_p, character), r))
+        first_divisible = div(widemul(p, next_character) - character, r)
+        blocks, remainder = divrem(count, p)
+        count = blocks + (remainder > first_divisible)
+        value += count
+        character = next_character
+    end
+    return value
+end
+
 _frobenius_column_scale_exponent(fe::ZetaFrontend, p, m) =
     weight(fe) - _prescale_valuation(fe, p, m)
 
 _pole_normalization_loss(::ProjectiveHypersurface, p, m) = 0
-_pole_normalization_loss(fe::DoubleCover, p, m) =
+_pole_normalization_loss(fe::CyclicCover, p, m) =
     _prescale_valuation(fe, p, m) - _ibm_vp_factorial(m - 1, p)
 
 """
@@ -131,14 +156,16 @@ function _pole_tail_cutoff(p, cap, r)
 end
 
 function _sharp_series_length(fe, p, a, h, r)
-    cap = a - 1 + (fe isa DoubleCover)
+    cap = a - 1 + (fe isa CyclicCover)
     target = big(r) + ibm_lattice_correction(p, a)
     tail_start = _pole_tail_cutoff(p, cap, target)
     retained = max(big(1), target - h + 1)
     for t = max(big(h)-1, target):(tail_start-1)
         j = t - h + 1
         m = _frobenius_pole_order(fe, h, j)
-        loss = _pole_denominator_loss(p, a, m) + _pole_normalization_loss(fe, p, m)
+        loss =
+            _pole_denominator_loss(p, a, m) +
+            _pole_normalization_loss(_frobenius_target(fe, p), p, m)
         if t - loss < target
             retained = j + 1
         end
@@ -152,6 +179,22 @@ function _prescaled_column_working_precision(fe, p, h, relative_precision, serie
     return column_precision - _frobenius_column_scale_exponent(_frobenius_target(fe, p), p, m)
 end
 
+_precision_sources(fe::ZetaFrontend, h) = (fe,)
+_precision_sources(fe::DoubleCover, h) = (fe,)
+
+"""
+The Jacobian ring of a smooth branch hypersurface is a complete
+intersection. Its degree pieces are nonzero through `(n+1)(d-2)`.
+"""
+function _precision_sources(fe::CyclicCover, h)
+    P = cohomology_quotient(fe)
+    top_degree = (P.n + 1) * (P.d - 2)
+    sources = [_character_frontend(fe, j) for j = 1:(_cover_degree(P)-1)]
+    return filter(sources) do source
+        0 <= numerator_degree(cohomology_quotient(source), h) <= top_degree
+    end
+end
+
 function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
     a = terminal_pole_order(cohomology_quotient(fe))
     _validate_series_precision_request(p, a, r_m)
@@ -159,9 +202,16 @@ function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)
     working = big(1)
     for h = 1:a
         iszero(polygon.slopelengths[a-h+1]) && continue
-        lengths[h] = max(lengths[h], _sharp_series_length(fe, p, a, h, r_m[h]))
-        working =
-            max(working, _prescaled_column_working_precision(fe, p, h, r_m[h], lengths[h]))
+        sources = _precision_sources(fe, h)
+        for source in sources
+            lengths[h] = max(lengths[h], _sharp_series_length(source, p, a, h, r_m[h]))
+        end
+        for source in sources
+            working = max(
+                working,
+                _prescaled_column_working_precision(source, p, h, r_m[h], lengths[h]),
+            )
+        end
     end
     return lengths, Int(working)
 end

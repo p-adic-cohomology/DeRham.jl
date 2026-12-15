@@ -3,7 +3,7 @@
         f, r::Integer; basis=nothing, verbose=0, precision_theorem=:auto, kwargs...
     )
 
-Compute the Frobenius matrix for a projective hypersurface or double cover to
+Compute the Frobenius matrix for a projective hypersurface or cyclic cover to
 the requested relative ``p``-adic precision ``r``. The scalar request is applied
 to every Hodge-filtered piece. With a proven algorithm the returned matrix
 meets at least this relative precision for each piece. See
@@ -15,7 +15,7 @@ reduction. With `changef=true`, the selected method can change the model.
 A request of zero returns the Hodge-bound zero matrix and requires
 `p` at least the number of pole orders, with both `dense_reduction` and
 `handoff_pole_order` set to `nothing`. An explicitly selected precision theorem
-must apply to the selected model. A double cover using `:auto` must also
+must apply to the selected model. A cyclic cover using `:auto` must also
 meet the automatic precision theorem's requirements.
 
 - `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
@@ -73,7 +73,7 @@ precisions. See [Dense reduction handoff](@ref) for the precision status
 of the experimental options. Any zero entry requires
 `p ≥ a`. An all-zero request returns the Hodge-bound
 zero matrix and requires both `dense_reduction` and `handoff_pole_order`
-to be `nothing`. Double covers and explicitly selected precision theorems
+to be `nothing`. Cyclic covers and explicitly selected precision theorems
 have the same requirements as in the scalar overload. The matrix is
 expressed in a cohomology basis of the model used for reduction, which may
 change with `changef=true`.
@@ -147,7 +147,7 @@ function frobenius_matrix_with_precision(
             )
             f = polynomial(fe)
         end
-        if precision_theorem !== :auto || fe isa DoubleCover
+        if precision_theorem !== :auto || fe isa CyclicCover
             _resolve_precision_theorem(fe, p, r_m, precision_theorem; verbose)
         end
         check_smoothness(f) || return false

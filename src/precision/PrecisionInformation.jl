@@ -35,7 +35,7 @@ function _automatic_relative_precision(fe, basis, p, verbose)
     (0 < verbose) &&
         println("There are $k basis total elements in H^$(weight(fe)) to be reduced")
     r_m = calculate_relative_precision(hodge_polygon, weight(fe), p)
-    if fe isa DoubleCover
+    if fe isa CyclicCover
         for h in eachindex(r_m)
             if r_m[h] < 0 && iszero(hodge_polygon.slopelengths[end-h+1])
                 r_m[h] = 0
