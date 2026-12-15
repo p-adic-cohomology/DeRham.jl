@@ -13,8 +13,14 @@ import ..ZetaCoefficientsExecutor
 const INVARIANT_NAME = "cubic_surface_frobenius"
 const EXPECTED_SOURCE = :lpoly
 
-validate_parameters(name::AbstractString, params::AbstractDict) =
+function validate_parameters(name::AbstractString, params::AbstractDict)
     Common.validate_common_parameters(name, params)
+    for key in ("relative_precision", "series_precision", "algorithm_precision", "givefrobmat")
+        haskey(params, key) &&
+            error("execution record $(repr(name)): parameter $(repr(key)) is unsupported")
+    end
+    return nothing
+end
 
 function expected(example::ExampleCase, record::ExecutionRecord)
     model = example.variety["model"]

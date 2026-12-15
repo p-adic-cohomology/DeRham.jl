@@ -1051,6 +1051,24 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         @test !exec.compare(expected, (; rows, column_moduli))
     end
 
+    @testset "Cubic-surface Frobenius executor precision validation" begin
+        exec = E2E.CubicSurfaceFrobeniusExecutor
+        @test isnothing(
+            exec.validate_parameters("cubic", Dict("precision_theorem" => "CostaPrecision")),
+        )
+        for (key, value) in (
+            "relative_precision" => 1,
+            "series_precision" => 2,
+            "algorithm_precision" => 3,
+            "givefrobmat" => true,
+        )
+            @test_throws r"parameter .* is unsupported" exec.validate_parameters(
+                "cubic",
+                Dict(key => value),
+            )
+        end
+    end
+
     @testset "zeta_coefficients executor validation" begin
         exec = E2E.ZetaCoefficientsExecutor
 

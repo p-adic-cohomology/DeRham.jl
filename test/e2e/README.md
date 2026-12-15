@@ -188,6 +188,10 @@ For a projective `zeta_coefficients` record with `akr`, `akr_naive`, or
 the executor computes the relative and series precisions automatically.
 A projective `zeta_coefficients` record with both `dense_reduction` and
 `handoff_pole_order` can specify `relative_precision` by itself.
+The `cubic_surface_frobenius` executor always uses relative precision 1.
+It accepts a precision theorem and computes the series and working precisions.
+Its parameters exclude `relative_precision`, `series_precision`,
+`algorithm_precision`, and `givefrobmat`.
 
 ## Reference an example from the pinned artifact
 
