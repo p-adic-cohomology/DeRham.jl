@@ -269,6 +269,22 @@ end
     @test iszero(mod(lift(ZZ, computed[1, 1]), 7))
 end
 
+@testset "Toric matrix precision requested on an empty cyclic-cover piece" begin
+    p = 13
+    cover = DeRham.CyclicCover(DeRham.fermat_hypersurface(3, 3, p), 3)
+    computed = frobenius_matrix_with_precision(
+        cover,
+        [1, 0, 0];
+        precision_theorem = AKRToricPrecision(),
+    )
+    @test size(computed) == (6, 6)
+    @test iszero(rem(modulus(base_ring(computed)), p))
+    field = GF(p)
+    ring, T = polynomial_ring(field, :T)
+    reduced = map_entries(entry -> field(lift(ZZ, entry)), computed)
+    @test charpoly(ring, reduced) == (T - field(p))^6
+end
+
 @testset "Toric precision with empty primitive cohomology" begin
     conic = DeRham.fermat_hypersurface(3, 2, 5)
     fm, coefficients = zeta_coefficients(

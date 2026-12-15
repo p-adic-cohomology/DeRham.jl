@@ -276,10 +276,15 @@ function _precision_plan(
 )
     a = weight(fe) + 1
     N_m = [iszero(r) ? 0 : a + r - m for (m, r) in enumerate(r_m)]
-    M = maximum(eachindex(r_m)) do m
-        iszero(N_m[m]) && return 0
+    use_occupied_columns = fe isa CyclicCover && !(fe isa DoubleCover)
+    M = maximum(eachindex(r_m); init = use_occupied_columns ? 1 : 0) do m
+        if use_occupied_columns
+            iszero(polygon.slopelengths[a-m+1]) && return 0
+        elseif iszero(N_m[m])
+            return 0
+        end
         return maximum(
-            (_prescaled_column_working_precision(source, p, m, r_m[m], N_m[m])
+            (_prescaled_column_working_precision(source, p, m, r_m[m], max(1, N_m[m]))
              for source in _precision_sources(fe, m));
             init = 0,
         )
