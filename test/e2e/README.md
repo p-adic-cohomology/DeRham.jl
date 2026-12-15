@@ -453,3 +453,19 @@ primers ran in their configured order and took 33.373 seconds. All 64
 post-priming measurements passed in 151.804 seconds of wall time. The existing
 executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
 for Artin invariants.
+
+The follow-up measured all 14 a-number records, all 24 Artin–Mazur height
+records, and the two quartic K3 Newton polygon records. The K3 Newton polygon
+executor reaches the matrix path through Artin–Mazur height. The run used
+Julia 1.13.2 on the shared host and source tree
+`2a7a4d80574f9cf71351bd24cec4c9253eb225db` (commit `16aa81e`).
+Fixed priming took 1562.689 seconds under concurrent host load. All 41 runnable
+primers passed, and two GPU primers were skipped.
+
+All 40 exact-name selections passed in 386.768 seconds after priming. The
+declarations use their post-priming `actual_runtime`, including separate warm
+measurements of the three configured primers `a_number_p3_d4_a3_fermat`,
+`derived_artin_mazur_height_k3f3_p3`, and `a_number_p7_d5_a0_random_first`.
+The measured runtimes for `derived_artin_mazur_height_k3f3_full` and
+`zenodo_artin_mazur_height_p3_h10` move these records into `full` at the
+30-second CI threshold. Bead `dr-nhv4q` records the command and timing log.
