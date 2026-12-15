@@ -405,6 +405,9 @@ function _zeta_frobenius(
             series_precision = series_precision,
             algorithm_precision = algorithm_precision,
         )
+        if relative_request !== nothing && relative_request.use_automatic_floor
+            r_m = max.(r_m, calculate_relative_precision(hodge_polygon, weight(fe), p))
+        end
     elseif relative_request !== nothing
         precision_information_for_request =
             relative_request.use_automatic_floor ? precision_information_max_auto_r_m :

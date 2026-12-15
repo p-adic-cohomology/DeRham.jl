@@ -350,6 +350,12 @@ end
     ) == ZZ.([5, -2, 1])
     @test zeta_coefficients_with_precision(cover, 1; precision_theorem = costa) ==
           ZZ.([5, -2, 1])
+    @test zeta_coefficients_with_precision(
+        cover,
+        0;
+        series_precision = [5, 3],
+        algorithm_precision = 8,
+    ) == ZZ.([5, -2, 1])
     @test size(frobenius_matrix_with_precision(cover, 1; precision_theorem = costa)) ==
           (2, 2)
 
