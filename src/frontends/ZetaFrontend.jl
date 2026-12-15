@@ -17,6 +17,11 @@ function reduction_add_terminal_chain end
 function frobenius_series end
 function frobenius_term_pole_order end
 
+_frobenius_source(fe::ZetaFrontend, column) = fe
+_frobenius_cache_key(::ZetaFrontend, column) = column[2]
+_frobenius_target(fe::ZetaFrontend, p) = fe
+_frobenius_pole_order(fe::ZetaFrontend, m, i) = frobenius_term_pole_order(fe, m, i)
+
 function reduction_prescale(P::CohomologyQuotient, m::Integer)
     m >= 1 || throw(ArgumentError("the pole order must be positive"))
     scale = QQ(1)

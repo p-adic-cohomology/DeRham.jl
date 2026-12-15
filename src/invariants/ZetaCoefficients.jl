@@ -55,9 +55,10 @@ function _maximum_frobenius_source_order(fe, Basis, N_m, P)
             throw(ArgumentError("series precision is missing pole order $pole_order"))
         precision = Int(N_m[pole_order])
         precision > 0 || continue
+        source = _frobenius_source(fe, basis_entry)
         maximum_order = max(
             maximum_order,
-            Int(frobenius_term_pole_order(fe, pole_order, precision - 1)),
+            Int(_frobenius_pole_order(source, pole_order, precision - 1)),
         )
     end
     return maximum_order
@@ -303,7 +304,7 @@ function _zeta_frobenius(
             algorithm_precision !== nothing ||
             (
                 precision_theorem === :auto && !(
-                    fe isa DoubleCover && _supports_sharp_pole_bound(
+                    fe isa CyclicCover && _supports_sharp_pole_bound(
                         fe,
                         Int(characteristic(parent(polynomial(fe)))),
                     )
@@ -372,11 +373,18 @@ function _zeta_frobenius(
     (0 < verbose) && println("p = $p")
     (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
 
+    cyclic_layout = nothing
     if handoff_order === nothing
         basis_S = configuration.S
-        cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
-        basis, Basis =
-            get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+        if fe isa CyclicCover && !(fe isa DoubleCover)
+            cyclic_layout = _cyclic_cover_layout(fe, basis_S, basis_params)
+            cyclic_bases = _cyclic_cover_bases(f, cyclic_layout, basis_params)
+            Basis = _cyclic_cover_columns(cyclic_bases)
+        else
+            cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
+            basis, Basis =
+                get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+        end
     else
         basis, Basis, cache = _dense_handoff_basis(f, P, basis_params)
         if basis === nothing
@@ -506,6 +514,23 @@ function _zeta_frobenius(
 
     precisionring, = residue_ring(ZZ, residue)
     precisionringpoly, pvars = polynomial_ring(precisionring, ["x$i" for i = 0:n])
+
+    if cyclic_layout !== nothing
+        FM = _cyclic_cover_frobenius_matrix(
+            f,
+            cyclic_layout,
+            cyclic_bases,
+            p,
+            M,
+            N_m,
+            changef,
+            params,
+            precisionringpoly,
+            configuration,
+        )
+        FM === false && return false
+        return (; FM, cohomology_weight = weight(fe), q, hodge_polygon, r_m)
+    end
 
     if configuration.controlled_reduction_method === :nondegenerate
         f_changed = false
@@ -700,7 +725,7 @@ end
 
 _frontend_with_polynomial(fe::ZetaFrontend, f) = typeof(fe)(f)
 _frontend_with_polynomial(::ProjectiveHypersurface, f) = ProjectiveHypersurface(f)
-_frontend_with_polynomial(::DoubleCover, f) = DoubleCover(f)
+_frontend_with_polynomial(fe::CyclicCover, f) = CyclicCover(f, _cover_degree(fe.P))
 
 """
 a wrapper to zeta_coefficients

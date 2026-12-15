@@ -137,7 +137,7 @@ function _sharp_series_length(fe, p, a, h, r)
     retained = max(big(1), target - h + 1)
     for t = max(big(h)-1, target):(tail_start-1)
         j = t - h + 1
-        m = frobenius_term_pole_order(fe, h, j)
+        m = _frobenius_pole_order(fe, h, j)
         loss = _pole_denominator_loss(p, a, m) + _pole_normalization_loss(fe, p, m)
         if t - loss < target
             retained = j + 1
@@ -147,9 +147,9 @@ function _sharp_series_length(fe, p, a, h, r)
 end
 
 function _prescaled_column_working_precision(fe, p, h, relative_precision, series_length)
-    m = frobenius_term_pole_order(fe, h, series_length - 1)
+    m = _frobenius_pole_order(fe, h, series_length - 1)
     column_precision = max(big(relative_precision) + weight(fe) - h + 1, 1)
-    return column_precision - _frobenius_column_scale_exponent(fe, p, m)
+    return column_precision - _frobenius_column_scale_exponent(_frobenius_target(fe, p), p, m)
 end
 
 function _sharp_precision_plan(fe, p, polygon, r_m, table = nothing)

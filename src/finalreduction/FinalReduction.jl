@@ -247,8 +247,8 @@ function _rescale_frobenius_column(
     final_scale = nothing,
 )
     R = base_ring(projected)
-    pole_order = frobenius_term_pole_order(fe, e, N - 1)
-    ff = reduction_prescale(fe, BigInt(pole_order))
+    pole_order = _frobenius_pole_order(fe, e, N - 1)
+    ff = reduction_prescale(_frobenius_target(fe, p), BigInt(pole_order))
     if final_scale === nothing
         val_ff = valuation(ff, p)
         final_val = weight(fe) - val_ff
@@ -352,13 +352,16 @@ end
 function _frobenius_column_scale_exponents(fe::ZetaFrontend, p, N_m, Basis)
     scale_exponents = Int[]
     for i = 1:length(Basis)
-        e = Basis[i][2]
+        column = Basis[i]
+        e = column[2]
         N = N_m[e]
         if N == 0
             push!(scale_exponents, 0)
         else
-            pole_order = frobenius_term_pole_order(fe, e, N - 1)
-            push!(scale_exponents, _frobenius_column_scale_exponent(fe, p, pole_order))
+            source = _frobenius_source(fe, column)
+            pole_order = _frobenius_pole_order(source, e, N - 1)
+            target = _frobenius_target(source, p)
+            push!(scale_exponents, _frobenius_column_scale_exponent(target, p, pole_order))
         end
     end
     scale_exponents
@@ -381,6 +384,105 @@ _frobenius_matrix_base_ring(FM::MatElem) = base_ring(FM)
 _frobenius_matrix_base_ring(FM::AbstractMatrix) = parent(FM[1, 1])
 _as_frobenius_matrix(FM::MatElem) = FM
 _as_frobenius_matrix(FM::AbstractMatrix) = matrix(_frobenius_matrix_base_ring(FM), FM)
+
+function _cyclic_cover_frobenius_matrix(
+    f,
+    layout,
+    bases,
+    p,
+    M,
+    N_m,
+    changef,
+    params,
+    precisionringpoly,
+    setup,
+)
+    changed, model, inverses = _find_Ssmooth_model(f, params, changef) do candidate
+        map(layout) do (; quotient, cache)
+            _, _, model_setup = _find_reduction_model(
+                Val(setup.policy),
+                candidate,
+                quotient,
+                p,
+                M,
+                setup.S,
+                params,
+                false,
+                cache,
+                precisionringpoly,
+            )
+            return model_setup.right_inverse
+        end
+    end
+    model === false && return false
+    if changed
+        (0 < params.verbose) && println("New model is $model")
+        bases = _cyclic_cover_bases(model, layout, params)
+    end
+
+    working_ring = base_ring(precisionringpoly)
+    offsets = cumsum(vcat(0, [length(part.columns) for part in bases]))
+    dimension = last(offsets)
+    iszero(dimension) && return zero_matrix(working_ring, 0, 0)
+    f_lifted = liftCoefficients(working_ring, precisionringpoly, model)
+    targets = [_frobenius_target_character(part.quotient, p) for part in layout]
+    blocks = map(eachindex(layout)) do j
+        isempty(bases[j].columns) && return nothing
+        source = CyclicCover(model, layout[j].quotient)
+        target = targets[j]
+        target_layout = layout[target]
+        target_fe = CyclicCover(model, target_layout.quotient)
+        target_setup = reduction_setup(
+            target_fe,
+            setup.S,
+            setup.policy;
+            use_threads = setup.use_threads,
+            always_use_bigints = setup.always_use_bigints,
+            fastevaluation = setup.fastevaluation,
+        )
+        columns = [
+            Any[liftCoefficients(working_ring, precisionringpoly, b[1]), b[2], b[3]]
+            for b in bases[j].columns
+        ]
+        terms = applyFrobeniusToBasis(columns, source, N_m, p, params)
+        reduced = _reduce_frobenius_transform(
+            terms,
+            N_m,
+            f_lifted,
+            target_fe,
+            inverses[target],
+            p,
+            params,
+            target_layout.cache,
+            nothing,
+            target_setup,
+        )
+        return compute_frobenius_matrix(
+            target_fe,
+            p,
+            N_m,
+            reduced,
+            columns,
+            bases[target].basis,
+            M,
+            params,
+            target_layout.cache;
+            source,
+        )
+    end
+
+    output_modulus = maximum(modulus(base_ring(block)) for block in blocks if block !== nothing)
+    output_ring, = residue_ring(ZZ, output_modulus)
+    FM = zero_matrix(output_ring, dimension, dimension)
+    for (j, block) in enumerate(blocks)
+        block === nothing && continue
+        row_offset, column_offset = offsets[targets[j]], offsets[j]
+        for col = 1:ncols(block), row = 1:nrows(block)
+            FM[row_offset+row, column_offset+col] = output_ring(lift(ZZ, block[row, col]))
+        end
+    end
+    return FM
+end
 
 function _prepare_frobenius_projection(
     fe::ZetaFrontend,
@@ -446,7 +548,8 @@ function compute_frobenius_matrix(
     basis_by_order,
     M,
     params,
-    cache,
+    cache;
+    source = fe,
 )
     prepared = _prepare_frobenius_projection(
         fe,
@@ -461,7 +564,7 @@ function compute_frobenius_matrix(
     rows = sum(m -> length(basis_by_order[m]), pole_orders(cohomology_quotient(fe)))
     if prepared === nothing
         base_modulus = BigInt(p)^M
-        scale_exponents = _frobenius_column_scale_exponents(fe, p, N_m, Basis)
+        scale_exponents = _frobenius_column_scale_exponents(source, p, N_m, Basis)
         output_ring = _frobenius_output_ring(p, base_modulus, maximum(scale_exponents))
         for i in eachindex(Reductions)
             iszero(N_m[Basis[i][2]]) && continue
@@ -475,7 +578,7 @@ function compute_frobenius_matrix(
         _project_precomputed_numerator(reduction, numerator) :
         _project_single_numerator(projection, numerator, order)
     return _assemble_frobenius_matrix(
-        fe,
+        source,
         p,
         N_m,
         Reductions,
@@ -507,7 +610,7 @@ function _assemble_frobenius_matrix(fe, p, N_m, Reductions, Basis, params, R, ro
         end
         projected === nothing && continue
         column = _rescale_frobenius_column(
-            fe,
+            _frobenius_source(fe, Basis[i]),
             p,
             e,
             N,

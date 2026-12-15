@@ -66,11 +66,46 @@ _reduction_allowed_policies(::CyclicCover) = (:depthfirst, :pchunk, :varbyvar)
 
 reduction_prescale(fe::CyclicCover, m::Integer) = reduction_prescale(fe.P, m)
 
-frobenius_series(fe::DoubleCover, N, m) =
-    computeD_half_integral(N, pole_exponent(cohomology_quotient(fe), m))
-
-function frobenius_term_pole_order(fe::DoubleCover, m, j)
-    p = Int(characteristic(parent(polynomial(fe))))
-    offset = Base.Checked.checked_add(m - 1, j)
-    return Base.Checked.checked_add(Base.Checked.checked_mul(p, offset), p ÷ 2 + 1)
+function _character_frontend(fe::CyclicCover{F,R}, character::Integer) where {F,R}
+    P = cohomology_quotient(fe)
+    character == P.j && return fe
+    return CyclicCover(polynomial(fe), CyclicCoverQuotient(P.n, P.d, R, character))
 end
+
+frobenius_series(fe::CyclicCover{F,R}, N, m) where {F,R} =
+    computeD(N, pole_exponent(cohomology_quotient(fe), m), R)
+
+_basis_character(fe::CyclicCover, column) = length(column) == 3 ? column[3] : fe.P.j
+_frobenius_source(fe::CyclicCover, column) = _character_frontend(fe, _basis_character(fe, column))
+_frobenius_source(fe::DoubleCover, column) = fe
+_frobenius_cache_key(fe::CyclicCover, column) = (_basis_character(fe, column), column[2])
+_frobenius_cache_key(::DoubleCover, column) = column[2]
+
+_frobenius_target_character(P::CyclicCoverQuotient{R}, p::Integer) where {R} =
+    Int(mod(widemul(p, P.j), R))
+
+_frobenius_target(fe::DoubleCover, p) = fe
+_frobenius_target(fe::CyclicCover, p) =
+    _character_frontend(fe, _frobenius_target_character(cohomology_quotient(fe), p))
+
+"""
+    _cyclic_frobenius_pole(fe, m, i)
+
+Return the character and pole order of the term containing `f(x^p)^i`
+in the Frobenius expansion of a column of pole order `m`.
+The exponent of `y` in that term is `p * (r*(m-1) + j + r*i)`.
+"""
+function _cyclic_frobenius_pole(fe::CyclicCover{F,R}, m, i) where {F,R}
+    p = Int(characteristic(parent(polynomial(fe))))
+    offset, target = divrem(widemul(p, fe.P.j), R)
+    index = Base.Checked.checked_add(m - 1, i)
+    pole = Base.Checked.checked_add(Base.Checked.checked_mul(p, index), Int(offset) + 1)
+    return Int(target), pole
+end
+
+frobenius_term_pole_order(fe::CyclicCover, m, i) = _cyclic_frobenius_pole(fe, m, i)
+frobenius_term_pole_order(fe::DoubleCover, m, i) = last(_cyclic_frobenius_pole(fe, m, i))
+frobenius_term_pole_order(fe::CyclicCover, character, m, i) =
+    _cyclic_frobenius_pole(_character_frontend(fe, character), m, i)
+
+_frobenius_pole_order(fe::CyclicCover, m, i) = last(_cyclic_frobenius_pole(fe, m, i))
