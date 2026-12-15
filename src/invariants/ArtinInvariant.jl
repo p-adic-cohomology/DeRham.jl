@@ -163,6 +163,11 @@ function domino_u02_type(F::Union{MatElem,AbstractMatrix}, p_g::Integer)
     F isa AbstractMatrix &&
         isempty(F) &&
         throw(ArgumentError("use an Oscar residue matrix to supply the ring of an empty F"))
+    if F isa AbstractMatrix && (firstindex(F, 1) != 1 || firstindex(F, 2) != 1)
+        rows = firstindex(F, 1):lastindex(F, 1)
+        columns = firstindex(F, 2):lastindex(F, 2)
+        F = [F[row, column] for row in rows, column in columns]
+    end
     F = _as_frobenius_matrix(F)
     ring = base_ring(F)
     ring isa Union{Oscar.zzModRing,Oscar.ZZModRing} ||

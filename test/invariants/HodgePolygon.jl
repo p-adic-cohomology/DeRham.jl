@@ -23,6 +23,8 @@ end
     named_groups =
         (one = grouped_basis[1], two = grouped_basis[2], three = grouped_basis[3])
     @test DeRham.hodge_polygon(f; basis = indexed_groups) == expected
+    indexed_groups[0] = eltype(grouped_basis[1])[]
+    @test DeRham.hodge_polygon(f; basis = indexed_groups) == expected
     @test DeRham.hodge_polygon(f; basis = named_groups) == expected
     @test DeRham.hodge_polygon(f; basis = lazy_basis) == expected
     @test DeRham.hodge_polygon(f; basis = Iterators.Stateful.(lazy_basis)) == expected

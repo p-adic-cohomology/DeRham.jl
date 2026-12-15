@@ -10,7 +10,7 @@ function _hodge_polygon(basis::Union{AbstractVector,Tuple}, n::Integer)
 end
 
 function _hodge_polygon(basis::Union{AbstractVector,Tuple}, P::CohomologyQuotient)
-    hodgenumbers = [count(b -> b[2] == m, basis) for m in reverse(pole_orders(P))]
+    hodgenumbers = [count(b -> last(b) == m, basis) for m in reverse(pole_orders(P))]
     return SlopesPolygon(hodgenumbers)
 end
 
@@ -97,7 +97,7 @@ function hodge_polygon(f::MPolyRingElem; basis = nothing, params = default_param
         "or $n groups of polynomial numerators",
     )
     applicable(getindex, basis, 1) || throw(invalid_basis())
-    applicable(length, basis) && length(basis) != n && throw(invalid_basis())
+    applicable(length, basis) && length(basis) < n && throw(invalid_basis())
     hodgenumbers = zeros(Int, n)
     for pole_order = 1:n
         group = basis[pole_order]

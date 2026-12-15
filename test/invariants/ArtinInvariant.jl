@@ -14,8 +14,29 @@
         @test DeRham.artin_invariant(F_array) == 1
 
         basis = DeRham.get_basis_of_cohomology(fermat)
-        @test DeRham.domino_u02_type(fermat; basis = Tuple(basis)) == [1]
-        @test DeRham.domino_u02_type(fermat; basis = view(basis, :)) == [1]
+        request = [0, 1, 2]
+        plan = DeRham.precision_information_user_r_m(fermat, request; basis)
+        @test DeRham.precision_information_user_r_m(
+            fermat,
+            request;
+            basis = Tuple(basis),
+        ) == plan
+        @test DeRham.precision_information_user_r_m(
+            fermat,
+            request;
+            basis = view(basis, :),
+        ) == plan
+        offset_basis = copy(basis)
+        pair = first(basis)
+        offset_basis[1] = view(
+            Any[nothing, nothing, first(pair), last(pair)],
+            Base.IdentityUnitRange(3:4),
+        )
+        @test DeRham.precision_information_user_r_m(
+            fermat,
+            request;
+            basis = offset_basis,
+        ) == plan
 
         @test_throws AssertionError DeRham.artin_invariant(
             matrix(parent(F[1, 1]), zeros(Int, 20, 21)),
@@ -114,6 +135,11 @@ end
         @test DeRham.domino_u02_type(F_zero, 0) == Int[]
         @test DeRham.artin_invariant(F_zero, 0) === 0
         @test DeRham.domino_u02_type(zero_matrix(Rp, 0, 0), 0) == Int[]
+
+        offset_index = Base.IdentityUnitRange(2:2)
+        offset_F = view(fill(Rp(0), 2, 2), offset_index, offset_index)
+        @test firstindex(offset_F, 1) == firstindex(offset_F, 2) == 2
+        @test DeRham.domino_u02_type(offset_F, 0) == Int[]
 
         F_P2 = Oscar.AbstractAlgebra.Generic.MatSpaceElem{elem_type(Rp)}(Rp, 1, 1)
         @test DeRham.domino_u02_type(F_P2, 0) == Int[]
