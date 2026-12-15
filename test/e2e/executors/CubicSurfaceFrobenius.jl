@@ -39,6 +39,14 @@ function expected(example::ExampleCase, record::ExecutionRecord)
                 "precision_theorem AKRPrecision requires a smooth projective hypersurface",
             ),
         )
+        S = get(record.parameters, "S", nothing)
+        if S isa AbstractVector && isempty(S)
+            throw(
+                ArgumentError(
+                    "S=[] is unsupported for cyclic cubic surfaces. Select at least one variable.",
+                ),
+            )
+        end
     else
         Common.validate_geometry(
             example,
