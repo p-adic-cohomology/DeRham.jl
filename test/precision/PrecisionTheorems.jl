@@ -193,6 +193,15 @@ end
     end
 end
 
+"""
+Frobenius residues for the double cover branched along `x^4 + y^4` over `GF(11)`.
+Computed on `d8d90bb` with `frobenius_matrix_with_precision` using
+`CostaPrecision()`, relative precision `[9, 9]`, the default cohomology basis
+in pole orders 1 and 2, and `changef = false`. The lifted columns are reduced
+modulo `11^8` and `11^7` respectively.
+"""
+const TORIC_QUARTIC_FROBENIUS_RESIDUES = [0 15977670; 83244029 0]
+
 @testset "Toric double-cover Frobenius precision" begin
     p = 11
     fermat = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, p))
@@ -219,27 +228,17 @@ end
             changef = false,
             precision_theorem = theorem,
         )
-        reference = frobenius_matrix_with_precision(
-            fe,
-            r_m .+ 2;
-            basis,
-            changef = false,
-            precision_theorem = CostaPrecision(),
-        )
-        @test size(computed) == size(reference) == (2, 2)
+        @test size(computed) == (2, 2)
         for (column, (_, m)) in enumerate(basis)
             digits = r_m[m] + 2 - m
             column_modulus = p^digits
             @test iszero(rem(modulus(base_ring(computed)), column_modulus))
-            @test iszero(rem(modulus(base_ring(reference)), p^(digits + 2)))
-            @test all(
-                iszero(
-                    rem(
-                        lift(ZZ, computed[row, column]) - lift(ZZ, reference[row, column]),
-                        column_modulus,
-                    ),
-                ) for row in axes(computed, 1)
-            )
+            actual = [
+                mod(lift(ZZ, computed[row, column]), column_modulus) for
+                row in axes(computed, 1)
+            ]
+            @test actual ==
+                  mod.(TORIC_QUARTIC_FROBENIUS_RESIDUES[:, column], column_modulus)
         end
     end
 end
