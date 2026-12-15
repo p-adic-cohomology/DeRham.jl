@@ -104,6 +104,16 @@ end
     @test DeRham.applies(theorem, DeRham.DoubleCover(u^4 + v^4), 5, [1, 1])
 end
 
+@testset "AKR and Costa applicability checks relative precision" begin
+    fe = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(4, 5, 2))
+    for theorem in (AKRPrecision(), CostaPrecision())
+        @test DeRham.applies(theorem, fe, 2, [1, 1, 1])
+        @test !DeRham.applies(theorem, fe, 2, [0, 1, 1])
+        @test !DeRham.applies(theorem, fe, 2, [1, 1])
+        @test !DeRham.applies(theorem, fe, 2, [1, -1, 1])
+    end
+end
+
 @testset "Toric precision theorem" begin
     theorem = AKRToricPrecision()
     cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, 7))

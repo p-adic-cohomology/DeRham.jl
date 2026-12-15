@@ -62,6 +62,28 @@ applies(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m) =
 _precision_theorem_refusal(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m) =
     _precision_theorem_refusal(theorem, fe, p)
 
+function _precision_theorem_refusal(
+    theorem::Union{AKRPrecision,CostaPrecision},
+    fe::ZetaFrontend,
+    p,
+    r_m,
+)
+    refusal = _precision_theorem_refusal(theorem, fe, p)
+    refusal === nothing || return refusal
+    r_m isa AbstractVector{<:Integer} ||
+        return "requires an integer vector of relative precisions"
+    a = length(pole_orders(cohomology_quotient(fe)))
+    try
+        _validate_series_precision_request(Int(p), a, Int.(r_m))
+    catch exception
+        exception isa ArgumentError && return exception.msg
+        exception isa InexactError &&
+            return "requires characteristic and relative precisions representable as Int"
+        rethrow()
+    end
+    return nothing
+end
+
 _precision_theorem_refusal(
     ::PrecisionTheorem,
     ::ZetaFrontend,
