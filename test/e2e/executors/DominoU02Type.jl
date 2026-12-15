@@ -28,6 +28,17 @@ function expected(example::ExampleCase, record::ExecutionRecord)
         dimension = 2,
         variable_count = 4,
     )
+    variety = example.variety
+    get(variety["coeff_domain"], "kind", nothing) == "integer" || error(
+        "example $(repr(example.id)): domino_u02_type only supports integer coefficients",
+    )
+    factors = variety["non_middle_factors"]
+    get(factors, "kind", nothing) == "projective_lefschetz" || error(
+        "example $(repr(example.id)): domino_u02_type requires projective_lefschetz factors",
+    )
+    get(factors, "middle_factor_content", nothing) == "primitive" || error(
+        "example $(repr(example.id)): domino_u02_type requires a primitive middle factor",
+    )
     p = Common.resolve_prime(example, record)
     p > 2 && DeRham.is_prime(p) || error(
         "example $(repr(example.id)): domino_u02_type requires an odd prime field, got p=$p",

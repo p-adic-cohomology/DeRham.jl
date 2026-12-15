@@ -97,7 +97,6 @@ function hodge_polygon(f::MPolyRingElem; basis = nothing, params = default_param
         "or $n groups of polynomial numerators",
     )
     applicable(getindex, basis, 1) || throw(invalid_basis())
-    applicable(length, basis) && length(basis) < n && throw(invalid_basis())
     hodgenumbers = zeros(Int, n)
     for pole_order = 1:n
         group = basis[pole_order]

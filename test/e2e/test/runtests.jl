@@ -2027,13 +2027,15 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             coeffs,
             lpoly;
             parameters = Dict{String,Any}(),
+            coeff_domain = "integer",
+            middle_factor_content = "primitive",
         )
             variety = Dict{String,Any}(
-                "coeff_domain" => Dict("kind" => "integer"),
+                "coeff_domain" => Dict("kind" => coeff_domain),
                 "dim" => 2,
                 "non_middle_factors" => Dict(
                     "kind" => "projective_lefschetz",
-                    "middle_factor_content" => "primitive",
+                    "middle_factor_content" => middle_factor_content,
                 ),
                 "model" => Dict(
                     "kind" => "projective_hypersurface",
@@ -2066,6 +2068,20 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
 
         split_quadric = [[1, 1, 0, 0], [0, 0, 1, 1]]
         @test validate_domino_model(3, split_quadric, [1, 1], [1, -3]) == Int[]
+        @test_throws r"only supports integer coefficients" validate_domino_model(
+            3,
+            split_quadric,
+            [1, 1],
+            [1, -3];
+            coeff_domain = "number_field",
+        )
+        @test_throws r"requires a primitive middle factor" validate_domino_model(
+            3,
+            split_quadric,
+            [1, 1],
+            [1, -3];
+            middle_factor_content = "full",
+        )
         @test_throws r"pole_one_shear requires two pole-order-one vectors" validate_domino_model(
             3,
             split_quadric,

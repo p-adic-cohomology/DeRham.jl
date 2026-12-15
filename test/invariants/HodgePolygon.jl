@@ -41,6 +41,21 @@ end
     @test_throws ArgumentError DeRham.hodge_polygon(f; basis = ((i for i = 1:1), (), ()))
 end
 
+struct DefaultEmptyHodgeGroups{T}
+    middle::Vector{T}
+end
+
+Base.length(::DefaultEmptyHodgeGroups) = 1
+Base.getindex(basis::DefaultEmptyHodgeGroups{T}, m::Int) where {T} =
+    m == 2 ? basis.middle : T[]
+
+@testset "Default-empty Hodge basis groups" begin
+    f = DeRham.fermat_hypersurface(4, 3, 5)
+    basis = DeRham.get_basis_of_cohomology(f)
+    groups = DefaultEmptyHodgeGroups([b[1] for b in basis if last(b) == 2])
+    @test DeRham.hodge_polygon(f; basis = groups).slopelengths == [0, 6, 0]
+end
+
 @testset "Offset-indexed Hodge basis entries" begin
     _, (x, y) = polynomial_ring(GF(7), ["x", "y"])
     f = x^3 + y^3
