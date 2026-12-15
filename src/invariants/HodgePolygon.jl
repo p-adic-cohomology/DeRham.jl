@@ -7,19 +7,13 @@ griffiths-dwork basis basis
 basis -- an array of "polynomials with pole" as descirbed in PolynomialWithPole.jl
 """
 function _hodge_polygon(basis::Vector, n)
-    #WRONG: n = highestpoleorder(basis)
-    hodgenumbers = zeros(Int, n)
-    for i = 0:(n-1)
-        h = length(termsoforder(basis, n-i))
-        hodgenumbers[i+1] = h
-    end
-
-    SlopesPolygon(hodgenumbers)
+    hodgenumbers = [count(b -> b[2] == m, basis) for m = n:-1:1]
+    return SlopesPolygon(hodgenumbers)
 end
 
 function _hodge_polygon(basis::Vector, P::CohomologyQuotient)
-    hodgenumbers = [length(termsoforder(basis, m)) for m in reverse(pole_orders(P))]
-    SlopesPolygon(hodgenumbers)
+    hodgenumbers = [count(b -> b[2] == m, basis) for m in reverse(pole_orders(P))]
+    return SlopesPolygon(hodgenumbers)
 end
 
 """

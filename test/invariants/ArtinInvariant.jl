@@ -57,12 +57,12 @@ function _domino_u02_h2(p, words)
     for word in words
         for i in eachindex(word)
             j = mod1(i + 1, length(word))
-            F[offset + j, offset + i] = ZZ(p)^word[i]
+            F[offset+j, offset+i] = ZZ(p)^word[i]
         end
         offset += length(word)
     end
 
-    pairs = [(i, j) for i in 1:n for j in (i+1):n]
+    pairs = [(i, j) for i = 1:n for j = (i+1):n]
     return matrix(
         ZZ,
         [F[i, k] * F[j, l] - F[i, l] * F[j, k] for (i, j) in pairs, (k, l) in pairs],
@@ -94,7 +94,7 @@ end
         change_back[1, n] = -1
         R, _ = residue_ring(ZZ, ZZ(p)^50)
         F = matrix(R, change_back * H2 * change)
-        entries = [F[i, j] for i in 1:n, j in 1:n]
+        entries = [F[i, j] for i = 1:n, j = 1:n]
         @test DeRham.domino_u02_type(entries, 3) == [2, 3, 4]
         @test DeRham.artin_invariant(entries, 3) === 9
 
@@ -116,6 +116,39 @@ end
         @test_throws ArgumentError DeRham.domino_u02_type(zero_matrix(GF(9), 2, 2), 0)
         composite, _ = residue_ring(ZZ, 6)
         @test_throws ArgumentError DeRham.domino_u02_type(zero_matrix(composite, 2, 2), 0)
+    end
+
+    @testset "Hodge dimensions with a multi-term numerator" begin
+        f = DeRham.fermat_hypersurface(4, 5, 3)
+        canonical = DeRham.get_basis_of_cohomology(f)
+        basis = copy(canonical)
+        basis[1] = [basis[1][1] + basis[2][1], 1]
+
+        @test DeRham._hodge_polygon(basis, 3).slopelengths == [4, 44, 4]
+        request = [3, 4, 5]
+        plan = DeRham.precision_information_user_r_m(f, request; basis)
+        @test plan[1].slopelengths == [4, 44, 4]
+        @test plan == DeRham.precision_information_user_r_m(f, request; basis = canonical)
+
+        F = DeRham.frobenius_matrix_with_precision(f, 0; basis)
+        @test size(F) == (52, 52)
+        @test iszero(F)
+        @test modulus(base_ring(F)) == 3
+    end
+
+    @testset "Sigma-two quartic rejects Frobenius overrides" begin
+        _, (x, y, z, w) = polynomial_ring(GF(3), ["x", "y", "z", "w"])
+        f = x^4 + y^3*z + y*z^3 + x*y^2*w + w^4
+        polygon, _, lengths, working = DeRham.precision_information_user_r_m(f, [0, 1, 2])
+        forged_plan = (polygon, [0, 0, 2], [0, 0, lengths[3]], working)
+
+        @test_throws ArgumentError DeRham.domino_u02_type(f; precision_info = forged_plan)
+        @test_throws ArgumentError DeRham.domino_u02_type(f; givefrobmat = false)
+        @test_throws ArgumentError DeRham.artin_invariant(
+            f;
+            generalized = true,
+            precision_info = forged_plan,
+        )
     end
 
     @testset "Smooth cubic surface over the prime field" begin

@@ -12,8 +12,8 @@ Supersingularity is a precondition and is not checked. A non-supersingular
 input, such as an ordinary quartic, can produce an incorrect value or an
 assertion error. The polynomial method requires a homogeneous quartic in four
 variables over the prime field ``𝔽_p`` for an odd prime. It computes the
-Frobenius matrix with relative precision `[0, 1, 2]`, using the optional `basis`
-for its cohomology basis and forwarding the remaining keyword arguments to
+Frobenius matrix with relative precision `[0, 1, 2]`. The optional `basis`
+supplies the Hodge block dimensions. Remaining keyword arguments go to
 `frobenius_matrix_with_precision`. It returns `false` if that computation
 rejects the polynomial as non-smooth.
 
@@ -106,7 +106,12 @@ function _artin_invariant_preimage(K::MatElem, B::MatElem, target::MatElem)
     return K * coefficients
 end
 
-function artin_invariant(f::MPolyRingElem; basis = nothing, generalized::Bool = false, kwargs...)
+function artin_invariant(
+    f::MPolyRingElem;
+    basis = nothing,
+    generalized::Bool = false,
+    kwargs...,
+)
     if generalized
         types = domino_u02_type(f; basis, kwargs...)
         types === false && return false
@@ -155,7 +160,8 @@ function domino_u02_type(F::Union{MatElem,AbstractMatrix}, p_g::Integer)
     0 <= p_g <= n ||
         throw(ArgumentError("p_g must be between zero and the rank of the lattice"))
     p_g = Int(p_g)
-    F isa AbstractMatrix && isempty(F) &&
+    F isa AbstractMatrix &&
+        isempty(F) &&
         throw(ArgumentError("use an Oscar residue matrix to supply the ring of an empty F"))
     F = _as_frobenius_matrix(F)
     F isa Union{zzModMatrix,ZZModMatrix} ||
@@ -181,23 +187,22 @@ function domino_u02_type(F::Union{MatElem,AbstractMatrix}, p_g::Integer)
     previous_increase = p_g
     level = 1
     while true
-        generators = vcat(
-            hcat(frobenius_rows, ambient_basis),
-            hcat(p * lattice_basis, zero_block),
-        )
+        generators =
+            vcat(hcat(frobenius_rows, ambient_basis), hcat(p * lattice_basis, zero_block))
         normal_form = hnf(generators)
         lattice_basis = normal_form[preimage_indices, preimage_indices]
         enlarged_basis = hnf(vcat(lattice_basis, precision_basis))[1:n, :]
         enlarged_basis == lattice_basis ||
             throw(ArgumentError("the Frobenius filtration exceeds the p^p_g lattice bound"))
 
-        new_colength = sum(valuation(lattice_basis[i, i], p) for i in 1:n)
+        new_colength = sum(valuation(lattice_basis[i, i], p) for i = 1:n)
         increase = new_colength - colength
         if level == 1 && increase != p_g
             throw(ArgumentError("F has rank $increase modulo p, expected p_g = $p_g"))
         end
-        0 <= increase <= previous_increase ||
-            throw(ArgumentError("the Frobenius filtration has inconsistent colength increments"))
+        0 <= increase <= previous_increase || throw(
+            ArgumentError("the Frobenius filtration has inconsistent colength increments"),
+        )
         append!(types, Iterators.repeated(level - 1, previous_increase - increase))
         iszero(increase) && return types
 
@@ -215,30 +220,48 @@ polynomial in four variables over `𝔽_p`, for `p ≥ 3` and degree `d ≥ 2`
 prime to `p`. Pure slope-one `H²` is a caller precondition. Return `false`
 for a nonsmooth surface.
 
-Use the optional pole-order cohomology `basis` to determine the Hodge blocks.
+The optional pole-order cohomology `basis` supplies the Hodge block dimensions.
 The method takes `p_g` from pole order one and requests enough precision in
-each block for the matrix method. It forwards `basis` and the remaining
-keywords to [`frobenius_matrix_with_precision`](@ref).
+each block for the matrix method. It controls the precision plan and the
+matrix return type. Reduction options are forwarded to
+[`frobenius_matrix_with_precision`](@ref). Experimental options have
+uncertified precision.
 """
 function domino_u02_type(f::MPolyRingElem; basis = nothing, kwargs...)
     ring = parent(f)
     d = total_degree(f)
-    nvars(ring) == 4 && is_homogeneous(f) && d >= 2 ||
-        throw(ArgumentError("f must be homogeneous of degree at least two in four variables"))
+    nvars(ring) == 4 && is_homogeneous(f) && d >= 2 || throw(
+        ArgumentError("f must be homogeneous of degree at least two in four variables"),
+    )
     field = coefficient_ring(ring)
     p = characteristic(field)
-    field isa Oscar.FinField && p >= 3 && Oscar.order(field) == p ||
-        throw(ArgumentError("f must be over a prime field of characteristic at least three"))
+    field isa Oscar.FinField && p >= 3 && Oscar.order(field) == p || throw(
+        ArgumentError("f must be over a prime field of characteristic at least three"),
+    )
     iszero(rem(d, p)) && throw(ArgumentError("the degree of f must be prime to p"))
+    for option in (
+        :precision_info,
+        :givefrobmat,
+        :relative_precision,
+        :series_precision,
+        :algorithm_precision,
+    )
+        haskey(kwargs, option) &&
+            throw(ArgumentError("domino_u02_type reserves the Frobenius option `$option`"))
+    end
     check_smoothness(f) || return false
 
     cohomology_basis = basis === nothing ? get_basis_of_cohomology(f) : basis
-    pole_counts = [length(termsoforder(cohomology_basis, m)) for m in 1:3]
-    p_g = pole_counts[1]
-    relative_precision = [
-        iszero(pole_counts[m]) ? 0 : max(0, p_g + 1 - (3 - m)) for m in 1:3
-    ]
-    F = frobenius_matrix_with_precision(f, relative_precision; basis = cohomology_basis, kwargs...)
+    pole_counts = reverse(_hodge_polygon(cohomology_basis, 3).slopelengths)
+    p_g = first(pole_counts)
+    relative_precision =
+        [iszero(pole_counts[m]) ? 0 : max(0, p_g + 1 - (3 - m)) for m = 1:3]
+    F = frobenius_matrix_with_precision(
+        f,
+        relative_precision;
+        basis = cohomology_basis,
+        kwargs...,
+    )
     F === false && return false
     return domino_u02_type(F, p_g)
 end

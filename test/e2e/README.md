@@ -110,6 +110,10 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 | `artin_mazur_height` | Stored `Lpoly`; quartic K3 surface | None required |
 | `a_number` | `derham-invariants` notes value; plane curve | None |
 | `artin_invariant` | `derham-invariants` notes value; supersingular quartic K3 over an odd prime | None; note value must be in `1:10` |
+| `domino_u02_type` | `derham-invariants` notes value; projective surface hypersurface with slope-one `Lpoly` | Optional `pole_one_shear = true` adds the second pole-order-one basis vector to the first |
+
+The `domino_u02_type` note value is a sorted array of positive integer types.
+Use `--tag=domino_u02` to select the canonical and sheared-basis records together.
 
 An `akr_frobenius_matrix` fixture stores a 21 × 21 array of matrix rows in
 the `derham-invariants` notes. Entries are integer residues lifted to

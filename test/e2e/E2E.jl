@@ -28,6 +28,7 @@ include("executors/K3PicardRealizationDegree.jl")
 include("executors/ArtinMazurHeight.jl")
 include("executors/ANumber.jl")
 include("executors/ArtinInvariant.jl")
+include("executors/DominoU02Type.jl")
 
 const EXECUTOR_REGISTRY = Dict{String,Module}(
     "zeta_coefficients" => ZetaCoefficientsExecutor,
@@ -42,6 +43,7 @@ const EXECUTOR_REGISTRY = Dict{String,Module}(
     "artin_mazur_height" => ArtinMazurHeightExecutor,
     "a_number" => ANumberExecutor,
     "artin_invariant" => ArtinInvariantExecutor,
+    "domino_u02_type" => DominoU02TypeExecutor,
 )
 const INVARIANT_REGISTRY = let registry = Dict{String,Module}()
     for executor in values(EXECUTOR_REGISTRY)

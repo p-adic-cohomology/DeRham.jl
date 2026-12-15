@@ -62,6 +62,21 @@
           expected_scale_exponents
 end
 
+@testset "Exact projective Frobenius series" begin
+    reference(N, m) = [
+        sum((-1)^(i+j) * binomial(-big(m), i) * binomial(big(i), j) for i = j:(N-1)) for
+        j = 0:(N-1)
+    ]
+    for N = 0:4, m = -2:4
+        @test DeRham.computeD(N, m) == reference(N, m)
+    end
+    for (kind, N) in (("sum", 56), ("product", 57), ("binomial", 85))
+        @testset "$kind exceeds Int64" begin
+            @test DeRham.computeD(N, 3) == reference(N, 3)
+        end
+    end
+end
+
 @testset "Projective Frobenius with a lattice correction" begin
     _, (a, b, c, d) = polynomial_ring(GF(2), ["a", "b", "c", "d"])
     fermat = a^3 + b^3 + c^3 + d^3

@@ -1,0 +1,59 @@
+"""
+Executor for degree-two domino types stored in invariant notes.
+"""
+module DominoU02TypeExecutor
+
+import ..DeRham
+import ..ExampleCase
+import ..ExecutionRecord
+import ..Common
+
+const INVARIANT_NAME = "domino_u02_type"
+const EXPECTED_SOURCE = :notes
+
+function validate_parameters(name::AbstractString, params::AbstractDict)
+    all(==("pole_one_shear"), keys(params)) ||
+        error("execution record $(repr(name)) accepts only the pole_one_shear parameter")
+    get(params, "pole_one_shear", false) isa Bool ||
+        error("execution record $(repr(name)) requires a boolean pole_one_shear")
+    return nothing
+end
+
+function expected(example::ExampleCase, record::ExecutionRecord)
+    Common.validate_geometry(
+        example,
+        INVARIANT_NAME;
+        model_kind = "projective_hypersurface",
+        dimension = 2,
+        variable_count = 4,
+    )
+    p = Common.resolve_prime(example, record)
+    coeffs = Common.stored_lpoly_descending(example, record)
+    all(isone, DeRham.newton_polygon(coeffs, p).slopes) ||
+        error("example $(repr(example.id)) must have pure slope-one H²")
+    return normalize(Common.notes_invariant_value(example, p, INVARIANT_NAME))
+end
+
+function execute(f, params::AbstractDict)
+    basis = nothing
+    if get(params, "pole_one_shear", false)
+        basis = DeRham.get_basis_of_cohomology(f)
+        indices = findall(b -> b[2] == 1, basis)
+        length(indices) >= 2 || error("pole_one_shear requires two pole-order-one vectors")
+        i, j = indices[1:2]
+        basis[i] = [basis[i][1] + basis[j][1], 1]
+    end
+    return DeRham.domino_u02_type(f; basis)
+end
+
+function normalize(raw)
+    raw isa AbstractVector &&
+    all(x -> x isa Integer && !(x isa Bool) && x > 0, raw) &&
+    issorted(raw) ||
+        error("domino_u02_type must be a nondecreasing sequence of positive integers")
+    return Int[x for x in raw]
+end
+
+compare(expected, actual) = expected == actual
+
+end

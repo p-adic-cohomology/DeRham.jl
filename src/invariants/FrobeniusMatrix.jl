@@ -9,10 +9,9 @@ to every Hodge-filtered piece. With a proven algorithm the returned matrix
 meets at least this relative precision for each piece. See
 [Dense reduction handoff](@ref) for the precision status of the experimental
 options.
-Unless `basis` is supplied,
-the matrix is expressed in the internal cohomology basis computed by
-`get_basis_of_cohomology(f)`;
-that helper and its basis ordering are not public API.
+The optional `basis` supplies Hodge block dimensions for the precision
+calculation. The matrix is expressed in the internal cohomology basis of
+the model used by the reduction.
 
 A request of zero returns the Hodge-bound zero matrix and requires
 `p ≥ nvars(parent(f)) - 1` and both `dense_reduction` and
@@ -20,7 +19,7 @@ A request of zero returns the Hodge-bound zero matrix and requires
 
 - `f`: homogeneous polynomial defining the hypersurface.
 - `r`: requested relative ``p``-adic precision for each Hodge-filtered piece.
-- `basis`: optional basis to use instead of computing the default basis.
+- `basis`: optional pole-order basis for determining Hodge block dimensions.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
 - `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
   when `r > 0`.
@@ -68,12 +67,11 @@ precisions. See [Dense reduction handoff](@ref) for the precision status
 of the experimental options. Any zero entry requires
 `p ≥ nvars(parent(f)) - 1`. An all-zero request returns the Hodge-bound
 zero matrix and requires both `dense_reduction` and `handoff_pole_order`
-to be `nothing`. The matrix is expressed in that basis, which defaults
-to DeRham's internal `get_basis_of_cohomology(f)` basis.
+to be `nothing`. The matrix is expressed in the reduction's internal basis.
 
 - `f`: homogeneous polynomial defining the hypersurface.
 - `r_m`: vector of requested relative precisions, one per Hodge-filtered piece.
-- `basis`: optional basis to use instead of computing the default basis.
+- `basis`: optional pole-order basis for determining Hodge block dimensions.
 - `verbose`: diagnostic verbosity, forwarded to the computation.
 - `kwargs...`: additional keywords forwarded to [`zeta_coefficients`](@ref)
   when any entry of `r_m` is positive.
