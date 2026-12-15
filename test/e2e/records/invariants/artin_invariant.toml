@@ -2,7 +2,7 @@
 name = "artin_invariant_original_sigma_two_p3"
 type = "artin_invariant"
 tags = []
-runtime = 1.461
+runtime = 1.707
 example = "artin_invariant_original_sigma_two_p3"
 p = 3
 parameters = {}
@@ -11,7 +11,7 @@ parameters = {}
 name = "artin_invariant_original_sigma_ten_p3"
 type = "artin_invariant"
 tags = []
-runtime = 4.818
+runtime = 3.115
 example = "artin_invariant_original_sigma_ten_p3"
 p = 3
 parameters = {}
