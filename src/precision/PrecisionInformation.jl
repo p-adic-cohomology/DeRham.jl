@@ -189,7 +189,8 @@ end
 function _relative_precision_request(p, polygon, r_m)
     requested = [Int(x) for x in r_m]
     n = length(polygon.slopelengths)
-    length(requested) == n || error("r_m must have length $n for this basis.")
+    length(requested) == n ||
+        throw(ArgumentError("r_m must have length $n for this basis."))
     _validate_series_precision_request(p, n, requested)
     return requested
 end

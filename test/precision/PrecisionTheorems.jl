@@ -117,6 +117,13 @@ end
 @testset "Toric precision theorem" begin
     theorem = AKRToricPrecision()
     cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, 7))
+    @test_throws ArgumentError zeta_coefficients_with_precision(
+        cover,
+        [1];
+        precision_theorem = theorem,
+        changef = false,
+    )
+
     cover_polygon = DeRham.SlopesPolygon([1, 1])
     cubic(p) = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(4, 3, p))
     cubic_polygon = DeRham.SlopesPolygon([0, 6, 0])
