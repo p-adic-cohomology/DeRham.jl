@@ -73,9 +73,9 @@ the precision-information functions. The polynomial overloads of
   [Abbott–Kedlaya–Roe, Theorem 3.4.6](https://arxiv.org/abs/math/0601508)
 - `AKRToricPrecision()` applies to nondegenerate projective hypersurfaces
   and to smooth double covers in odd characteristic $p > 2n+1$, where
-  $n$ is the base dimension. Both cases require a prime field and
-  $p \ge 2(w+1)+\max_m r_m$, where $w$ is the weight and $r_m$ is the
-  requested relative precision at pole order $m$.
+  $n$ is the base dimension. Both cases require a prime field, a defining
+  degree prime to $p$, and $p \ge 2(w+1)+\max_m r_m$, where $w$ is the weight
+  and $r_m$ is the requested relative precision at pole order $m$.
   [Costa–Harvey–Kedlaya](https://arxiv.org/abs/1806.00368),
   [`N_vector.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/N_vector.cpp),
   [`working_precision.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/working_precision.cpp)
