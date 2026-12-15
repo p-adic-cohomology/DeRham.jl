@@ -195,9 +195,12 @@ function _relative_precision_request(p, n, r_m)
 end
 
 function _relative_precision_int(x)
-    x isa Integer && typemin(Int) <= x <= typemax(Int) ||
+    try
+        return Int(x)
+    catch exception
+        exception isa Union{InexactError,MethodError,OverflowError} || rethrow()
         throw(ArgumentError("relative precisions must be integers representable as Int"))
-    return Int(x)
+    end
 end
 
 function precision_information_max_auto_r(f, r; kwargs...)
