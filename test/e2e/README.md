@@ -454,18 +454,21 @@ post-priming measurements passed in 151.804 seconds of wall time. The existing
 executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
 for Artin invariants.
 
-The follow-up measured all 14 a-number records, all 24 Artin–Mazur height
-records, and the two quartic K3 Newton polygon records. The K3 Newton polygon
-executor reaches the matrix path through Artin–Mazur height. The run used
-Julia 1.13.2 on the shared host and source tree
-`2a7a4d80574f9cf71351bd24cec4c9253eb225db` (commit `16aa81e`).
-Fixed priming took 1562.689 seconds under concurrent host load. All 41 runnable
-primers passed, and two GPU primers were skipped.
+The follow-up compared `f1a0705` and `0512898` in one Julia 1.13.2 process on
+the shared host. Both versions ran the same fixed priming set. The 41 runnable
+primers took 127.811 seconds on the base and 84.854 seconds on the head. Two GPU
+primers were skipped on each revision.
 
-All 40 exact-name selections passed in 386.768 seconds after priming. The
-declarations use their post-priming `actual_runtime`, including separate warm
-measurements of the three configured primers `a_number_p3_d4_a3_fermat`,
-`derived_artin_mazur_height_k3f3_p3`, and `a_number_p7_d5_a0_random_first`.
-The measured runtimes for `derived_artin_mazur_height_k3f3_full` and
-`zenodo_artin_mazur_height_p3_h10` move these records into `full` at the
-30-second CI threshold. Bead `dr-nhv4q` records the command and timing log.
+All 40 exact-name records passed on both revisions, covering 14 a-number
+records, 24 Artin–Mazur height records, and two quartic K3 Newton polygon
+records. Each pair used the same random seed and ran back to back, alternating
+which revision went first. Records in the priming set also had a separate
+checked execution after priming.
+
+The catalogue uses the head's `actual_runtime` for 24 records. Fifteen records
+use the `f1a0705` declarations because the base measurement differed from its
+declaration by more than a factor of two. The `derived_newton_k3f3_full` record
+uses its `f1a0705` declaration to preserve its workflow tier.
+`derived_artin_mazur_height_k3f3_full` and `zenodo_artin_mazur_height_p3_h10`
+run in CI with declarations of 10.276 and 9.869 seconds. Bead `dr-0fw7v` records
+the commands and timing log.
