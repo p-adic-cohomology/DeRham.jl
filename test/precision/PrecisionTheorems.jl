@@ -331,8 +331,20 @@ end
     @test DeRham.precision_information_max_auto_r_m(f, [3, 1]; basis, precision_theorem) ==
           lower_bound
     @test DeRham.precision_information_max_auto_r(fe, 1; basis, precision_theorem) == auto
+    @test DeRham.precision_information_max_auto_r_m(
+        f,
+        Iterators.Stateful([1, 1]);
+        basis,
+        precision_theorem,
+    ) == auto
     @test DeRham.precision_information_user_r_m(fe, [1, 1]; basis, precision_theorem)[3:4] ==
           ([2, 1], 2)
+    @test DeRham.precision_information_user_r_m(
+        fe,
+        Iterators.Stateful([1, 1]);
+        basis,
+        precision_theorem,
+    )[2:4] == ([1, 1], [2, 1], 2)
     @test DeRham.precision_information_user_r(f, 1; basis, precision_theorem)[3:4] ==
           ([2, 1], 2)
     @test DeRham.precision_information(fe; precision_theorem) == auto
@@ -355,6 +367,10 @@ end
           expected
     @test size(frobenius_matrix_with_precision(fe, [1, 2]; precision_theorem)) == (2, 2)
     @test iszero(frobenius_matrix_with_precision(f, 0; precision_theorem))
+
+    exact_r_m = ZZ.([1, 1])
+    @test size(frobenius_matrix_with_precision(f, exact_r_m)) == (2, 2)
+    @test zeta_coefficients_with_precision(f, exact_r_m) == expected
 
     branch = DeRham.fermat_hypersurface(2, 4, 5)
     cover = DeRham.DoubleCover(branch)
@@ -420,6 +436,16 @@ end
     @test_throws r"AKRPrecision requires a smooth projective hypersurface" zeta_coefficients(
         cover;
         precision_theorem,
+    )
+end
+
+@testset "Relative precision conversion" begin
+    @test DeRham._relative_precision_request(7, 2, (1 // 1, 2.0)) == [1, 2]
+    @test_throws ArgumentError DeRham._relative_precision_request(7, 2, ("1", 2))
+    @test_throws ArgumentError DeRham._relative_precision_request(
+        7,
+        2,
+        [ZZ(typemax(Int)) + 1, ZZ(1)],
     )
 end
 
