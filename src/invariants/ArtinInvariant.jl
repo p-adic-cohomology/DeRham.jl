@@ -164,10 +164,11 @@ function domino_u02_type(F::Union{MatElem,AbstractMatrix}, p_g::Integer)
         isempty(F) &&
         throw(ArgumentError("use an Oscar residue matrix to supply the ring of an empty F"))
     F = _as_frobenius_matrix(F)
-    F isa Union{zzModMatrix,ZZModMatrix} ||
+    ring = base_ring(F)
+    ring isa Union{Oscar.zzModRing,Oscar.ZZModRing} ||
         throw(ArgumentError("F must have coefficients in an integer residue ring"))
 
-    factors = factor(ZZ(modulus(base_ring(F))))
+    factors = factor(ZZ(modulus(ring)))
     length(factors) == 1 || throw(ArgumentError("the modulus of F must be a prime power"))
     p, precision = first(factors)
     precision > p_g || throw(ArgumentError("F must be known modulo p^(p_g + 1)"))

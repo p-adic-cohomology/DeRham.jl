@@ -97,6 +97,8 @@ end
         entries = [F[i, j] for i = 1:n, j = 1:n]
         @test DeRham.domino_u02_type(entries, 3) == [2, 3, 4]
         @test DeRham.artin_invariant(entries, 3) === 9
+        generic = Oscar.AbstractAlgebra.Generic.MatSpaceElem{elem_type(R)}(R, entries)
+        @test DeRham.domino_u02_type(generic, 3) == [2, 3, 4]
 
         low_precision, _ = residue_ring(ZZ, p^3)
         @test_throws ArgumentError DeRham.domino_u02_type(matrix(low_precision, H2), 3)
@@ -108,6 +110,14 @@ end
         @test DeRham.domino_u02_type(F_zero, 0) == Int[]
         @test DeRham.artin_invariant(F_zero, 0) === 0
         @test DeRham.domino_u02_type(zero_matrix(Rp, 0, 0), 0) == Int[]
+
+        F_P2 = Oscar.AbstractAlgebra.Generic.MatSpaceElem{elem_type(Rp)}(Rp, 1, 1)
+        @test DeRham.domino_u02_type(F_P2, 0) == Int[]
+        @test DeRham.artin_invariant(F_P2, 0) === 0
+        @test_throws ArgumentError("F must be known modulo p^(p_g + 1)") DeRham.domino_u02_type(
+            F_P2,
+            1,
+        )
 
         Rp2, _ = residue_ring(ZZ, p^2)
         @test_throws ArgumentError DeRham.domino_u02_type(matrix(Rp2, [1 0; 0 p^2]), 1)

@@ -1,12 +1,10 @@
 """
-    _hodge_polygon(basis::Array, n)
+    _hodge_polygon(basis, n)
 
-Calculates the hodge polygon of the cohomology module with
-griffiths-dwork basis basis
-
-basis -- an array of "polynomials with pole" as descirbed in PolynomialWithPole.jl
+Compute the Hodge polygon from a flat basis of numerator and pole-order pairs.
+Each pair contributes one basis vector at its pole order.
 """
-function _hodge_polygon(basis::Vector, n)
+function _hodge_polygon(basis::Union{AbstractVector,Tuple}, n::Integer)
     hodgenumbers = [count(b -> b[2] == m, basis) for m = n:-1:1]
     return SlopesPolygon(hodgenumbers)
 end
@@ -53,8 +51,12 @@ Hodge polygon of the primitive middle cohomology of the smooth hypersurface
 defined by the homogeneous polynomial ``f``.
 
 - `f`: homogeneous polynomial defining the hypersurface.
-- `basis`: optional precomputed cohomology basis. If omitted, a basis is
-  constructed from ``f``.
+- `basis`: optional precomputed cohomology basis. Supply a flat sequence of
+  `[numerator, pole_order]` pairs as returned by `get_basis_of_cohomology(f)`,
+  or one group of numerators per pole order in ascending order, with empty
+  groups for orders with no basis vectors. Pole orders run from one to the
+  ambient projective dimension. Numerators may be polynomials with several
+  terms. If omitted, a basis is constructed from ``f``.
 - `params`: series-precision parameters used when constructing the basis;
   ignored when `basis` is supplied.
 
@@ -71,22 +73,37 @@ true
 """
 function hodge_polygon(f::MPolyRingElem; basis = nothing, params = default_params())
     n = nvars(parent(f)) - 1
-    PR = parent(f)
-    R = coefficient_ring(parent(f))
 
-    if basis == nothing
+    if basis === nothing
         d = total_degree(f)
-        S = collect(0:n) #collect(0:d-1)
+        S = collect(0:n)
         cache = controlled_reduction_cache(n, d, S, params)
-        basis = compute_monomial_bases(f, params, cache) # basis of cohomology
+        basis = compute_monomial_bases(f, params, cache)
     end
 
-    Basis = []
-    for i = 1:n
-        for j in basis[i]
-            push!(Basis, [j, i])
-        end
+    basis isa Union{AbstractVector,Tuple} ||
+        throw(ArgumentError("basis must be a sequence of pairs or pole-order groups"))
+    grouped =
+        length(basis) == n && all(
+            group ->
+                group isa Union{AbstractVector,Tuple} &&
+                all(g -> g isa MPolyRingElem, group),
+            basis,
+        )
+    if grouped
+        return SlopesPolygon([length(group) for group in reverse(basis)])
     end
 
-    _hodge_polygon(Basis, n)
+    valid_pairs = all(basis) do entry
+        entry isa Union{AbstractVector,Tuple} && length(entry) == 2 || return false
+        numerator, pole_order = entry
+        return numerator isa MPolyRingElem && pole_order isa Integer && 1 <= pole_order <= n
+    end
+    valid_pairs || throw(
+        ArgumentError(
+            "basis must contain polynomial numerators paired with pole orders in 1:$n, " *
+            "or $n groups of polynomial numerators",
+        ),
+    )
+    return _hodge_polygon(basis, n)
 end
