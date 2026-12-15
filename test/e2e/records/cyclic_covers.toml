@@ -1,0 +1,188 @@
+[[test]]
+name = "cyclic_cover_cubic_p7_auto"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 0.732
+example = "cyclic_cover_binary_cubic"
+p = 7
+parameters = { algorithm = "depthfirst" }
+
+[[test]]
+name = "cyclic_cover_cubic_p7_costa"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 3.834
+example = "cyclic_cover_binary_cubic"
+p = 7
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_p7_akr_toric"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.496
+example = "cyclic_cover_binary_cubic"
+p = 7
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_p7_projective"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 0.745
+example = "dim_1_deg_3_fermat_1"
+p = 7
+parameters = { algorithm = "depthfirst", controlled_reduction_method = "Ssmooth" }
+
+[[test]]
+name = "cyclic_cover_cubic_p11_costa"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.807
+example = "cyclic_cover_binary_cubic"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_p11_akr_toric"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.387
+example = "cyclic_cover_binary_cubic"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_p11_projective"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 0.722
+example = "cyclic_cover_projective_cubic"
+p = 11
+parameters = { algorithm = "depthfirst", controlled_reduction_method = "Ssmooth" }
+
+[[test]]
+name = "cyclic_cover_quartic_p11_costa"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 3.019
+example = "cyclic_cover_binary_quartic"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_quartic_p11_akr_toric"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 2.551
+example = "cyclic_cover_binary_quartic"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_quartic_p11_projective"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 0.870
+example = "cyclic_cover_projective_quartic"
+p = 11
+parameters = { algorithm = "depthfirst", controlled_reduction_method = "Ssmooth" }
+
+[[test]]
+name = "cyclic_cover_quartic_p13_costa"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.813
+example = "cyclic_cover_binary_quartic"
+p = 13
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_quartic_p13_akr_toric"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 2.221
+example = "cyclic_cover_binary_quartic"
+p = 13
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_quartic_p13_projective"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 0.829
+example = "cyclic_cover_projective_quartic"
+p = 13
+parameters = { algorithm = "depthfirst", controlled_reduction_method = "Ssmooth" }
+
+[[test]]
+name = "cyclic_cover_weighted_sextic_p7_costa"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.610
+example = "cyclic_cover_binary_sextic"
+p = 7
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_weighted_sextic_p7_akr_toric"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.377
+example = "cyclic_cover_binary_sextic"
+p = 7
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_weighted_sextic_p11_costa"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.644
+example = "cyclic_cover_binary_sextic"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_weighted_sextic_p11_akr_toric"
+type = "zeta_coefficients"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 1.189
+example = "cyclic_cover_binary_sextic"
+p = 11
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_p11_explicit"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 0.963
+example = "cyclic_cover_binary_cubic"
+p = 11
+parameters = { algorithm = "depthfirst", series_precision = 4, algorithm_precision = 12 }
+
+[[test]]
+name = "cyclic_cover_cubic_surface_p13_costa"
+type = "cubic_surface_frobenius"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 0.922
+example = "cyclic_cover_ternary_cubic"
+p = 13
+parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_surface_p13_akr_toric"
+type = "cubic_surface_frobenius"
+tags = ["cyclic_cover", "precision_theorem"]
+runtime = 2.888
+example = "cyclic_cover_ternary_cubic"
+p = 13
+parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
+
+[[test]]
+name = "cyclic_cover_cubic_surface_p13_projective"
+type = "cubic_surface_frobenius"
+tags = ["cyclic_cover"]
+runtime = 2.137
+example = "dim_2_deg_3_fermat_1"
+p = 13
+parameters = { S = [0, 1, 2], algorithm = "depthfirst", controlled_reduction_method = "Ssmooth" }

@@ -9,7 +9,7 @@ import ..ExecutionRecord
 import ..Common
 
 const SUPPORTED_MODEL_KINDS =
-    Set(["plane_curve", "projective_hypersurface", "hyperelliptic", "double_cover_P2"])
+    Set(["plane_curve", "projective_hypersurface", "hyperelliptic", "double_cover_P2", "cyclic_cover"])
 const INVARIANT_NAME = "zeta_coefficients"
 const EXPECTED_SOURCE = :lpoly
 
@@ -81,7 +81,7 @@ end
 
 function execute(F, params::AbstractDict)
     kwargs = Common.parse_kwargs(params)
-    F isa DeRham.DoubleCover && return DeRham.zeta_coefficients(F; kwargs...)
+    F isa DeRham.CyclicCover && return DeRham.zeta_coefficients(F; kwargs...)
 
     precision_override = _projective_precision_override(kwargs)
     if precision_override === nothing

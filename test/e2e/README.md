@@ -45,10 +45,10 @@ execution semantics) containing one or more grouped cases in the
 ```
 
 The `zeta_coefficients` executor supports `model.kind` of `plane_curve` (3
-variables), `projective_hypersurface` (>= 2 variables), `hyperelliptic`, or
-`double_cover_P2`, with `coeff_domain.kind == "integer"`. The double-cover
-kinds are converted to homogeneous branch polynomials and are supported only
-by this executor; other invariant executors continue to reject them. DeRham
+variables), `projective_hypersurface` (>= 2 variables), `hyperelliptic`,
+`double_cover_P2`, or `cyclic_cover`, with `coeff_domain.kind == "integer"`.
+Cover models supply homogeneous branch polynomials. The
+`cubic_surface_frobenius` executor also supports cubic covers. DeRham
 returns the **primitive** middle factor. Set `middle_factor_content` to
 `"primitive"` for surfaces. Odd-dimensional varieties may use `"primitive"`
 or `"full"` because those factors coincide. `Lpoly.coeffs_asc` is
@@ -88,7 +88,8 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 - `tags` must be a subset of the `[tags]` allowed list in `config.toml`.
   Use `--tag=sqrt_linear_recurrence` for the square-root DepthFirst and PChunk
   cases, `--tag=sextic_k3` for the degree-2 K3 sextic records, and
-  `--tag=double_cover` for the double-cover catalogue. A `gpu` tag
+  `--tag=double_cover` for the double-cover catalogue and `--tag=cyclic_cover`
+  for the cubic and quartic cover regressions. A `gpu` tag
   (or `parameters.use_gpu = true`) marks the record as requiring a functional
   CUDA device.
 - Use the record-specific parameters below. `point_counts` and `k3_picard_rank`
@@ -99,7 +100,8 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 
 | `type` | Expected value and input | Record-specific parameters |
 | --- | --- | --- |
-| `zeta_coefficients` | Stored `Lpoly`; plane curves or projective hypersurfaces | None required |
+| `zeta_coefficients` | Stored `Lpoly`; hypersurfaces and supported cover models | None required |
+| `cubic_surface_frobenius` | Stored primitive `Lpoly` Tate-twisted and reduced modulo `p`; cubic surfaces | None required |
 | `akr_frobenius_matrix` | Frobenius matrix stored in `derham-invariants` notes; quartic K3 | `algorithm`, `relative_precision = 1`, `changef = false` |
 | `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; integral plane curves or projective hypersurfaces | `algorithm = "sperber_voight"`, integer `algorithm_precision` ≥ 2 |
 | `newton_polygon` | Stored `Lpoly` and the example polynomial | None required |
@@ -282,6 +284,7 @@ timed run. The key uses the controlled reduction method for the input model
 and execution options. Automatic cases that would search for a nondegenerate
 model have their own key because selection can succeed or fall back to S-smooth.
 The selection `S` contributes through the method and handoff route.
+The `cyclic_cover` model kind also contributes its frontend to the key.
 For a projective record with `S=[]` and a controlled policy, omitting both
 handoff options uses the level-by-level method and the intermediate route in
 the priming key. The `empty_selection` tag selects the corresponding regressions.
@@ -454,3 +457,10 @@ primers ran in their configured order and took 33.373 seconds. All 64
 post-priming measurements passed in 151.804 seconds of wall time. The existing
 executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
 for Artin invariants.
+
+The cyclic-cover declarations use harness `actual_runtime` on source tree
+`32a5e6a7379979421468e392391f443cc0be1fcd` in Julia 1.13.2 with the
+shared image on the development host. The fixed priming set completed in
+226.337 seconds before the combined cyclic-cover and double-cover selection.
+The two cyclic-cover primers were measured in a separate checked execution
+after isolated priming. Bead `dr-ikk4c.4` records the timings and commands.

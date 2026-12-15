@@ -38,6 +38,7 @@ const UNIT_TEST_TIERS = [
     "quotients/CohomologyQuotient.jl" => :ci,
     "frontends/ProjectiveHypersurface.jl" => :ci,
     "frontends/DoubleCover.jl" => :ci,
+    "frontends/CyclicCover.jl" => :ci,
     "frontends/Refusals.jl" => :presubmit,
     "reduction/Selection.jl" => :ci,
     "reduction/AKR.jl" => :ci,
