@@ -187,13 +187,17 @@ function precision_information_user_r_m(
 end
 
 function _relative_precision_request(p, n, r_m)
-    all(x -> x isa Integer && typemin(Int) <= x <= typemax(Int), r_m) ||
-        throw(ArgumentError("relative precisions must be integers representable as Int"))
-    requested = [Int(x) for x in r_m]
+    requested = [_relative_precision_int(x) for x in r_m]
     length(requested) == n ||
         throw(ArgumentError("r_m must have length $n for this basis."))
     _validate_series_precision_request(p, n, requested)
     return requested
+end
+
+function _relative_precision_int(x)
+    x isa Integer && typemin(Int) <= x <= typemax(Int) ||
+        throw(ArgumentError("relative precisions must be integers representable as Int"))
+    return Int(x)
 end
 
 function precision_information_max_auto_r(f, r; kwargs...)

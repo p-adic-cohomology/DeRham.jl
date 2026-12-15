@@ -315,8 +315,20 @@ end
     @test DeRham.precision_information_max_auto_r_m(f, [3, 1]; basis, precision_theorem) ==
           lower_bound
     @test DeRham.precision_information_max_auto_r(fe, 1; basis, precision_theorem) == auto
+    @test DeRham.precision_information_max_auto_r_m(
+        f,
+        Iterators.Stateful([1, 1]);
+        basis,
+        precision_theorem,
+    ) == auto
     @test DeRham.precision_information_user_r_m(fe, [1, 1]; basis, precision_theorem)[3:4] ==
           ([2, 1], 2)
+    @test DeRham.precision_information_user_r_m(
+        fe,
+        Iterators.Stateful([1, 1]);
+        basis,
+        precision_theorem,
+    )[2:4] == ([1, 1], [2, 1], 2)
     @test DeRham.precision_information_user_r(f, 1; basis, precision_theorem)[3:4] ==
           ([2, 1], 2)
     @test DeRham.precision_information(fe; precision_theorem) == auto
