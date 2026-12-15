@@ -87,7 +87,8 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
   prime result, also set `p = <prime>` to disambiguate.
 - `tags` must be a subset of the `[tags]` allowed list in `config.toml`.
   Use `--tag=sqrt_linear_recurrence` for the square-root DepthFirst and PChunk
-  cases, and `--tag=sextic_k3` for the degree-2 K3 sextic records. A `gpu` tag
+  cases, `--tag=sextic_k3` for the degree-2 K3 sextic records, and
+  `--tag=double_cover` for the double-cover catalogue. A `gpu` tag
   (or `parameters.use_gpu = true`) marks the record as requiring a functional
   CUDA device.
 - Use the record-specific parameters below. `point_counts` and `k3_picard_rank`

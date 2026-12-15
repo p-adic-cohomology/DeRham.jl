@@ -38,6 +38,7 @@ end
     expected_public = Set([
         :fermat_hypersurface,
         :random_hypersurface,
+        :CyclicCover,
         :DoubleCover,
         :get_basis_of_cohomology,
         :check_smoothness,

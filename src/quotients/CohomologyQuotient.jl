@@ -51,53 +51,39 @@ Return the exact Griffiths–Dwork scalar for the step from pole order `m + 1` t
 reduction_scalar(::HypersurfaceQuotient, m::Integer) = QQ(1, m)
 
 """
-    DoubleCoverQuotient(n, d)
+    CyclicCoverQuotient(n, d, r, j)
 
-The cohomology quotient for the double cover of `P^n` branched along a
-degree-`d` hypersurface, with `d` even.
+The cohomology quotient for character `j` of the cyclic cover of `P^n`
+branched along a degree-`d` hypersurface, with `r | d` and `1 <= j < r`.
 """
-struct DoubleCoverQuotient <: CohomologyQuotient
+struct CyclicCoverQuotient{R} <: CohomologyQuotient
     n::Int
     d::Int
+    j::Int
 
-    function DoubleCoverQuotient(n::Integer, d::Integer)
-        iseven(d) || throw(ArgumentError("the branch degree must be even"))
-        new(Int(n), Int(d))
+    function CyclicCoverQuotient(n::Integer, d::Integer, r::Integer, j::Integer)
+        r >= 2 || throw(ArgumentError("the cover degree must be at least two"))
+        1 <= j < r || throw(ArgumentError("the character must be in 1:(r-1)"))
+        if !iszero(rem(d, r))
+            r == 2 && throw(ArgumentError("the branch degree must be even"))
+            throw(ArgumentError("the branch degree must be divisible by the cover degree"))
+        end
+        return new{Int(r)}(Int(n), Int(d), Int(j))
     end
 end
 
-"""
-    pole_orders(P::DoubleCoverQuotient)
+const DoubleCoverQuotient = CyclicCoverQuotient{2}
+CyclicCoverQuotient{2}(n::Integer, d::Integer) = CyclicCoverQuotient(n, d, 2, 1)
 
-Return the pole orders that carry basis elements for the double cover `P`.
-"""
-pole_orders(P::DoubleCoverQuotient) = 1:(P.n+1)
+_cover_degree(::CyclicCoverQuotient{R}) where {R} = R
 
-"""
-    terminal_pole_order(P::DoubleCoverQuotient)
+pole_orders(P::CyclicCoverQuotient) = 1:terminal_pole_order(P)
+terminal_pole_order(P::CyclicCoverQuotient) = P.n + 1
+numerator_degree(P::CyclicCoverQuotient{R}, m::Integer) where {R} =
+    P.d * (m - 1) + P.j * div(P.d, R) - (P.n + 1)
+pole_exponent(P::CyclicCoverQuotient{R}, m::Integer) where {R} = R * (m - 1) + P.j
+reduction_scalar(P::CyclicCoverQuotient{R}, m::Integer) where {R} =
+    QQ(R, pole_exponent(P, m))
 
-Return the pole order where reduction of the double cover `P` stops.
-"""
-terminal_pole_order(P::DoubleCoverQuotient) = P.n + 1
-
-"""
-    numerator_degree(P::DoubleCoverQuotient, m)
-
-Return the degree of the numerator at pole order `m` for `P`.
-"""
-numerator_degree(P::DoubleCoverQuotient, m::Integer) = P.d * m - (P.n + 1 + P.d ÷ 2)
-
-"""
-    pole_exponent(P::DoubleCoverQuotient, m)
-
-Return the exponent in the double cover pole `y^(2m-1)`.
-"""
-pole_exponent(::DoubleCoverQuotient, m::Integer) = 2m - 1
-
-"""
-    reduction_scalar(P::DoubleCoverQuotient, m)
-
-Return the exact Griffiths–Dwork scalar for the step from pole order `m + 1`
-to `m`.
-"""
-reduction_scalar(::DoubleCoverQuotient, m::Integer) = QQ(2, 2m - 1)
+_cover_basis_prime_bound(P::CyclicCoverQuotient{R}) where {R} =
+    widemul(R, terminal_pole_order(P)) - 1
