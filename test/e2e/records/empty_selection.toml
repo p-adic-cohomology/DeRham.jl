@@ -38,7 +38,7 @@ parameters = { S = [], algorithm = "depthfirst" }
 name = "empty_s_depthfirst_fermat_k3_p3_matrix"
 type = "akr_frobenius_matrix"
 tags = ["empty_selection"]
-runtime = 17.224
+runtime = 1.320
 example = "dim2_deg_4_k3f3_1"
 p = 3
 parameters = { S = [], algorithm = "depthfirst", relative_precision = 1, changef = false, termorder = "invlex" }
