@@ -36,14 +36,18 @@ weight(fe::CyclicCover) = fe.P.n
 function check_input(fe::CyclicCover{F,R}) where {F,R}
     f = polynomial(fe)
     d = total_degree(f)
-    d >= R && iszero(rem(d, R)) ||
-        throw(ArgumentError("the branch degree must be positive and divisible by the cover degree"))
+    d >= R && iszero(rem(d, R)) || throw(
+        ArgumentError(
+            "the branch degree must be positive and divisible by the cover degree",
+        ),
+    )
     is_homogeneous(f) || throw(ArgumentError("the branch polynomial must be homogeneous"))
     p = characteristic(parent(f))
     _is_prime_field_equation(f, p) ||
         throw(ArgumentError("the branch polynomial must be defined over a prime field"))
-    !iszero(rem(R, p)) && !iszero(rem(d, p)) ||
-        throw(ArgumentError("the characteristic must be prime to the cover and branch degrees"))
+    !iszero(rem(R, p)) && !iszero(rem(d, p)) || throw(
+        ArgumentError("the characteristic must be prime to the cover and branch degrees"),
+    )
     bound = _cover_basis_prime_bound(fe.P)
     p > bound || throw(ArgumentError("the characteristic must be greater than $bound"))
     check_smoothness(f) || throw(ArgumentError("the branch hypersurface must be smooth"))
@@ -78,7 +82,8 @@ frobenius_series(fe::CyclicCover{F,R}, N, m) where {F,R} =
     computeD(N, pole_exponent(cohomology_quotient(fe), m), R)
 
 _basis_character(fe::CyclicCover, column) = length(column) == 3 ? column[3] : fe.P.j
-_frobenius_source(fe::CyclicCover, column) = _character_frontend(fe, _basis_character(fe, column))
+_frobenius_source(fe::CyclicCover, column) =
+    _character_frontend(fe, _basis_character(fe, column))
 _frobenius_source(fe::DoubleCover, column) = fe
 _frobenius_cache_key(fe::CyclicCover, column) = (_basis_character(fe, column), column[2])
 _frobenius_cache_key(::DoubleCover, column) = column[2]

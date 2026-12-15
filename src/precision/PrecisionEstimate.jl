@@ -176,7 +176,8 @@ end
 function _prescaled_column_working_precision(fe, p, h, relative_precision, series_length)
     m = _frobenius_pole_order(fe, h, series_length - 1)
     column_precision = max(big(relative_precision) + weight(fe) - h + 1, 1)
-    return column_precision - _frobenius_column_scale_exponent(_frobenius_target(fe, p), p, m)
+    return column_precision -
+           _frobenius_column_scale_exponent(_frobenius_target(fe, p), p, m)
 end
 
 _precision_sources(fe::ZetaFrontend, h) = (fe,)

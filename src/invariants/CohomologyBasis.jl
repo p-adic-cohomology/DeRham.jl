@@ -49,8 +49,8 @@ function _cyclic_cover_bases(f, layout, params)
         basis = compute_monomial_bases(f, quotient, params, cache)
         basis === nothing && throw(ArgumentError("cannot compute a cyclic-cover basis"))
         columns = [
-            Any[monomial, pole, quotient.j] for pole in pole_orders(quotient)
-            for monomial in basis[pole]
+            Any[monomial, pole, quotient.j] for pole in pole_orders(quotient) for
+            monomial in basis[pole]
         ]
         return (; basis, columns)
     end

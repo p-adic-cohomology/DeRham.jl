@@ -8,8 +8,13 @@ import ..ExampleCase
 import ..ExecutionRecord
 import ..Common
 
-const SUPPORTED_MODEL_KINDS =
-    Set(["plane_curve", "projective_hypersurface", "hyperelliptic", "double_cover_P2", "cyclic_cover"])
+const SUPPORTED_MODEL_KINDS = Set([
+    "plane_curve",
+    "projective_hypersurface",
+    "hyperelliptic",
+    "double_cover_P2",
+    "cyclic_cover",
+])
 const INVARIANT_NAME = "zeta_coefficients"
 const EXPECTED_SOURCE = :lpoly
 

@@ -15,7 +15,8 @@ const EXPECTED_SOURCE = :lpoly
 
 function validate_parameters(name::AbstractString, params::AbstractDict)
     Common.validate_common_parameters(name, params)
-    for key in ("relative_precision", "series_precision", "algorithm_precision", "givefrobmat")
+    for key in
+        ("relative_precision", "series_precision", "algorithm_precision", "givefrobmat")
         haskey(params, key) &&
             error("execution record $(repr(name)): parameter $(repr(key)) is unsupported")
     end
@@ -28,11 +29,15 @@ function expected(example::ExampleCase, record::ExecutionRecord)
         example.variety["dim"] == 2 &&
         length(model["base_vars"]) == 3 &&
         model["m"] == 3 &&
-        all(monomial -> sum(monomial) == 3, model["branch_monomials"]) ||
-            throw(ArgumentError("the cyclic model must be a cubic cover of P^2 branched over a cubic"))
+        all(monomial -> sum(monomial) == 3, model["branch_monomials"]) || throw(
+            ArgumentError(
+                "the cyclic model must be a cubic cover of P^2 branched over a cubic",
+            ),
+        )
     else
         Common.validate_geometry(
-            example, INVARIANT_NAME;
+            example,
+            INVARIANT_NAME;
             model_kind = "projective_hypersurface",
             dimension = 2,
             variable_count = 4,
@@ -50,7 +55,8 @@ function execute(input, params::AbstractDict)
     p = Int(Oscar.characteristic(parent(f)))
     F = DeRham.frobenius_matrix_with_precision(input, 1; kwargs...)
     field = Oscar.GF(p)
-    twisted = Oscar.map_entries(value -> field(Oscar.divexact(Oscar.lift(Oscar.ZZ, value), p)), F)
+    twisted =
+        Oscar.map_entries(value -> field(Oscar.divexact(Oscar.lift(Oscar.ZZ, value), p)), F)
     ring, _ = Oscar.polynomial_ring(field, :T)
     polynomial = Oscar.charpoly(ring, twisted)
     return [Oscar.lift(Oscar.ZZ, Oscar.coeff(polynomial, i)) for i = 0:Oscar.ncols(F)]

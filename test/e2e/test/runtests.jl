@@ -1054,7 +1054,10 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
     @testset "Cubic-surface Frobenius executor precision validation" begin
         exec = E2E.CubicSurfaceFrobeniusExecutor
         @test isnothing(
-            exec.validate_parameters("cubic", Dict("precision_theorem" => "CostaPrecision")),
+            exec.validate_parameters(
+                "cubic",
+                Dict("precision_theorem" => "CostaPrecision"),
+            ),
         )
         for (key, value) in (
             "relative_precision" => 1,

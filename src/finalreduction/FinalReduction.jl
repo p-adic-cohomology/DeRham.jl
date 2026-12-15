@@ -441,8 +441,7 @@ function _cyclic_cover_frobenius_matrix(
             fastevaluation = setup.fastevaluation,
         )
         columns = [
-            Any[liftCoefficients(working_ring, precisionringpoly, b[1]), b[2], b[3]]
-            for b in bases[j].columns
+            Any[liftCoefficients(working_ring, precisionringpoly, b[1]), b[2], b[3]] for b in bases[j].columns
         ]
         terms = applyFrobeniusToBasis(columns, source, N_m, p, params)
         reduced = _reduce_frobenius_transform(
@@ -471,7 +470,8 @@ function _cyclic_cover_frobenius_matrix(
         )
     end
 
-    output_modulus = maximum(modulus(base_ring(block)) for block in blocks if block !== nothing)
+    output_modulus =
+        maximum(modulus(base_ring(block)) for block in blocks if block !== nothing)
     output_ring, = residue_ring(ZZ, output_modulus)
     FM = zero_matrix(output_ring, dimension, dimension)
     for (j, block) in enumerate(blocks)

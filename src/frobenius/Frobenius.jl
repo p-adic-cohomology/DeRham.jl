@@ -284,7 +284,8 @@ function applyFrobeniusToBasis(Basis, fe::ZetaFrontend, N_m, p, params)
         N = N_m[m]
         key = _frobenius_cache_key(fe, b)
         if N != 0 && !haskey(prescale_cache, key)
-            prescale_cache[key] = _frobenius_prescale_factors(_frobenius_source(fe, b), m, N)
+            prescale_cache[key] =
+                _frobenius_prescale_factors(_frobenius_source(fe, b), m, N)
         end
     end
     for b in Basis

@@ -283,9 +283,11 @@ function _precision_plan(
         elseif iszero(N_m[m])
             return 0
         end
+        series_length = max(1, N_m[m])
         return maximum(
-            (_prescaled_column_working_precision(source, p, m, r_m[m], max(1, N_m[m]))
-             for source in _precision_sources(fe, m));
+            (
+                _prescaled_column_working_precision(source, p, m, r_m[m], series_length) for source in _precision_sources(fe, m)
+            );
             init = 0,
         )
     end
