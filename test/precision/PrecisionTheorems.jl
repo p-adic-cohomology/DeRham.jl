@@ -93,6 +93,17 @@ end
     )
 end
 
+@testset "Costa applicability requires smooth homogeneous models" begin
+    theorem = CostaPrecision()
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    @test !DeRham.applies(theorem, DeRham.ProjectiveHypersurface(x*y*z), 7, [1, 1])
+
+    _, (u, v) = polynomial_ring(GF(5), ["u", "v"])
+    @test !DeRham.applies(theorem, DeRham.DoubleCover(u^4), 5, [1, 1])
+    @test !DeRham.applies(theorem, DeRham.DoubleCover(u^4 + v), 5, [1, 1])
+    @test DeRham.applies(theorem, DeRham.DoubleCover(u^4 + v^4), 5, [1, 1])
+end
+
 @testset "Toric precision theorem" begin
     theorem = AKRToricPrecision()
     cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, 7))

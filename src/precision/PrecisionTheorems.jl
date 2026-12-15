@@ -41,10 +41,11 @@ struct AKRToricPrecision <: PrecisionTheorem end
 """
     CostaPrecision()
 
-Use the certified pole-denominator bound. It applies to homogeneous projective
-hypersurfaces of degree greater than one and to double covers with positive
-base dimension `n` and `p > 2n+1`. The defining degree must be prime to the
-characteristic and the coefficient field must be prime.
+Use the certified pole-denominator bound. It applies to smooth homogeneous
+projective hypersurfaces of degree greater than one and to double covers of
+positive base dimension `n` with smooth homogeneous branch hypersurface and
+`p > 2n+1`. The defining degree must be prime to the characteristic and the
+coefficient field must be prime.
 """
 struct CostaPrecision <: PrecisionTheorem end
 
@@ -87,7 +88,9 @@ function _precision_theorem_refusal(::AKRPrecision, fe::ProjectiveHypersurface, 
     return nothing
 end
 
-function _precision_theorem_refusal(::CostaPrecision, fe::ProjectiveHypersurface, p)
+_costa_domain_refusal(::ZetaFrontend, p) = "is unavailable for this frontend"
+
+function _costa_domain_refusal(fe::ProjectiveHypersurface, p)
     f = polynomial(fe)
     (; n, d) = cohomology_quotient(fe)
     n >= 1 || return "requires positive ambient dimension"
@@ -95,18 +98,28 @@ function _precision_theorem_refusal(::CostaPrecision, fe::ProjectiveHypersurface
     d > 1 || return "requires defining degree greater than one"
     !iszero(rem(d, p)) || return "requires the defining degree to be prime to p"
     is_homogeneous(f) || return "requires a homogeneous equation"
-    Oscar.order(coefficient_ring(parent(f))) == p ||
-        return "requires an equation over the prime field"
+    _is_prime_field_equation(f, p) || return "requires an equation over the prime field"
     return nothing
 end
 
-function _precision_theorem_refusal(::CostaPrecision, fe::DoubleCover, p)
+function _costa_domain_refusal(fe::DoubleCover, p)
     (; n, d) = cohomology_quotient(fe)
     1 <= n < p ÷ 2 || return "requires positive base dimension n and p > 2n+1"
     d >= 2 && !iszero(rem(d, p)) ||
         return "requires branch degree at least two and prime to p"
     _is_prime_field_equation(polynomial(fe), p) ||
         return "requires a branch equation over the prime field"
+    return nothing
+end
+
+function _precision_theorem_refusal(::CostaPrecision, fe::ZetaFrontend, p)
+    refusal = _costa_domain_refusal(fe, p)
+    refusal === nothing || return refusal
+    f = polynomial(fe)
+    if fe isa DoubleCover && !is_homogeneous(f)
+        return "requires a homogeneous branch equation"
+    end
+    check_smoothness(f) || return "requires a smooth defining hypersurface"
     return nothing
 end
 
@@ -148,8 +161,11 @@ function _toric_precision_model_refusal(fe::DoubleCover, p)
     return nothing
 end
 
-_supports_sharp_pole_bound(fe::ZetaFrontend, p) =
-    _precision_theorem_refusal(CostaPrecision(), fe, p) === nothing
+"""
+Check whether the automatic pipeline can use the Costa bound. The double-cover
+frontend checks branch homogeneity, and reduction model setup checks smoothness.
+"""
+_supports_sharp_pole_bound(fe::ZetaFrontend, p) = _costa_domain_refusal(fe, p) === nothing
 
 function _validate_precision_theorem_choice(
     theorem;
@@ -173,9 +189,8 @@ function _validate_precision_theorem_choice(
     return nothing
 end
 
-function _automatic_precision_theorem(fe, p, r_m)
-    costa = CostaPrecision()
-    applies(costa, fe, p, r_m) && return costa
+function _automatic_precision_theorem(fe, p)
+    _supports_sharp_pole_bound(fe, p) && return CostaPrecision()
     fe isa DoubleCover &&
         throw(ArgumentError("automatic precision is unavailable for this double cover"))
     return AKRPrecision()
@@ -183,7 +198,7 @@ end
 
 function _resolve_precision_theorem(fe, p, r_m, choice; verbose = 0)
     if choice === :auto
-        theorem = _automatic_precision_theorem(fe, p, r_m)
+        theorem = _automatic_precision_theorem(fe, p)
     else
         _validate_precision_theorem_choice(choice)
         refusal = _precision_theorem_refusal(choice, fe, p, r_m)
