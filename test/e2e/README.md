@@ -437,6 +437,7 @@ harness's checked execution after their isolated priming set.
 
 The precision-theorem declarations use post-priming `actual_runtime` from
 `--tag=precision_theorem` with Julia 1.13.2 on the shared host and source tree
-`4acc9e7fa98789a7033ed9c436f3bee678b92f2b`. The ten selected records took 12.120
-seconds in total. The 41 runnable primers took 188.734 seconds of measured
-execution time.
+`5aee99362036cd46e2e59a8cdfdd8cc3f72ebdfc` (commit `1363a61`). All 15 selected
+records passed, including the five sextic double planes. Their measured
+execution times total 22.822 seconds. The 41 runnable primers took 60.786
+seconds, and two GPU primers were skipped.

@@ -2,7 +2,7 @@
 name = "precision_akr_fermat_cubic_p7"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 5.317
+runtime = 3.905
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRPrecision" }
 
@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "precision_akr_fermat_quartic_p7"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.039
+runtime = 0.022
 example = "dim_1_deg_4_fermat_1"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRPrecision" }
 
@@ -18,7 +18,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "precision_akr_fermat_quartic_p11"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.03
+runtime = 0.023
 example = "dim_1_deg_4_fermat_2"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRPrecision" }
 
@@ -26,7 +26,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "precision_akr_toric_fermat_cubic_p7"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.609
+runtime = 0.278
 example = "dim_1_deg_3_fermat_1"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRToricPrecision" }
 
@@ -34,7 +34,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "precision_akr_toric_fermat_quartic_p11"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.331
+runtime = 0.021
 example = "dim_1_deg_4_fermat_2"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "AKRToricPrecision" }
 
@@ -42,7 +42,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "precision_akr_toric_hyperelliptic_g2_p7"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 2.866
+runtime = 1.002
 example = "g2_d5_a"
 p = 7
 parameters = { algorithm = "depthfirst", relative_precision = [2, 2], precision_theorem = "AKRToricPrecision" }
@@ -51,7 +51,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 2], precision_
 name = "precision_akr_toric_hyperelliptic_g2_p11"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.962
+runtime = 0.516
 example = "g2_d5_b"
 p = 11
 parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
@@ -60,7 +60,7 @@ parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision"
 name = "precision_akr_toric_hyperelliptic_g1_p53"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.651
+runtime = 0.485
 example = "g1_d3_a"
 p = 53
 parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision" }
@@ -69,7 +69,7 @@ parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision"
 name = "precision_costa_sparse_quartic_p7"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 0.467
+runtime = 0.251
 example = "supportcone_sparse_plane_quartic"
 parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_method = "nondegenerate", precision_theorem = "CostaPrecision" }
 
@@ -77,7 +77,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 name = "precision_costa_hyperelliptic_g1_p5"
 type = "zeta_coefficients"
 tags = ["precision_theorem"]
-runtime = 1.669
+runtime = 0.483
 example = "g1_d3_b"
 p = 5
 parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
@@ -86,7 +86,7 @@ parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
 name = "precision_akr_toric_double_plane_sextic_p11"
 type = "zeta_coefficients"
 tags = ["precision_theorem", "sextic_k3"]
-runtime = 4.844
+runtime = 1.594
 example = "p11_dc_sextic_sparse_fk_001"
 p = 11
 parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precision_theorem = "AKRToricPrecision" }
@@ -95,7 +95,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 name = "precision_akr_toric_double_plane_sextic_p13"
 type = "zeta_coefficients"
 tags = ["precision_theorem", "sextic_k3"]
-runtime = 5.888
+runtime = 2.771
 example = "p13_dc_sextic_sparse_fk_001"
 p = 13
 parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precision_theorem = "AKRToricPrecision" }
@@ -104,7 +104,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 name = "precision_akr_toric_double_plane_sextic_p17"
 type = "zeta_coefficients"
 tags = ["precision_theorem", "sextic_k3"]
-runtime = 9.002
+runtime = 3.854
 example = "p17_dc_sextic_sparse_fk_001"
 p = 17
 parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precision_theorem = "AKRToricPrecision" }
@@ -113,7 +113,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 name = "precision_akr_toric_double_plane_sextic_p19"
 type = "zeta_coefficients"
 tags = ["precision_theorem", "sextic_k3"]
-runtime = 20.068
+runtime = 5.279
 example = "p19_dc_sextic_sparse_fk_001"
 p = 19
 parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precision_theorem = "AKRToricPrecision" }
@@ -122,7 +122,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 name = "precision_akr_toric_double_plane_sextic_p23"
 type = "zeta_coefficients"
 tags = ["precision_theorem", "sextic_k3"]
-runtime = 5.209
+runtime = 2.338
 example = "p23_dc_sextic_sparse_fk_001"
 p = 23
 parameters = { algorithm = "depthfirst", relative_precision = [1, 2, 3], precision_theorem = "AKRToricPrecision" }
