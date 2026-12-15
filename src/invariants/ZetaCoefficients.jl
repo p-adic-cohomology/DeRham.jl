@@ -267,7 +267,11 @@ function _zeta_frobenius(
         series_precision,
         algorithm_precision,
     )
-    fe isa CyclicCover && check_input(fe)
+    if fe isa DoubleCover
+        check_input(fe)
+    elseif fe isa CyclicCover
+        check_input(fe; throw_on_nonsmooth = false) === false && return false
+    end
     expected_source_order = nothing
     if handoff_pole_order isa _DenseHandoffRequest
         expected_source_order = handoff_pole_order.source_order

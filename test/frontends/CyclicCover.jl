@@ -49,6 +49,9 @@ end
     @test_throws r"smooth" DeRham.check_input(singular)
     @test DeRham.frobenius_matrix_with_precision(singular, 1) === false
     @test DeRham.frobenius_matrix_with_precision(singular, [0, 0]) === false
+    @test DeRham.zeta_coefficients(singular) === false
+    @test DeRham.zeta_coefficients_with_precision(singular, 1) === false
+    @test DeRham.zeta_coefficients_with_precision(singular, [1, 1]) === false
 
     _, (s, t) = polynomial_ring(GF(5), [:s, :t])
     boundary = DeRham.CyclicCover(s^3 + t^3, 3)
