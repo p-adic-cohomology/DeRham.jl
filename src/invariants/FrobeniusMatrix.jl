@@ -14,8 +14,9 @@ reduction. With `changef=true`, the selected method can change the model.
 
 A request of zero returns the Hodge-bound zero matrix and requires
 `p` at least the number of pole orders, with both `dense_reduction` and
-`handoff_pole_order` to be `nothing`. For a double cover the selected precision
-theorem must also apply to the model.
+`handoff_pole_order` set to `nothing`. An explicitly selected precision theorem
+must apply to the selected model. A double cover using `:auto` must also
+meet the automatic precision theorem's requirements.
 
 - `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
 - `r`: requested relative ``p``-adic precision for each Hodge-filtered piece.
@@ -72,9 +73,10 @@ precisions. See [Dense reduction handoff](@ref) for the precision status
 of the experimental options. Any zero entry requires
 `p ≥ a`. An all-zero request returns the Hodge-bound
 zero matrix and requires both `dense_reduction` and `handoff_pole_order`
-to be `nothing`. For a double cover the selected precision theorem must also
-apply to the model. The matrix is expressed in a cohomology basis of the
-model used for reduction, which may change with `changef=true`.
+to be `nothing`. Double covers and explicitly selected precision theorems
+have the same requirements as in the scalar overload. The matrix is
+expressed in a cohomology basis of the model used for reduction, which may
+change with `changef=true`.
 
 - `f`: a frontend or homogeneous polynomial defining the projective hypersurface.
 - `r_m`: vector of requested relative precisions, one per Hodge-filtered piece.
@@ -115,13 +117,23 @@ function frobenius_matrix_with_precision(
                 "all-zero relative precision requires dense_reduction=nothing and handoff_pole_order=nothing",
             ),
         )
-        if controlled_reduction_method !== :auto && controlled_reduction_method !== :Ssmooth
+        if controlled_reduction_method !== :Ssmooth &&
+           (controlled_reduction_method !== :auto || precision_theorem !== :auto)
             options = (;
                 use_gpu = get(kwargs, :use_gpu, false),
                 use_threads = get(kwargs, :use_threads, false),
                 context = get(kwargs, :context, nothing),
                 dense_reduction,
                 handoff_pole_order,
+            )
+            linear_recurrence_algorithm, _ = _resolve_linear_recurrence_options(
+                options.context,
+                get(kwargs, :linear_recurrence_algorithm, nothing),
+                get(
+                    kwargs,
+                    :sqrt_linear_recurrence_min_length,
+                    _UNSPECIFIED_SQRT_LINEAR_RECURRENCE_MIN_LENGTH,
+                ),
             )
             fe, _ = _select_controlled_reduction_method(
                 fe,
@@ -130,7 +142,7 @@ function frobenius_matrix_with_precision(
                 get(kwargs, :algorithm, :default),
                 get(kwargs, :changef, true),
                 verbose,
-                something(get(kwargs, :linear_recurrence_algorithm, nothing), :finitediff),
+                linear_recurrence_algorithm,
                 options,
             )
             f = polynomial(fe)
