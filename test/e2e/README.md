@@ -482,7 +482,7 @@ uses its `f1a0705` declaration to preserve its workflow tier.
 run in CI with declarations of 10.276 and 9.869 seconds. Bead `dr-0fw7v` records
 the commands and timing log.
 
-All 39 records tagged `cyclic_cover` use the harness's post-priming
+The 39 cyclic-cover records from commit `0594c21` use the harness's post-priming
 `actual_runtime` on source tree `516b1cc94bd29cf310d002b987af5c4310d3af47`
 (commit `0594c21`) with stock Julia 1.13.2 on the shared development host.
 The `--tag=cyclic_cover` run completed the fixed priming set in 197.233
@@ -490,3 +490,8 @@ seconds, with two GPU primers skipped, and then checked 36 records.
 A separate run executed the three cyclic-cover primers in their configured
 order before measuring each once. Bead `dr-vq6kz` records the commands and
 timings.
+
+The negative-sign cubic surface declares 1.478 seconds from the harness's
+post-priming `--name=cyclic_cover_cubic_surface_p11_negative_sign` run with
+Julia 1.13.2 on the shared host and source tree
+`10996857c92c52475b455c153d3107e8b2b2a3af`.

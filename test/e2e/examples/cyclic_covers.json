@@ -153,6 +153,42 @@
       "notes": "This is isomorphic to the Fermat cubic surface dim_2_deg_3_fermat_1. The primitive factor is (1 - 13 T)^6."
     },
     {
+      "id": "cyclic_cover_ternary_cubic_negative_sign",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 2,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^3 + y^3 + z^3 + x^2*y + 3*x*y*z",
+          "m": 3,
+          "base_vars": ["x", "y", "z"],
+          "branch_monomials": [
+            [3, 0, 0],
+            [0, 3, 0],
+            [0, 0, 3],
+            [2, 1, 0],
+            [1, 1, 1]
+          ],
+          "branch_coeffs": [1, 1, 1, 1, 3]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 0, 0, 0, 0, -1771561]
+          }
+        }
+      ],
+      "notes": "Independent enumeration gives 133, 14763, and 1772893 points over F_11, F_121, and F_1331. These counts and the functional equation force the five intermediate primitive coefficients to vanish. The Frobenius determinant is -11^6 modulo 11^7."
+    },
+    {
       "id": "cyclic_cover_projective_cubic",
       "variety": {
         "coeff_domain": {

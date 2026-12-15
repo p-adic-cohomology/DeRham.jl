@@ -188,6 +188,14 @@ p = 13
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", controlled_reduction_method = "Ssmooth" }
 
 [[test]]
+name = "cyclic_cover_cubic_surface_p11_negative_sign"
+type = "zeta_coefficients"
+tags = ["cyclic_cover"]
+runtime = 1.478
+example = "cyclic_cover_ternary_cubic_negative_sign"
+parameters = { algorithm = "depthfirst" }
+
+[[test]]
 name = "cyclic_cover_non_diagonal_cubic_p7_auto"
 type = "zeta_coefficients"
 tags = ["cyclic_cover"]
