@@ -145,6 +145,80 @@ end
     )
 end
 
+@testset "Toric precision agrees with CHK for projective hypersurfaces" begin
+    theorem = AKRToricPrecision()
+    for (p, n, d) in ((7, 2, 3), (11, 2, 4), (11, 3, 3), (17, 3, 4))
+        fe = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(n + 1, d, p))
+        polygon = DeRham.hodge_polygon(n, d)
+        for r_m in (zeros(Int, n), [isodd(m) ? m : 0 for m = 1:n], fill(p - 2n, n))
+            chk_lengths = [r == 0 ? 0 : n + r - m for (m, r) in enumerate(r_m)]
+            chk_precision = maximum(eachindex(r_m)) do m
+                argument = max(0, p * (m + chk_lengths[m] - 1) - 1)
+                loss = valuation(ZZ(factorial(big(argument))), p)
+                return r_m[m] + max(0, loss - (m - 1))
+            end
+            @test DeRham._series_and_working_precision(
+                fe,
+                p,
+                polygon,
+                r_m;
+                precision_theorem = theorem,
+            ) == (max.(chk_lengths, 1), chk_precision)
+        end
+    end
+end
+
+@testset "Toric double-cover Frobenius precision" begin
+    p = 11
+    fermat = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, p))
+    _, (x, y) = polynomial_ring(GF(p), ["x", "y"])
+    quartic = DeRham.DoubleCover(x^4 + y^4)
+    for (fe, request, lengths, minimum_working) in
+        ((fermat, 7, [8, 7], 15), (quartic, [6, 6], [7, 6], 13))
+        r_m = request isa Integer ? fill(request, 2) : request
+        basis = DeRham.get_basis_of_cohomology(fe)
+        theorem = AKRToricPrecision()
+        _, _, N_m, M = DeRham.precision_information_user_r_m(
+            fe,
+            r_m;
+            basis,
+            precision_theorem = theorem,
+        )
+        @test N_m == lengths
+        @test M >= minimum_working
+
+        computed = frobenius_matrix_with_precision(
+            fe,
+            request;
+            basis,
+            changef = false,
+            precision_theorem = theorem,
+        )
+        reference = frobenius_matrix_with_precision(
+            fe,
+            r_m .+ 2;
+            basis,
+            changef = false,
+            precision_theorem = CostaPrecision(),
+        )
+        @test size(computed) == size(reference) == (2, 2)
+        for (column, (_, m)) in enumerate(basis)
+            digits = r_m[m] + 2 - m
+            column_modulus = p^digits
+            @test iszero(rem(modulus(base_ring(computed)), column_modulus))
+            @test iszero(rem(modulus(base_ring(reference)), p^(digits + 2)))
+            @test all(
+                iszero(
+                    rem(
+                        lift(ZZ, computed[row, column]) - lift(ZZ, reference[row, column]),
+                        column_modulus,
+                    ),
+                ) for row in axes(computed, 1)
+            )
+        end
+    end
+end
+
 @testset "Precision theorem entry points" begin
     f = DeRham.fermat_hypersurface(3, 3, 7)
     fe = DeRham.ProjectiveHypersurface(f)

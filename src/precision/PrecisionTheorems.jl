@@ -23,9 +23,15 @@ hypersurfaces over a prime field and double covers with `p > 2n+1` for base
 dimension `n`. Both cases require `p ≥ 2(w+1) + maximum(r_m)`, where `w` is
 the weight and `r_m` is the vector of relative precisions in pole order.
 
-The working precision uses the original series lengths, including zeros.
-DeRham then replaces zero lengths with one for its Frobenius pipeline.
-The formulas follow ToricControlledReduction.
+At pole order `m` the column needs `r_m[m] + w - m + 1` absolute digits.
+The final scale contributes `w - v_p(prescale)` digits, so the working
+precision must supply `r_m[m] + v_p(prescale) - (m - 1)`. At the last
+source pole `P`, the prescale has the valuation of `(P-1)!` for a projective
+hypersurface and of `(2(P-1))!/(P-1)!` for a double cover.
+
+A zero series length contributes zero to the precision bound. DeRham then
+replaces zero lengths with one for its Frobenius pipeline.
+The projective formulas follow ToricControlledReduction.
 [`N_vector.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/N_vector.cpp),
 [`working_precision.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/hypersurface/working_precision.cpp),
 [`valuation_of_factorial.cpp`](https://github.com/edgarcosta/ToricControlledReduction/blob/74cda9e8148cd8e9a3928fc15a558c9a70b67cc1/tools/valuation_of_factorial.cpp).
@@ -206,9 +212,8 @@ function _precision_plan(
     a = weight(fe) + 1
     N_m = [iszero(r) ? 0 : a + r - m for (m, r) in enumerate(r_m)]
     M = maximum(eachindex(r_m)) do m
-        factorial_argument = max(0, widemul(p, m + N_m[m] - 1) - 1)
-        loss = max(0, _ibm_vp_factorial(factorial_argument, p) - (m - 1))
-        r_m[m] + loss
+        iszero(N_m[m]) && return 0
+        return _prescaled_column_working_precision(fe, p, m, r_m[m], N_m[m])
     end
     replace!(N_m, 0 => 1)
     return N_m, Int(M)
