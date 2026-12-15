@@ -45,7 +45,10 @@ end
     @test DeRham.frobenius_term_pole_order(cover, 2, 1, 0) == (1, 8)
     quartic = x^4 + z^4
     @test DeRham.CyclicCover(quartic, 2) === DeRham.DoubleCover(quartic)
-    @test_throws r"smooth" DeRham.check_input(DeRham.CyclicCover(x^2*z, 3))
+    singular = DeRham.CyclicCover(x^2*z, 3)
+    @test_throws r"smooth" DeRham.check_input(singular)
+    @test DeRham.frobenius_matrix_with_precision(singular, 1) === false
+    @test DeRham.frobenius_matrix_with_precision(singular, [0, 0]) === false
 
     _, (s, t) = polynomial_ring(GF(5), [:s, :t])
     boundary = DeRham.CyclicCover(s^3 + t^3, 3)

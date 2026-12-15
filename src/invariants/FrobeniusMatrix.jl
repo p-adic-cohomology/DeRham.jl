@@ -105,7 +105,11 @@ function frobenius_matrix_with_precision(
         series_precision = get(kwargs, :series_precision, nothing),
         algorithm_precision = get(kwargs, :algorithm_precision, nothing),
     )
-    check_input(fe)
+    if fe isa CyclicCover && !(fe isa DoubleCover)
+        check_input(fe; throw_on_nonsmooth = false) === false && return false
+    else
+        check_input(fe)
+    end
     f = polynomial(fe)
     p = Int(characteristic(parent(f)))
     P = cohomology_quotient(fe)

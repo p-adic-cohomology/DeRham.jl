@@ -33,7 +33,7 @@ polynomial(fe::CyclicCover) = fe.F
 cohomology_quotient(fe::CyclicCover) = fe.P
 weight(fe::CyclicCover) = fe.P.n
 
-function check_input(fe::CyclicCover{F,R}) where {F,R}
+function check_input(fe::CyclicCover{F,R}; throw_on_nonsmooth = true) where {F,R}
     f = polynomial(fe)
     d = total_degree(f)
     d >= R && iszero(rem(d, R)) || throw(
@@ -50,8 +50,9 @@ function check_input(fe::CyclicCover{F,R}) where {F,R}
     )
     bound = _cover_basis_prime_bound(fe.P)
     p > bound || throw(ArgumentError("the characteristic must be greater than $bound"))
-    check_smoothness(f) || throw(ArgumentError("the branch hypersurface must be smooth"))
-    return nothing
+    check_smoothness(f) && return nothing
+    throw_on_nonsmooth && throw(ArgumentError("the branch hypersurface must be smooth"))
+    return false
 end
 
 function check_input(fe::DoubleCover)
