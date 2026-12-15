@@ -41,7 +41,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 [[test]]
 name = "precision_akr_toric_hyperelliptic_g2_p7"
 type = "zeta_coefficients"
-tags = ["precision_theorem"]
+tags = ["precision_theorem", "double_cover"]
 runtime = 1.002
 example = "g2_d5_a"
 p = 7
@@ -50,7 +50,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 2], precision_
 [[test]]
 name = "precision_akr_toric_hyperelliptic_g2_p11"
 type = "zeta_coefficients"
-tags = ["precision_theorem"]
+tags = ["precision_theorem", "double_cover"]
 runtime = 0.516
 example = "g2_d5_b"
 p = 11
@@ -59,7 +59,7 @@ parameters = { algorithm = "depthfirst", precision_theorem = "AKRToricPrecision"
 [[test]]
 name = "precision_akr_toric_hyperelliptic_g1_p53"
 type = "zeta_coefficients"
-tags = ["precision_theorem"]
+tags = ["precision_theorem", "double_cover"]
 runtime = 0.485
 example = "g1_d3_a"
 p = 53
@@ -76,7 +76,7 @@ parameters = { algorithm = "depthfirst", changef = false, controlled_reduction_m
 [[test]]
 name = "precision_costa_hyperelliptic_g1_p5"
 type = "zeta_coefficients"
-tags = ["precision_theorem"]
+tags = ["precision_theorem", "double_cover"]
 runtime = 0.483
 example = "g1_d3_b"
 p = 5
@@ -85,7 +85,7 @@ parameters = { algorithm = "depthfirst", precision_theorem = "CostaPrecision" }
 [[test]]
 name = "precision_akr_toric_double_plane_sextic_p11"
 type = "zeta_coefficients"
-tags = ["precision_theorem", "sextic_k3"]
+tags = ["precision_theorem", "sextic_k3", "double_cover"]
 runtime = 1.594
 example = "p11_dc_sextic_sparse_fk_001"
 p = 11
@@ -94,7 +94,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 [[test]]
 name = "precision_akr_toric_double_plane_sextic_p13"
 type = "zeta_coefficients"
-tags = ["precision_theorem", "sextic_k3"]
+tags = ["precision_theorem", "sextic_k3", "double_cover"]
 runtime = 2.771
 example = "p13_dc_sextic_sparse_fk_001"
 p = 13
@@ -103,7 +103,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 [[test]]
 name = "precision_akr_toric_double_plane_sextic_p17"
 type = "zeta_coefficients"
-tags = ["precision_theorem", "sextic_k3"]
+tags = ["precision_theorem", "sextic_k3", "double_cover"]
 runtime = 3.854
 example = "p17_dc_sextic_sparse_fk_001"
 p = 17
@@ -112,7 +112,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 [[test]]
 name = "precision_akr_toric_double_plane_sextic_p19"
 type = "zeta_coefficients"
-tags = ["precision_theorem", "sextic_k3"]
+tags = ["precision_theorem", "sextic_k3", "double_cover"]
 runtime = 5.279
 example = "p19_dc_sextic_sparse_fk_001"
 p = 19
@@ -121,7 +121,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3, 3], precisi
 [[test]]
 name = "precision_akr_toric_double_plane_sextic_p23"
 type = "zeta_coefficients"
-tags = ["precision_theorem", "sextic_k3"]
+tags = ["precision_theorem", "sextic_k3", "double_cover"]
 runtime = 2.338
 example = "p23_dc_sextic_sparse_fk_001"
 p = 23
