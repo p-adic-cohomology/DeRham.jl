@@ -8,6 +8,8 @@
         @test F isa MatElem
         @test size(F) == (21, 21)
         @test DeRham.artin_invariant(F) == 1
+        @test DeRham.domino_u02_type(F, 1) == [1]
+        @test DeRham.artin_invariant(F, 1) == DeRham.artin_invariant(F)
         F_array = [F[row, column] for row in axes(F, 1), column in axes(F, 2)]
         @test DeRham.artin_invariant(F_array) == 1
 
@@ -40,5 +42,92 @@
         _, (a, b, c, d) = polynomial_ring(GF(5), ["a", "b", "c", "d"])
         nonsmooth = (a^2 + b^2)^2 + c^4 + d^4
         @test DeRham.artin_invariant(nonsmooth) === false
+    end
+end
+
+"""
+Take the exterior square of the direct sum of the cyclic H¹ Dieudonné
+matrices with the given Frobenius valuation words. These words are the
+models in Zhang, Example 5.12 and Theorems 5.13–5.14.
+"""
+function _domino_u02_h2(p, words)
+    n = sum(length, words)
+    F = zero_matrix(ZZ, n, n)
+    offset = 0
+    for word in words
+        for i in eachindex(word)
+            j = mod1(i + 1, length(word))
+            F[offset + j, offset + i] = ZZ(p)^word[i]
+        end
+        offset += length(word)
+    end
+
+    pairs = [(i, j) for i in 1:n for j in (i+1):n]
+    return matrix(
+        ZZ,
+        [F[i, k] * F[j, l] - F[i, l] * F[j, k] for (i, j) in pairs, (k, l) in pairs],
+    )
+end
+
+@testset "Degree-two dominoes" begin
+    p = 3
+    for (name, p_g, words, expected_type, expected_degree) in (
+        ("Superspecial abelian surface", 1, ((0, 1), (0, 1)), [1], 1),
+        ("Cyclic supergeneral abelian surface", 1, ((0, 0, 1, 1),), [2], 2),
+        ("Cyclic supergeneral abelian threefold", 3, ((0, 0, 0, 1, 1, 1),), [2, 3, 4], 9),
+        ("Superspecial abelian threefold", 3, ((0, 1), (0, 1), (0, 1)), [1, 1, 1], 3),
+    )
+        @testset "$name" begin
+            R, _ = residue_ring(ZZ, p^(p_g + 1))
+            F = matrix(R, _domino_u02_h2(p, words))
+            @test DeRham.domino_u02_type(F, p_g) == expected_type
+            @test DeRham.artin_invariant(F, p_g) === expected_degree
+        end
+    end
+
+    @testset "Integral basis change and precision" begin
+        H2 = _domino_u02_h2(p, ((0, 0, 0, 1, 1, 1),))
+        n = nrows(H2)
+        change = identity_matrix(ZZ, n)
+        change_back = identity_matrix(ZZ, n)
+        change[1, n] = 1
+        change_back[1, n] = -1
+        R, _ = residue_ring(ZZ, ZZ(p)^50)
+        F = matrix(R, change_back * H2 * change)
+        entries = [F[i, j] for i in 1:n, j in 1:n]
+        @test DeRham.domino_u02_type(entries, 3) == [2, 3, 4]
+        @test DeRham.artin_invariant(entries, 3) === 9
+
+        low_precision, _ = residue_ring(ZZ, p^3)
+        @test_throws ArgumentError DeRham.domino_u02_type(matrix(low_precision, H2), 3)
+    end
+
+    @testset "Zero domino and inconsistent inputs" begin
+        Rp, _ = residue_ring(ZZ, p)
+        F_zero = matrix(Rp, p * identity_matrix(ZZ, 2))
+        @test DeRham.domino_u02_type(F_zero, 0) == Int[]
+        @test DeRham.artin_invariant(F_zero, 0) === 0
+        @test DeRham.domino_u02_type(zero_matrix(Rp, 0, 0), 0) == Int[]
+
+        Rp2, _ = residue_ring(ZZ, p^2)
+        @test_throws ArgumentError DeRham.domino_u02_type(matrix(Rp2, [1 0; 0 p^2]), 1)
+        @test_throws ArgumentError DeRham.domino_u02_type(zero_matrix(Rp2, 2, 2), 1)
+        @test_throws ArgumentError DeRham.domino_u02_type(zero_matrix(Rp2, 2, 3), 1)
+        @test_throws ArgumentError DeRham.domino_u02_type(zero_matrix(GF(9), 2, 2), 0)
+        composite, _ = residue_ring(ZZ, 6)
+        @test_throws ArgumentError DeRham.domino_u02_type(zero_matrix(composite, 2, 2), 0)
+    end
+
+    @testset "Smooth cubic surface over the prime field" begin
+        _, (x, y, z, w) = polynomial_ring(GF(5), ["x", "y", "z", "w"])
+        f = x^3 + y^3 + z^3 + w^3
+        cohomology_basis = DeRham.get_basis_of_cohomology(f)
+        @test DeRham.domino_u02_type(f; basis = cohomology_basis) == Int[]
+        @test DeRham.artin_invariant(f; generalized = true) === 0
+        @test DeRham.domino_u02_type(x^3) === false
+        @test DeRham.artin_invariant(x^3; generalized = true) === false
+
+        _, (x, y, z, w) = polynomial_ring(GF(3), ["x", "y", "z", "w"])
+        @test_throws ArgumentError DeRham.domino_u02_type(x^3 + y^3 + z^3 + w^3)
     end
 end

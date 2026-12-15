@@ -1,5 +1,5 @@
 """
-    artin_invariant(f::MPolyRingElem; basis=nothing, kwargs...)
+    artin_invariant(f::MPolyRingElem; basis=nothing, generalized=false, kwargs...)
     artin_invariant(F)
 
 Compute the Artin invariant ``σ`` of a supersingular quartic K3 surface from
@@ -16,6 +16,9 @@ Frobenius matrix with relative precision `[0, 1, 2]`, using the optional `basis`
 for its cohomology basis and forwarding the remaining keyword arguments to
 `frobenius_matrix_with_precision`. It returns `false` if that computation
 rejects the polynomial as non-smooth.
+
+With `generalized=true`, return the degree of the domino from
+[`domino_u02_type`](@ref), with the hypotheses of its polynomial method.
 
 The matrix method requires a 21×21 Frobenius matrix computed with relative
 precision at least `[0, 1, 2]` in the chosen pole-order basis. That request
@@ -103,7 +106,13 @@ function _artin_invariant_preimage(K::MatElem, B::MatElem, target::MatElem)
     return K * coefficients
 end
 
-function artin_invariant(f::MPolyRingElem; basis = nothing, kwargs...)
+function artin_invariant(f::MPolyRingElem; basis = nothing, generalized::Bool = false, kwargs...)
+    if generalized
+        types = domino_u02_type(f; basis, kwargs...)
+        types === false && return false
+        return sum(types)
+    end
+
     @assert total_degree(f) == 4
     @assert is_homogeneous(f)
     @assert nvars(parent(f)) == 4
@@ -123,4 +132,125 @@ function artin_invariant(f::MPolyRingElem; basis = nothing, kwargs...)
     )
     F === false && return false
     return artin_invariant(F)
+end
+
+"""
+    domino_u02_type(F, p_g::Integer)
+
+Return the nondecreasing type sequence of the degree-two domino `U_X^{0,2}`
+of a Mazur–Ogus variety with pure slope-one `H²`. Each entry occurs with its
+multiplicity. The zero domino returns `Int[]`.
+
+Supply the matrix of Frobenius on the integral crystalline lattice over the
+prime field `𝔽_p` and `p_g = dim H²(X, 𝒪_X)`. The caller is responsible for
+the lattice and slope hypotheses. Use an Oscar matrix over `ℤ/p^k`, or a
+Julia matrix of elements of that ring, with every entry known modulo
+`p^(p_g + 1)` and `k ≥ p_g + 1`. The residue-ring modulus is checked. The
+filtration is computed on the lattice modulo `p^p_g`, using the domino's
+dimension `p_g` as an upper bound for its `p`-exponent.
+"""
+function domino_u02_type(F::Union{MatElem,AbstractMatrix}, p_g::Integer)
+    n, m = size(F)
+    n == m || throw(ArgumentError("F must be square"))
+    0 <= p_g <= n ||
+        throw(ArgumentError("p_g must be between zero and the rank of the lattice"))
+    p_g = Int(p_g)
+    F isa AbstractMatrix && isempty(F) &&
+        throw(ArgumentError("use an Oscar residue matrix to supply the ring of an empty F"))
+    F = _as_frobenius_matrix(F)
+    F isa Union{zzModMatrix,ZZModMatrix} ||
+        throw(ArgumentError("F must have coefficients in an integer residue ring"))
+
+    factors = factor(ZZ(modulus(base_ring(F))))
+    length(factors) == 1 || throw(ArgumentError("the modulus of F must be a prime power"))
+    p, precision = first(factors)
+    precision > p_g || throw(ArgumentError("F must be known modulo p^(p_g + 1)"))
+    n == 0 && return Int[]
+
+    lattice_modulus = p^p_g
+    frobenius_modulus = p * lattice_modulus
+    frobenius_rows = transpose(map_entries(x -> mod(lift(ZZ, x), frobenius_modulus), F))
+    ambient_basis = identity_matrix(ZZ, n)
+    precision_basis = lattice_modulus * ambient_basis
+    zero_block = zero_matrix(ZZ, n, n)
+    preimage_indices = (n+1):2n
+
+    lattice_basis = ambient_basis
+    types = Int[]
+    colength = 0
+    previous_increase = p_g
+    level = 1
+    while true
+        generators = vcat(
+            hcat(frobenius_rows, ambient_basis),
+            hcat(p * lattice_basis, zero_block),
+        )
+        normal_form = hnf(generators)
+        lattice_basis = normal_form[preimage_indices, preimage_indices]
+        enlarged_basis = hnf(vcat(lattice_basis, precision_basis))[1:n, :]
+        enlarged_basis == lattice_basis ||
+            throw(ArgumentError("the Frobenius filtration exceeds the p^p_g lattice bound"))
+
+        new_colength = sum(valuation(lattice_basis[i, i], p) for i in 1:n)
+        increase = new_colength - colength
+        if level == 1 && increase != p_g
+            throw(ArgumentError("F has rank $increase modulo p, expected p_g = $p_g"))
+        end
+        0 <= increase <= previous_increase ||
+            throw(ArgumentError("the Frobenius filtration has inconsistent colength increments"))
+        append!(types, Iterators.repeated(level - 1, previous_increase - increase))
+        iszero(increase) && return types
+
+        colength = new_colength
+        previous_increase = increase
+        level += 1
+    end
+end
+
+"""
+    domino_u02_type(f::MPolyRingElem; basis=nothing, kwargs...)
+
+Compute the domino type of the smooth surface defined by a homogeneous
+polynomial in four variables over `𝔽_p`, for `p ≥ 3` and degree `d ≥ 2`
+prime to `p`. Pure slope-one `H²` is a caller precondition. Return `false`
+for a nonsmooth surface.
+
+Use the optional pole-order cohomology `basis` to determine the Hodge blocks.
+The method takes `p_g` from pole order one and requests enough precision in
+each block for the matrix method. It forwards `basis` and the remaining
+keywords to [`frobenius_matrix_with_precision`](@ref).
+"""
+function domino_u02_type(f::MPolyRingElem; basis = nothing, kwargs...)
+    ring = parent(f)
+    d = total_degree(f)
+    nvars(ring) == 4 && is_homogeneous(f) && d >= 2 ||
+        throw(ArgumentError("f must be homogeneous of degree at least two in four variables"))
+    field = coefficient_ring(ring)
+    p = characteristic(field)
+    field isa Oscar.FinField && p >= 3 && Oscar.order(field) == p ||
+        throw(ArgumentError("f must be over a prime field of characteristic at least three"))
+    iszero(rem(d, p)) && throw(ArgumentError("the degree of f must be prime to p"))
+    check_smoothness(f) || return false
+
+    cohomology_basis = basis === nothing ? get_basis_of_cohomology(f) : basis
+    pole_counts = [length(termsoforder(cohomology_basis, m)) for m in 1:3]
+    p_g = pole_counts[1]
+    relative_precision = [
+        iszero(pole_counts[m]) ? 0 : max(0, p_g + 1 - (3 - m)) for m in 1:3
+    ]
+    F = frobenius_matrix_with_precision(f, relative_precision; basis = cohomology_basis, kwargs...)
+    F === false && return false
+    return domino_u02_type(F, p_g)
+end
+
+"""
+    artin_invariant(F, p_g::Integer)
+
+Return the degree of the degree-two domino, the sum of the entries returned
+by [`domino_u02_type(F, p_g)`](@ref domino_u02_type). The zero domino has
+degree zero. This overload uses the same lattice and precision contract as
+`domino_u02_type`.
+"""
+function artin_invariant(F::Union{MatElem,AbstractMatrix}, p_g::Integer)
+    return sum(domino_u02_type(F, p_g))
 end
