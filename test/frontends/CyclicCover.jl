@@ -14,6 +14,24 @@
     end
 end
 
+@testset "Empty cyclic cover selection" begin
+    _, (x, z) = polynomial_ring(GF(7), [:x, :z])
+    cover = DeRham.CyclicCover(x^3 + z^3, 3)
+    for algorithm in (:default, :depthfirst, :pchunk, :varbyvar)
+        @test_throws r"S=\[\] leaves too few exponents" DeRham.zeta_coefficients(
+            cover;
+            S = Int[],
+            changef = false,
+            series_precision = 1,
+            algorithm_precision = 3,
+            algorithm,
+        )
+    end
+    exponents = [2, 0]
+    @test_throws ArgumentError DeRham.rev_chooseV(exponents, 3, Int[])
+    @test exponents == [2, 0]
+end
+
 @testset "Cyclic cover input and character permutation" begin
     _, (x, z) = polynomial_ring(GF(11), [:x, :z])
     cover = DeRham.CyclicCover(x^3 + z^3, 3)

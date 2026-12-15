@@ -29,6 +29,9 @@ projective space. The `:pchunk` algorithm supports both CPU integer
 representations. It uses big integers when the working residue-ring modulus
 is at least `2^64` or when `always_use_bigints=true`. All three algorithms
 require CPU execution and use the built-in reduction context.
+For covers of degree greater than two, select at least one variable in `S`.
+The final controlled reduction step requires a direction of degree `d`,
+while an empty selection leaves only `d-1` available exponents.
 
 `relative_precision` accepts an integer for all pole orders or a vector with
 one entry for each pole order from $1$ through $n+1$ in ascending order,
