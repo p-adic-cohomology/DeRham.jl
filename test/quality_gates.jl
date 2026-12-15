@@ -27,6 +27,7 @@ end
         :k3_picard_realization_degree,
         :artin_mazur_height,
         :artin_invariant,
+        :domino_u02_type,
         :jacobian_zeta_coefficients,
         :jacobian_point_counts,
         :jacobian_zeta_function,

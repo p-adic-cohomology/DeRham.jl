@@ -1,25 +1,17 @@
 """
-    _hodge_polygon(basis::Array, n)
+    _hodge_polygon(basis, n)
 
-Calculates the hodge polygon of the cohomology module with
-griffiths-dwork basis basis
-
-basis -- an array of "polynomials with pole" as descirbed in PolynomialWithPole.jl
+Compute the Hodge polygon from a flat basis of numerator and pole-order pairs.
+Each pair contributes one basis vector at its pole order.
 """
-function _hodge_polygon(basis::Vector, n)
-    #WRONG: n = highestpoleorder(basis)
-    hodgenumbers = zeros(Int, n)
-    for i = 0:(n-1)
-        h = length(termsoforder(basis, n-i))
-        hodgenumbers[i+1] = h
-    end
-
-    SlopesPolygon(hodgenumbers)
+function _hodge_polygon(basis::Union{AbstractVector,Tuple}, n::Integer)
+    hodgenumbers = [count(b -> last(b) == m, basis) for m = n:-1:1]
+    return SlopesPolygon(hodgenumbers)
 end
 
-function _hodge_polygon(basis::Vector, P::CohomologyQuotient)
-    hodgenumbers = [length(termsoforder(basis, m)) for m in reverse(pole_orders(P))]
-    SlopesPolygon(hodgenumbers)
+function _hodge_polygon(basis::Union{AbstractVector,Tuple}, P::CohomologyQuotient)
+    hodgenumbers = [count(b -> last(b) == m, basis) for m in reverse(pole_orders(P))]
+    return SlopesPolygon(hodgenumbers)
 end
 
 """
@@ -59,8 +51,12 @@ Hodge polygon of the primitive middle cohomology of the smooth hypersurface
 defined by the homogeneous polynomial ``f``.
 
 - `f`: homogeneous polynomial defining the hypersurface.
-- `basis`: optional precomputed cohomology basis. If omitted, a basis is
-  constructed from ``f``.
+- `basis` is an optional precomputed cohomology basis. Supply a flat sequence of
+  `[numerator, pole_order]` pairs as returned by `get_basis_of_cohomology(f)`,
+  or supply iterable groups of numerators indexed by pole order as `basis[m]`.
+  Pole orders run from one to the ambient projective dimension, with empty
+  groups for orders with no basis vectors. Numerators may be polynomials with
+  several terms. If omitted, a basis is constructed from ``f``.
 - `params`: series-precision parameters used when constructing the basis;
   ignored when `basis` is supplied.
 
@@ -77,22 +73,39 @@ true
 """
 function hodge_polygon(f::MPolyRingElem; basis = nothing, params = default_params())
     n = nvars(parent(f)) - 1
-    PR = parent(f)
-    R = coefficient_ring(parent(f))
 
-    if basis == nothing
+    if basis === nothing
         d = total_degree(f)
-        S = collect(0:n) #collect(0:d-1)
+        S = collect(0:n)
         cache = controlled_reduction_cache(n, d, S, params)
-        basis = compute_monomial_bases(f, params, cache) # basis of cohomology
+        basis = compute_monomial_bases(f, params, cache)
     end
 
-    Basis = []
-    for i = 1:n
-        for j in basis[i]
-            push!(Basis, [j, i])
+    if basis isa Union{AbstractVector,Tuple}
+        valid_pairs = all(basis) do entry
+            entry isa Union{AbstractVector,Tuple} && length(entry) == 2 || return false
+            pole_order = last(entry)
+            return pole_order isa Integer &&
+                   1 <= pole_order <= n &&
+                   first(entry) isa MPolyRingElem
+        end
+        valid_pairs && return _hodge_polygon(basis, n)
+    end
+
+    invalid_basis() = ArgumentError(
+        "basis must contain polynomial numerators paired with pole orders in 1:$n, " *
+        "or $n groups of polynomial numerators",
+    )
+    applicable(getindex, basis, 1) || throw(invalid_basis())
+    hodgenumbers = zeros(Int, n)
+    for pole_order = 1:n
+        group = basis[pole_order]
+        group isa MPolyRingElem && throw(invalid_basis())
+        applicable(iterate, group) || throw(invalid_basis())
+        for numerator in group
+            numerator isa MPolyRingElem || throw(invalid_basis())
+            hodgenumbers[n+1-pole_order] += 1
         end
     end
-
-    _hodge_polygon(Basis, n)
+    return SlopesPolygon(hodgenumbers)
 end

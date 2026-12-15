@@ -1,0 +1,15 @@
+[[test]]
+name = "domino_u02_fermat_quintic_p3"
+type = "domino_u02_type"
+tags = ["domino_u02"]
+runtime = 181.508
+example = "domino_u02_fermat_quintic_p3"
+parameters = {}
+
+[[test]]
+name = "domino_u02_fermat_quintic_shear_p3"
+type = "domino_u02_type"
+tags = ["domino_u02"]
+runtime = 120.413
+example = "domino_u02_fermat_quintic_p3"
+parameters = { pole_one_shear = true }

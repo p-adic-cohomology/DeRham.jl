@@ -2,16 +2,18 @@
 """
     computeD(N, m)
 
-Returns a list of length N where D_{j,m} = sum_{i=j}^{N-1} (-1)^{i+j}binom{-m}{i}binom{i}{j}
-
-INPUTS:
-* "N" -- integer
-* "m" -- integer
+Return the exact Frobenius series coefficients of length `N` for integer
+pole exponent `m`. In the defining sum, split
+`binomial(-m, i) * binomial(i, j)` into
+`binomial(-m, j) * binomial(-m-j, i-j)`. The alternating binomial
+sum gives `binomial(-m, j) * binomial(m+N-1, N-1-j)`.
 """
 function computeD(N, m)
-    D = zeros(Int, N)
+    D = Vector{BigInt}(undef, N)
+    negative_pole = -BigInt(m)
+    upper = N - 1 - negative_pole
     for j = 0:(N-1)
-        D[j+1] = sum((-1)^(i+j)*binomial(-m, i)*binomial(i, j) for i = j:(N-1))
+        D[j+1] = binomial(negative_pole, j) * binomial(upper, N - 1 - j)
     end
     return D
 end
@@ -96,6 +98,7 @@ function applyFrobeniusToMon(
     for j = 0:(N-1)
         e = j + m
         factorial_e = R(ZZ(Factorial//factorial(ZZ(p * e - 1))))
+        series_coefficient = R(D[j+1])
         ev = gen_exp_vec(n+1, d*j, termorder)
         fj = f^j
         sum = 0
@@ -103,7 +106,7 @@ function applyFrobeniusToMon(
             B = MPolyBuildCtx(PR)
             push_term!(B, R(1), Int64(p) * (beta + alpha + o))
             monomial = div(finish(B), X1)
-            coefficient = R(factorial_e * (D[j+1] * (coeff(fj, alpha)))) # needs to act by Frobenius on coeff() if base field is not FF_p
+            coefficient = factorial_e * series_coefficient * coeff(fj, alpha) # needs to act by Frobenius on coeff() if base field is not FF_p
             sum = sum + coefficient * monomial
             if (9 < verbose) && coefficient != 0
                 Djm = D[j+1]

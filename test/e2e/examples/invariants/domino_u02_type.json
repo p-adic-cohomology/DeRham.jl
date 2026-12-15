@@ -1,0 +1,123 @@
+{
+  "schema_version": "3",
+  "cases": [
+    {
+      "id": "domino_u02_fermat_quintic_p3",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 2,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "projective_hypersurface",
+          "pretty": "x^5 + y^5 + z^5 + w^5 = 0",
+          "vars": [
+            "x",
+            "y",
+            "z",
+            "w"
+          ],
+          "monomials": [
+            [
+              5,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              5,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              5,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              5
+            ]
+          ],
+          "coeffs": [
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "results": [
+        {
+          "p": 3,
+          "Lpoly": {
+            "coeffs_asc": [
+              1,
+              0,
+              0,
+              0,
+              -1053,
+              0,
+              0,
+              0,
+              511758,
+              0,
+              0,
+              0,
+              -151992126,
+              0,
+              0,
+              0,
+              30778405515,
+              0,
+              0,
+              0,
+              -4487491524087,
+              0,
+              0,
+              0,
+              484649084601396,
+              0,
+              0,
+              0,
+              -39256575852713076,
+              0,
+              0,
+              0,
+              2384836983052319367,
+              0,
+              0,
+              0,
+              "-107317664237354371515",
+              0,
+              0,
+              0,
+              "3477092321290281637086",
+              0,
+              0,
+              0,
+              "-76812130370321676164718",
+              0,
+              0,
+              0,
+              "1036963759999342628223693",
+              0,
+              0,
+              0,
+              "-6461081889226673298932241"
+            ]
+          }
+        }
+      ],
+      "notes": "The primitive factor is (1 - 81*T^4)^13. The 52 primitive characters have four-element Frobenius orbits under multiplication by 3 modulo 5. Over GF(81), the disjoint affine patches with first nonzero coordinate normalized to 1 have 10665, 185, 5, and 0 points. The primitive trace of F^4 is 4212 = 52*81, attaining the Weil bound, so each character orbit has F^4 eigenvalue 81. The sum of Hodge lower bounds 3 - sum(a_i)/5 on each orbit is 4, so the bounds give the exact Frobenius valuations. Summing the maximum prefix deficits max(0, max_{1<=k<=r}(k - v_3(F^k))) on the character lines gives successive colengths 0, 4, 8, 8 and type (2, 2, 2, 2).\nderham-invariants: {\"3\": {\"domino_u02_type\": [2, 2, 2, 2]}}"
+    }
+  ]
+}
