@@ -441,3 +441,15 @@ The precision-theorem declarations use post-priming `actual_runtime` from
 records passed, including the five sextic double planes. Their measured
 execution times total 22.822 seconds. The 41 runnable primers took 60.786
 seconds, and two GPU primers were skipped.
+
+The matrix-only runtime refresh uses post-priming `actual_runtime` from
+Julia 1.13.2 on the shared host and source tree
+`d3b115a78c0b39292e1f1a155ba3827274d9c791` (commit `5fb0025`). The exact-name
+selection covered the four records in
+`records/invariants/akr_matrix_agreement.toml`,
+`empty_s_depthfirst_fermat_k3_p3_matrix`, and all 59 records in
+`records/invariants/artin_invariant.toml`. The four affected catalogue
+primers ran in their configured order and took 33.373 seconds. All 64
+post-priming measurements passed in 151.804 seconds of wall time. The existing
+executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
+for Artin invariants.
