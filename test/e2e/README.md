@@ -170,7 +170,10 @@ before reduction.
 `sqrt_linear_recurrence_min_length` to a positive integer to enable the
 square-root method with `"sqrt"`. Omitting the cutoff uses finite differences.
 The common option parser also accepts
-`relative_precision`, `series_precision`, and `algorithm_precision`;
+`relative_precision`, `series_precision`, and `algorithm_precision`.
+Set `precision_theorem` to `"auto"`, `"AKRPrecision"`, `"AKRToricPrecision"`,
+or `"CostaPrecision"`. An explicit theorem uses its own series and working
+precisions. Use `--tag=precision_theorem` for the forced-theorem records.
 `relative_precision` and `series_precision` take an integer or an array of
 integers, while `algorithm_precision` takes an integer. For a double-cover
 zeta record in the automatic domain ($p > 2n+1$ and unit branch degree over
@@ -431,3 +434,41 @@ on the shared host. The boundary cubic and dense quartic declarations use
 post-priming `actual_runtime` from stock `--tag=sperber_voight`. The Fermat
 cubic and threefold are themselves primers, so their declarations use the
 harness's checked execution after their isolated priming set.
+
+The precision-theorem declarations use post-priming `actual_runtime` from
+`--tag=precision_theorem` with Julia 1.13.2 on the shared host and source tree
+`5aee99362036cd46e2e59a8cdfdd8cc3f72ebdfc` (commit `1363a61`). All 15 selected
+records passed, including the five sextic double planes. Their measured
+execution times total 22.822 seconds. The 41 runnable primers took 60.786
+seconds, and two GPU primers were skipped.
+
+The matrix-only runtime refresh uses post-priming `actual_runtime` from
+Julia 1.13.2 on the shared host and source tree
+`d3b115a78c0b39292e1f1a155ba3827274d9c791` (commit `5fb0025`). The exact-name
+selection covered the four records in
+`records/invariants/akr_matrix_agreement.toml`,
+`empty_s_depthfirst_fermat_k3_p3_matrix`, and all 59 records in
+`records/invariants/artin_invariant.toml`. The four affected catalogue
+primers ran in their configured order and took 33.373 seconds. All 64
+post-priming measurements passed in 151.804 seconds of wall time. The existing
+executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
+for Artin invariants.
+
+The follow-up compared `f1a0705` and `0512898` in one Julia 1.13.2 process on
+the shared host. Both versions ran the same fixed priming set. The 41 runnable
+primers took 127.811 seconds on the base and 84.854 seconds on the head. Two GPU
+primers were skipped on each revision.
+
+All 40 exact-name records passed on both revisions, covering 14 a-number
+records, 24 Artin–Mazur height records, and two quartic K3 Newton polygon
+records. Each pair used the same random seed and ran back to back, alternating
+which revision went first. Records in the priming set also had a separate
+checked execution after priming.
+
+The catalogue uses the head's `actual_runtime` for 24 records. Fifteen records
+use the `f1a0705` declarations because the base measurement differed from its
+declaration by more than a factor of two. The `derived_newton_k3f3_full` record
+uses its `f1a0705` declaration to preserve its workflow tier.
+`derived_artin_mazur_height_k3f3_full` and `zenodo_artin_mazur_height_p3_h10`
+run in CI with declarations of 10.276 and 9.869 seconds. Bead `dr-0fw7v` records
+the commands and timing log.

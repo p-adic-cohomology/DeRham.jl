@@ -119,8 +119,8 @@ function get_basis_of_cohomology_twoflavors(f, P::CohomologyQuotient, S, params,
     basis = compute_monomial_bases(f, P, params, cache) # basis of cohomology
 
     if basis == nothing
-        (0 < verbose) &&
-            println("Cannont compute monomial basis, this f appears to be non-smooth")
+        (0 < params.verbose) &&
+            println("Cannot compute monomial basis, this f appears to be non-smooth")
         return false
     end
 

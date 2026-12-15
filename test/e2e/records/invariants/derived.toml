@@ -154,7 +154,7 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_artin_mazur_height_k3f3_p3"
 type = "artin_mazur_height"
 tags = []
-runtime = 3.079
+runtime = 1.643
 example = "dim2_deg_4_k3f3_1"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }
 
@@ -162,6 +162,6 @@ parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, c
 name = "derived_artin_mazur_height_k3f3_full"
 type = "artin_mazur_height"
 tags = []
-runtime = 12.473
+runtime = 10.276
 example = "dim2_deg_4_k3f3_3"
 parameters = { S = [0, 1, 2], algorithm = "depthfirst", fastevaluation = true, changef = false }

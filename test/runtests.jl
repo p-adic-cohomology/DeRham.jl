@@ -23,6 +23,7 @@ in. `presubmit` files run in every workflow; `ci` files run in `ci` and
 """
 const UNIT_TEST_TIERS = [
     "CoreExamples.jl" => :ci,
+    "precision/PrecisionTheorems.jl" => :ci,
     "invariants/HodgePolygon.jl" => :presubmit,
     "invariants/TateTwist.jl" => :ci,
     "invariants/PointCounts.jl" => :ci,

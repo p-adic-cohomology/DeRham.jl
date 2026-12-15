@@ -142,6 +142,7 @@ include("CharPolyFrob.jl")
 
 include("ExamplePolynomials.jl")
 
+include("precision/PrecisionTheorems.jl")
 include("precision/PrecisionInformation.jl")
 include("K3OverF3.jl")
 
@@ -167,6 +168,10 @@ include("./invariants/Jacobian.jl")
 export zeta_coefficients,
     zeta_coefficients_with_precision,
     frobenius_matrix_with_precision,
+    PrecisionTheorem,
+    AKRPrecision,
+    AKRToricPrecision,
+    CostaPrecision,
     zeta_function,
     L_polynomial,
     point_counts,
@@ -186,6 +191,14 @@ export zeta_coefficients,
 
 public fermat_hypersurface,
     random_hypersurface,
+    applies,
+    calculate_precision_information,
+    precision_information,
+    precision_information_auto,
+    precision_information_user_r,
+    precision_information_user_r_m,
+    precision_information_max_auto_r,
+    precision_information_max_auto_r_m,
     sperber_voight_frobenius_matrix,
     DoubleCover,
     get_basis_of_cohomology,

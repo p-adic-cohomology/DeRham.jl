@@ -136,6 +136,28 @@ using Random: seed!
         changef = false,
         controlled_reduction_method = :nondegenerate,
     )
+    @testset "Zero relative precision with automatic model selection" begin
+        theorem = DeRham.AKRToricPrecision()
+        @test_throws r"requires a nondegenerate projective hypersurface" DeRham.frobenius_matrix_with_precision(
+            degenerate,
+            [0, 0];
+            changef = false,
+            precision_theorem = theorem,
+        )
+        computed = fetch(
+            @async begin
+                seed!(292)
+                DeRham.frobenius_matrix_with_precision(
+                    degenerate,
+                    [0, 0];
+                    changef = true,
+                    precision_theorem = theorem,
+                )
+            end
+        )
+        @test size(computed) == (2, 2)
+        @test iszero(computed)
+    end
     @test DeRham.frobenius_matrix_with_precision(f, 1; changef = false) ==
           DeRham.frobenius_matrix_with_precision(
         f,

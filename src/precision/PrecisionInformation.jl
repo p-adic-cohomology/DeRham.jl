@@ -1,17 +1,20 @@
 """
-    calculate_precision_information(fe,basis)
+    calculate_precision_information(fe, basis; precision_theorem = :auto,
+                                    relative_precision = nothing, verbose = 0)
 
-returns all the precision information
-related to f
-
-basis -- the basis of cohomology, in the format of
-         polynomials with pole
+Return the Hodge polygon, relative precision requests, series lengths, and
+working precision for the frontend `fe` or a projective defining polynomial.
+Supply the cohomology basis as polynomials with poles. An explicit
+`relative_precision` sets a lower bound on each automatic request.
+`precision_theorem` accepts `:auto` or a [`PrecisionTheorem`](@ref) instance.
+Positive verbosity reports the selected theorem.
 """
 function calculate_precision_information(
     fe::ZetaFrontend,
     basis,
-    verbose = 0;
+    verbose;
     relative_precision = nothing,
+    precision_theorem = :auto,
 )
     p = Int(characteristic(parent(polynomial(fe))))
     hodge_polygon, r_m = _automatic_relative_precision(fe, basis, p, verbose)
@@ -21,7 +24,8 @@ function calculate_precision_information(
         _validate_series_precision_request(p, a, requested)
         r_m = max.(r_m, requested)
     end
-    N_m, M = _series_and_working_precision(fe, p, hodge_polygon, r_m)
+    N_m, M =
+        _series_and_working_precision(fe, p, hodge_polygon, r_m; precision_theorem, verbose)
     return hodge_polygon, r_m, N_m, M
 end
 
@@ -41,54 +45,26 @@ function _automatic_relative_precision(fe, basis, p, verbose)
     return hodge_polygon, r_m
 end
 
-_supports_sharp_pole_bound(::ZetaFrontend, p) = false
-
-function _supports_sharp_pole_bound(fe::ProjectiveHypersurface, p)
-    f = polynomial(fe)
-    P = cohomology_quotient(fe)
-    return P.n >= 1 &&
-           p >= 2 &&
-           P.d > 1 &&
-           !iszero(rem(P.d, p)) &&
-           is_homogeneous(f) &&
-           Oscar.order(coefficient_ring(parent(f))) == p
-end
-
-function _supports_sharp_pole_bound(fe::DoubleCover, p)
-    P = cohomology_quotient(fe)
-    R = coefficient_ring(parent(polynomial(fe)))
-    return 1 <= P.n < p ÷ 2 &&
-           P.d >= 2 &&
-           !iszero(rem(P.d, p)) &&
-           R isa Oscar.FinField &&
-           Oscar.order(R) == p
-end
-
 function _series_and_working_precision(
     fe::ZetaFrontend,
     p,
     polygon,
     r_m;
     use_default_table = true,
+    precision_theorem = :auto,
+    verbose = 0,
 )
-    (; n, d) = cohomology_quotient(fe)
-    if _supports_sharp_pole_bound(fe, p)
-        table = use_default_table ? series_precision_default(p, n, d) : nothing
-        return _sharp_precision_plan(fe, p, polygon, r_m, table)
-    end
-    N_m = series_precision(p, n, d, r_m; use_default_table)
-    N_m[N_m .== 0] .= 1
-    return N_m, algorithm_precision(p, n, d, r_m, N_m)
+    theorem = _resolve_precision_theorem(fe, p, r_m, precision_theorem; verbose)
+    use_table =
+        use_default_table && (precision_theorem === :auto || theorem isa CostaPrecision)
+    return _precision_plan(theorem, fe, p, polygon, r_m; use_default_table = use_table)
 end
 
-function _series_and_working_precision(fe::DoubleCover, p, polygon, r_m)
-    _supports_sharp_pole_bound(fe, p) ||
-        throw(ArgumentError("automatic precision is unavailable for this double cover"))
-    return _sharp_precision_plan(fe, p, polygon, r_m)
-end
+calculate_precision_information(f, basis, verbose; kwargs...) =
+    calculate_precision_information(ProjectiveHypersurface(f), basis, verbose; kwargs...)
 
-calculate_precision_information(f, basis, verbose = 0) =
-    calculate_precision_information(ProjectiveHypersurface(f), basis, verbose)
+calculate_precision_information(f, basis; verbose = 0, kwargs...) =
+    calculate_precision_information(f, basis, verbose; kwargs...)
 
 """
     _explicit_precision_information(P, polygon, weight, p; ...)
@@ -155,115 +131,116 @@ function _reject_boolean_precision_values(name, value)
 end
 
 """
-    calculate_precision_information(f)
+    calculate_precision_information(f; basis = nothing, precision_theorem = :auto, ...)
 
-returns the precision information for a polynomial f
+Compute the precision information for a frontend or projective defining
+polynomial. The cohomology basis is computed when omitted.
 """
-function calculate_precision_information(f)
-    Basis = get_basis_of_cohomology(f)
-
-    calculate_precision_information(f, Basis)
+function calculate_precision_information(f; basis = nothing, verbose = 0, kwargs...)
+    Basis = basis === nothing ? get_basis_of_cohomology(f) : basis
+    return calculate_precision_information(f, Basis, verbose; kwargs...)
 end
 
-function precision_information_auto(f; basis = nothing, verbose = 0)
-    if basis === nothing
-        return calculate_precision_information(f)
-    end
-    return calculate_precision_information(f, basis, verbose)
-end
+precision_information_auto(f; kwargs...) = calculate_precision_information(f; kwargs...)
 
-function precision_information_auto(f, field; basis = nothing, verbose = 0)
-    if characteristic(field) != characteristic(parent(f))
+function precision_information_auto(f, field; kwargs...)
+    input = polynomial(_precision_frontend(f))
+    if characteristic(field) != characteristic(parent(input))
         error(
-            "Field characteristic $(characteristic(field)) does not match polynomial base field characteristic $(characteristic(parent(f))).",
+            "Field characteristic $(characteristic(field)) does not match polynomial base field characteristic $(characteristic(parent(input))).",
         )
     end
-    return precision_information_auto(f; basis = basis, verbose = verbose)
+    return precision_information_auto(f; kwargs...)
 end
 
-function precision_information_user_r(f, r; basis = nothing, verbose = 0)
-    n = nvars(parent(f)) - 1
-    r_m = fill(Int(r), n)
-    return precision_information_user_r_m(f, r_m; basis = basis, verbose = verbose)
+_precision_frontend(fe::ZetaFrontend) = fe
+_precision_frontend(f) = ProjectiveHypersurface(f)
+
+function precision_information_user_r(f, r; kwargs...)
+    fe = _precision_frontend(f)
+    r_m = fill(Int(r), length(pole_orders(cohomology_quotient(fe))))
+    return precision_information_user_r_m(fe, r_m; kwargs...)
 end
 
-function precision_information_user_r_m(f, r_m; basis = nothing, verbose = 0)
-    fe = ProjectiveHypersurface(f)
-    p = Int(characteristic(parent(f)))
-    Basis = basis === nothing ? get_basis_of_cohomology(f) : basis
+function precision_information_user_r_m(
+    f,
+    r_m;
+    basis = nothing,
+    verbose = 0,
+    precision_theorem = :auto,
+)
+    fe = _precision_frontend(f)
+    p = Int(characteristic(parent(polynomial(fe))))
+    Basis = basis === nothing ? get_basis_of_cohomology(fe) : basis
     polygon = _hodge_polygon(Basis, cohomology_quotient(fe))
-    requested = _projective_relative_request(p, polygon, r_m)
-    N_m, M =
-        _series_and_working_precision(fe, p, polygon, requested; use_default_table = false)
+    requested = _relative_precision_request(p, length(polygon.slopelengths), r_m)
+    N_m, M = _series_and_working_precision(
+        fe,
+        p,
+        polygon,
+        requested;
+        use_default_table = false,
+        precision_theorem,
+        verbose,
+    )
     return polygon, requested, N_m, M
 end
 
-function _projective_relative_request(p, polygon, r_m)
-    requested = [Int(x) for x in r_m]
-    n = length(polygon.slopelengths)
-    length(requested) == n || error("r_m must have length $n for this basis.")
+function _relative_precision_request(p, n, r_m)
+    requested = [_relative_precision_int(x) for x in r_m]
+    length(requested) == n ||
+        throw(ArgumentError("r_m must have length $n for this basis."))
     _validate_series_precision_request(p, n, requested)
     return requested
 end
 
-function precision_information_max_auto_r(f, r; basis = nothing, verbose = 0)
-    n = nvars(parent(f)) - 1
-    r_m = fill(Int(r), n)
-    return precision_information_max_auto_r_m(f, r_m; basis = basis, verbose = verbose)
+function _relative_precision_int(x)
+    try
+        return Int(x)
+    catch exception
+        exception isa Union{InexactError,MethodError,OverflowError} || rethrow()
+        throw(ArgumentError("relative precisions must be integers representable as Int"))
+    end
 end
 
-function precision_information_max_auto_r_m(f, r_m; basis = nothing, verbose = 0)
-    fe = ProjectiveHypersurface(f)
-    p = Int(characteristic(parent(f)))
-    Basis = basis === nothing ? get_basis_of_cohomology(f) : basis
+function precision_information_max_auto_r(f, r; kwargs...)
+    fe = _precision_frontend(f)
+    r_m = fill(Int(r), length(pole_orders(cohomology_quotient(fe))))
+    return precision_information_max_auto_r_m(fe, r_m; kwargs...)
+end
+
+function precision_information_max_auto_r_m(
+    f,
+    r_m;
+    basis = nothing,
+    verbose = 0,
+    precision_theorem = :auto,
+)
+    fe = _precision_frontend(f)
+    p = Int(characteristic(parent(polynomial(fe))))
+    Basis = basis === nothing ? get_basis_of_cohomology(fe) : basis
     hodge_polygon, r_m_auto = _automatic_relative_precision(fe, Basis, p, verbose)
-    r_m_user = _projective_relative_request(p, hodge_polygon, r_m)
+    r_m_user = _relative_precision_request(p, length(hodge_polygon.slopelengths), r_m)
     r_m_max = max.(r_m_auto, r_m_user)
-    N_m, M = _series_and_working_precision(fe, p, hodge_polygon, r_m_max)
+    N_m, M = _series_and_working_precision(
+        fe,
+        p,
+        hodge_polygon,
+        r_m_max;
+        precision_theorem,
+        verbose,
+    )
     return (hodge_polygon, r_m_max, N_m, M)
 end
 
 """
-   precision_information(f,basis)
+    precision_information(f[, basis]; precision_theorem = :auto, ...)
 
-returns all the precision information
-related to f
-
-basis -- the basis of cohomology, in the format of
-         polynomials with pole
+Return the Frobenius precision data for a frontend or projective defining
+polynomial. See [`calculate_precision_information`](@ref).
 """
-precision_information(fe::ZetaFrontend, basis, verbose = 0) =
-    calculate_precision_information(fe, basis, verbose)
-
-precision_information(f, basis, verbose = 0) =
-    precision_information(ProjectiveHypersurface(f), basis, verbose)
-
-"""
-    precision_information(f)
-
-returns the precision information for a polynomial f
-
-"""
-function precision_information(f)
-    n = nvars(parent(f)) - 1
-    PR = parent(f)
-    R = coefficient_ring(parent(f))
-
-    params = default_params()
-
-    d = total_degree(f)
-    S = collect(0:n) #collect(0:d-1)
-    cache = controlled_reduction_cache(n, d, S, params)
-    basis = compute_monomial_bases(f, params, cache) # basis of cohomology
-    Basis = []
-    for i = 1:n
-        for j in basis[i]
-            push!(Basis, [j, i])
-        end
-    end
-
-    precision_information(f, Basis)
-end
+precision_information(f, args...; kwargs...) =
+    calculate_precision_information(f, args...; kwargs...)
 
 """
     print_precision_info(n,d,p)
