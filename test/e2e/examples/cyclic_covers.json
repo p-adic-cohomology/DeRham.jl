@@ -223,6 +223,127 @@
         }
       ],
       "notes": "The plane model of cyclic_cover_binary_quartic uses the same point-count references."
+    },
+    {
+      "id": "cyclic_cover_non_diagonal_binary_cubic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^3 + 2*x^2*z + 3*x*z^2 + z^3",
+          "m": 3,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [3, 0],
+            [2, 1],
+            [1, 2],
+            [0, 3]
+          ],
+          "branch_coeffs": [1, 2, 3, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": {
+            "coeffs_asc": [1, 5, 7]
+          }
+        },
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 11]
+          }
+        }
+      ],
+      "notes": "p=7 gave 13 points over consecutive extension degrees beginning at one. p=11 gave 12 points over consecutive extension degrees beginning at one. A Python program independent of DeRham enumerated the fibers over the affine chart and the fiber at infinity using polynomial arithmetic over each finite field. The branch is squarefree at both primes. Newton identities and the functional equation give the stored factors."
+    },
+    {
+      "id": "cyclic_cover_non_diagonal_binary_quartic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^4 = x^4 + x^3*z + 2*x^2*z^2 + 3*x*z^3 + 2*z^4",
+          "m": 4,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [4, 0],
+            [3, 1],
+            [2, 2],
+            [1, 3],
+            [0, 4]
+          ],
+          "branch_coeffs": [1, 1, 2, 3, 2]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 6, 33, 132, 363, 726, 1331]
+          }
+        },
+        {
+          "p": 13,
+          "Lpoly": {
+            "coeffs_asc": [1, 3, 12, 101, 156, 507, 2197]
+          }
+        }
+      ],
+      "notes": "p=11 gave 18, 152, 1350 points over consecutive extension degrees beginning at one. p=13 gave 17, 185, 2420 points over consecutive extension degrees beginning at one. A Python program independent of DeRham enumerated the fibers over the affine chart and the fiber at infinity using polynomial arithmetic over each finite field. The branch is squarefree at both primes. Newton identities and the functional equation give the stored factors."
+    },
+    {
+      "id": "cyclic_cover_non_diagonal_binary_sextic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^6 + 2*x^5*z + x^4*z^2 + 3*x^3*z^3 + 2*x^2*z^4 + x*z^5 + 3*z^6",
+          "m": 3,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [6, 0],
+            [5, 1],
+            [4, 2],
+            [3, 3],
+            [2, 4],
+            [1, 5],
+            [0, 6]
+          ],
+          "branch_coeffs": [1, 2, 1, 3, 2, 1, 3]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": {
+            "coeffs_asc": [1, 10, 52, 200, 605, 1400, 2548, 3430, 2401]
+          }
+        },
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 15, 0, 187, 0, 1815, 0, 14641]
+          }
+        }
+      ],
+      "notes": "p=7 gave 18, 54, 384, 2214 points over consecutive extension degrees beginning at one. p=11 gave 12, 152, 1332, 14940 points over consecutive extension degrees beginning at one. A Python program independent of DeRham enumerated the fibers over the affine chart and the fiber at infinity using polynomial arithmetic over each finite field. The branch is squarefree at both primes. Newton identities and the functional equation give the stored factors."
     }
   ]
 }
