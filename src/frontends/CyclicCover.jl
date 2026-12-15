@@ -19,6 +19,7 @@ CyclicCover{F,R}(f::F) where {F,R} = CyclicCover(f, R)
 
 """
     DoubleCover(F)
+    DoubleCover(F, P::DoubleCoverQuotient)
 
 The zeta frontend for the double cover of projective space branched along `F`.
 This is the `r = 2` case of [`CyclicCover`](@ref).
@@ -26,6 +27,7 @@ This is the `r = 2` case of [`CyclicCover`](@ref).
 const DoubleCover{F} = CyclicCover{F,2}
 
 (::Type{DoubleCover})(f) = CyclicCover(f, 2)
+(::Type{DoubleCover})(f, P::DoubleCoverQuotient) = CyclicCover(f, P)
 
 polynomial(fe::CyclicCover) = fe.F
 cohomology_quotient(fe::CyclicCover) = fe.P
