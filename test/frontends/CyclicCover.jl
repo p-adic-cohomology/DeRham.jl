@@ -50,6 +50,9 @@ end
     _, (s, t) = polynomial_ring(GF(5), [:s, :t])
     boundary = DeRham.CyclicCover(s^3 + t^3, 3)
     @test_throws r"greater than 5" DeRham.check_input(boundary)
+    @test_throws r"the characteristic must be greater than 5" DeRham.zeta_coefficients(
+        boundary,
+    )
     @test !DeRham.applies(DeRham.CostaPrecision(), boundary, 5, [1, 1])
     @test !DeRham.applies(DeRham.AKRToricPrecision(), boundary, 5, [1, 1])
 

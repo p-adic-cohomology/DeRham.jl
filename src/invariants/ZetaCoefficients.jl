@@ -267,6 +267,7 @@ function _zeta_frobenius(
         series_precision,
         algorithm_precision,
     )
+    fe isa CyclicCover && check_input(fe)
     expected_source_order = nothing
     if handoff_pole_order isa _DenseHandoffRequest
         expected_source_order = handoff_pole_order.source_order
@@ -325,7 +326,7 @@ function _zeta_frobenius(
         end
     end
 
-    check_input(fe)
+    fe isa CyclicCover || check_input(fe)
     reduction_options = (;
         use_gpu,
         use_threads,
