@@ -105,9 +105,9 @@ defining model fails its smoothness check.
 
 Keyword arguments:
 - `S=[-1]`: controls the S-smooth model used by the reduction. The default
-  expands to all ambient projective variable indices `0:n`, limited to the
-  first `d` indices for a cyclic cover of branch degree `d`. On a projective
-  hypersurface, `S=[]` with a
+  selects all ambient projective variable indices `0:n`. For a cyclic cover,
+  including a double cover, with branch degree `d`, it
+  selects `0:min(n, d - 1)`. On a projective hypersurface, `S=[]` with a
   controlled DepthFirst, PChunk, VarByVar, or SupportCone policy uses the
   [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
   nondegenerate models.
@@ -351,6 +351,7 @@ function _zeta_frobenius(
     PR = parent(f)
     R = coefficient_ring(PR)
     p = Int64(characteristic(PR))
+    precision_theorem = _check_precision_theorem_model(fe, p, precision_theorem)
     q = p
     n = P.n
     d = P.d
@@ -390,8 +391,9 @@ function _zeta_frobenius(
             Basis = _cyclic_cover_columns(cyclic_bases)
         else
             cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
-            basis, Basis =
-                get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+            bases = get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+            bases === false && return false
+            basis, Basis = bases
         end
     else
         basis, Basis, cache = _dense_handoff_basis(f, P, basis_params)
@@ -421,6 +423,9 @@ function _zeta_frobenius(
             series_precision = series_precision,
             algorithm_precision = algorithm_precision,
         )
+        if relative_request !== nothing && relative_request.use_automatic_floor
+            r_m = max.(r_m, calculate_relative_precision(hodge_polygon, weight(fe), p))
+        end
     elseif relative_request !== nothing
         precision_information_for_request =
             relative_request.use_automatic_floor ? precision_information_max_auto_r_m :

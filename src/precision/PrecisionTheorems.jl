@@ -61,17 +61,20 @@ characteristic `p`, and the requested relative precisions in pole order.
 applies(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m) =
     _precision_theorem_refusal(theorem, fe, p, r_m) === nothing
 
-_precision_theorem_refusal(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m) =
-    _precision_theorem_refusal(theorem, fe, p)
+function _precision_theorem_refusal(theorem::PrecisionTheorem, fe::ZetaFrontend, p, r_m)
+    refusal = _precision_theorem_refusal(theorem, fe, p)
+    refusal === nothing || return refusal
+    return _precision_theorem_request_refusal(theorem, fe, p, r_m)
+end
 
-function _precision_theorem_refusal(
-    theorem::Union{AKRPrecision,CostaPrecision},
+_precision_theorem_request_refusal(::PrecisionTheorem, fe, p, r_m) = nothing
+
+function _precision_theorem_request_refusal(
+    ::Union{AKRPrecision,CostaPrecision},
     fe::ZetaFrontend,
     p,
     r_m,
 )
-    refusal = _precision_theorem_refusal(theorem, fe, p)
-    refusal === nothing || return refusal
     r_m isa AbstractVector{<:Integer} ||
         return "requires an integer vector of relative precisions"
     a = length(pole_orders(cohomology_quotient(fe)))
@@ -164,22 +167,25 @@ function _precision_theorem_refusal(
     ::AKRToricPrecision,
     fe::Union{ProjectiveHypersurface,CyclicCover},
     p,
-    r_m,
 )
     _is_prime_field_equation(polynomial(fe), p) || return "requires a prime field"
-    a = weight(fe) + 1
-    a >= 1 || return "requires nonnegative weight"
-    r_m isa AbstractVector{<:Integer} && length(r_m) == a ||
-        return "requires one relative precision per pole order"
-    all(>=(0), r_m) || return "requires nonnegative relative precisions"
-    if fe isa CyclicCover && !(p > _cover_basis_prime_bound(fe.P))
+    weight(fe) >= 0 || return "requires nonnegative weight"
+    if fe isa CyclicCover && !(p > _cover_basis_prime_bound(fe.P) && isodd(p))
         fe isa DoubleCover &&
             return "requires odd characteristic p > 2n+1 for a double cover of base dimension n"
         return "requires p > r(n+1)-1 for a cyclic cover of base dimension n"
     end
+    return _toric_precision_model_refusal(fe, p)
+end
+
+function _precision_theorem_request_refusal(::AKRToricPrecision, fe, p, r_m)
+    a = weight(fe) + 1
+    r_m isa AbstractVector{<:Integer} && length(r_m) == a ||
+        return "requires one relative precision per pole order"
+    all(>=(0), r_m) || return "requires nonnegative relative precisions"
     minimum_prime = 2 * big(a) + maximum(r_m)
     p >= minimum_prime || return "requires p ≥ 2(w+1) + maximum(r_m) = $minimum_prime"
-    return _toric_precision_model_refusal(fe, p)
+    return nothing
 end
 
 function _toric_precision_model_refusal(fe::ProjectiveHypersurface, p)
@@ -246,14 +252,32 @@ function _automatic_precision_theorem(fe, p)
     return AKRPrecision()
 end
 
+struct _ModelCheckedPrecisionTheorem{T<:PrecisionTheorem}
+    theorem::T
+end
+
+function _require_precision_theorem(theorem, refusal)
+    refusal === nothing || throw(ArgumentError("$(nameof(typeof(theorem))) $refusal"))
+    return theorem
+end
+
+function _check_precision_theorem_model(fe, p, theorem)
+    theorem === :auto && return theorem
+    _require_precision_theorem(theorem, _precision_theorem_refusal(theorem, fe, p))
+    return _ModelCheckedPrecisionTheorem(theorem)
+end
+
 function _resolve_precision_theorem(fe, p, r_m, choice; verbose = 0)
-    if choice === :auto
-        theorem = _automatic_precision_theorem(fe, p)
+    theorem = if choice === :auto
+        _automatic_precision_theorem(fe, p)
+    elseif choice isa _ModelCheckedPrecisionTheorem
+        _require_precision_theorem(
+            choice.theorem,
+            _precision_theorem_request_refusal(choice.theorem, fe, p, r_m),
+        )
     else
         _validate_precision_theorem_choice(choice)
-        refusal = _precision_theorem_refusal(choice, fe, p, r_m)
-        refusal === nothing || throw(ArgumentError("$(nameof(typeof(choice))) $refusal"))
-        theorem = choice
+        _require_precision_theorem(choice, _precision_theorem_refusal(choice, fe, p, r_m))
     end
     verbose > 0 && println("Using $(nameof(typeof(theorem))) for Frobenius precision")
     return theorem

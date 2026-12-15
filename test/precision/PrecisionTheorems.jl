@@ -117,6 +117,13 @@ end
 @testset "Toric precision theorem" begin
     theorem = AKRToricPrecision()
     cover = DeRham.DoubleCover(DeRham.fermat_hypersurface(2, 4, 7))
+    @test_throws ArgumentError zeta_coefficients_with_precision(
+        cover,
+        [1];
+        precision_theorem = theorem,
+        changef = false,
+    )
+
     cover_polygon = DeRham.SlopesPolygon([1, 1])
     cubic(p) = DeRham.ProjectiveHypersurface(DeRham.fermat_hypersurface(4, 3, p))
     cubic_polygon = DeRham.SlopesPolygon([0, 6, 0])
@@ -267,6 +274,14 @@ end
     @test size(computed) == (1, 1)
     @test iszero(rem(modulus(base_ring(computed)), 7))
     @test iszero(mod(lift(ZZ, computed[1, 1]), 7))
+
+    precision_theorem = AKRToricPrecision()
+    default_matrix = frobenius_matrix_with_precision(cover, [1, 0, 1]; precision_theorem)
+    @test size(default_matrix) == (1, 1)
+    @test iszero(rem(modulus(base_ring(default_matrix)), 7))
+    @test iszero(mod(lift(ZZ, default_matrix[1, 1]), 7))
+    @test zeta_coefficients_with_precision(cover, [1, 0, 1]; precision_theorem) ==
+          ZZ.([7, 1])
 end
 
 @testset "Toric matrix precision requested on an empty cyclic-cover piece" begin
@@ -359,6 +374,12 @@ end
     ) == ZZ.([5, -2, 1])
     @test zeta_coefficients_with_precision(cover, 1; precision_theorem = costa) ==
           ZZ.([5, -2, 1])
+    @test zeta_coefficients_with_precision(
+        cover,
+        0;
+        series_precision = [5, 3],
+        algorithm_precision = 8,
+    ) == ZZ.([5, -2, 1])
     @test size(frobenius_matrix_with_precision(cover, 1; precision_theorem = costa)) ==
           (2, 2)
 
@@ -398,6 +419,30 @@ end
     )
     @test_throws r"AKRPrecision requires a smooth projective hypersurface" zeta_coefficients(
         cover;
+        precision_theorem,
+    )
+end
+
+@testset "Inapplicable precision theorem requests" begin
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    precision_theorem = AKRPrecision()
+    for f in (x^3, x^3 + y^3)
+        @test_throws ArgumentError zeta_coefficients(
+            f;
+            precision_theorem,
+            controlled_reduction_method = :Ssmooth,
+            changef = false,
+        )
+    end
+    f = x^3 + y^3 + z^3
+    @test_throws ArgumentError zeta_coefficients_with_precision(
+        f,
+        [1.5, 1];
+        precision_theorem,
+    )
+    @test_throws ArgumentError frobenius_matrix_with_precision(
+        f,
+        [1.5, 1];
         precision_theorem,
     )
 end

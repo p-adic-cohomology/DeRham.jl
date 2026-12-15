@@ -463,6 +463,25 @@ post-priming measurements passed in 151.804 seconds of wall time. The existing
 executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
 for Artin invariants.
 
+The follow-up compared `f1a0705` and `0512898` in one Julia 1.13.2 process on
+the shared host. Both versions ran the same fixed priming set. The 41 runnable
+primers took 127.811 seconds on the base and 84.854 seconds on the head. Two GPU
+primers were skipped on each revision.
+
+All 40 exact-name records passed on both revisions, covering 14 a-number
+records, 24 Artin–Mazur height records, and two quartic K3 Newton polygon
+records. Each pair used the same random seed and ran back to back, alternating
+which revision went first. Records in the priming set also had a separate
+checked execution after priming.
+
+The catalogue uses the head's `actual_runtime` for 24 records. Fifteen records
+use the `f1a0705` declarations because the base measurement differed from its
+declaration by more than a factor of two. The `derived_newton_k3f3_full` record
+uses its `f1a0705` declaration to preserve its workflow tier.
+`derived_artin_mazur_height_k3f3_full` and `zenodo_artin_mazur_height_p3_h10`
+run in CI with declarations of 10.276 and 9.869 seconds. Bead `dr-0fw7v` records
+the commands and timing log.
+
 All 39 records tagged `cyclic_cover` use the harness's post-priming
 `actual_runtime` on source tree `516b1cc94bd29cf310d002b987af5c4310d3af47`
 (commit `0594c21`) with stock Julia 1.13.2 on the shared development host.
