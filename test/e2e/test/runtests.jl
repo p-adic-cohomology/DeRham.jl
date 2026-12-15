@@ -1077,6 +1077,34 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
                 Dict(key => value),
             )
         end
+
+        path = joinpath(@__DIR__, "..", "examples", "cyclic_covers.json")
+        cases = E2E._read_example_document(path)
+        case = only(filter(case -> case["id"] == "cyclic_cover_ternary_cubic", cases))
+        example = E2E._parse_example_case(case, path, 1)
+        catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
+        config = E2E.CatalogueConfig(0.05, 0.2, Set{String}(), ["cubic"])
+        record(theorem) = E2E.ExecutionRecord(
+            "cubic",
+            "cubic_surface_frobenius",
+            String[],
+            0.1,
+            example.id,
+            13,
+            Dict("precision_theorem" => theorem),
+            "synthetic.toml",
+        )
+        @test_throws r"AKRPrecision requires a smooth projective hypersurface" E2E.validate_catalogue(
+            catalogue,
+            [record("AKRPrecision")],
+            config,
+        )
+        for theorem in ("auto", "CostaPrecision", "AKRToricPrecision")
+            @test haskey(
+                E2E.validate_catalogue(catalogue, [record(theorem)], config),
+                "cubic",
+            )
+        end
     end
 
     @testset "zeta_coefficients executor validation" begin
