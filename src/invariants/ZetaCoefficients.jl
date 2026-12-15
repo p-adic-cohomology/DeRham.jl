@@ -407,7 +407,7 @@ function _zeta_coefficients(
             precision_theorem,
         )
     end
-    if controlled_reduction_method === :nondegenerate
+    if controlled_reduction_method === :nondegenerate && !isempty(Basis)
         M = _nondegenerate_working_precision(fe, p, hodge_polygon, r_m, N_m, M)
     end
 
@@ -491,7 +491,9 @@ function _zeta_coefficients(
 
     if configuration.controlled_reduction_method === :nondegenerate
         f_changed = false
-        maps = NondegenerateReductionMaps(f, M, precisionring, params, cache)
+        maps =
+            isempty(Basis) ? nothing :
+            NondegenerateReductionMaps(f, M, precisionring, params, cache)
         model_setup = (; lifted = nothing, right_inverse = maps)
     elseif (0 < verbose)
         println("Computing reduction setup...")

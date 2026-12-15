@@ -219,6 +219,19 @@ end
     end
 end
 
+@testset "Toric precision with empty primitive cohomology" begin
+    conic = DeRham.fermat_hypersurface(3, 2, 5)
+    fm, coefficients = zeta_coefficients(
+        conic;
+        precision_theorem = AKRToricPrecision(),
+        controlled_reduction_method = :nondegenerate,
+        changef = false,
+        givefrobmat = true,
+    )
+    @test coefficients == zeta_coefficients(conic; changef = false) == ZZ.([1])
+    @test size(fm) == (0, 0)
+end
+
 @testset "Precision theorem entry points" begin
     f = DeRham.fermat_hypersurface(3, 3, 7)
     fe = DeRham.ProjectiveHypersurface(f)
