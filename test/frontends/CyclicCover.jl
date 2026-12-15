@@ -35,7 +35,7 @@ end
 @testset "Default selection for a cubic cover of projective three-space" begin
     branch = DeRham.fermat_hypersurface(4, 3, 13)
     cover = DeRham.CyclicCover(branch, 3)
-    @test size(DeRham.frobenius_matrix_with_precision(cover, 1)) == (10, 10)
+    @test DeRham._resolve_controlled_selection(cover, [-1]) == [0, 1, 2]
 end
 
 @testset "Cyclic cover input and character permutation" begin
