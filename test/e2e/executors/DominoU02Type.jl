@@ -7,6 +7,7 @@ import ..DeRham
 import ..ExampleCase
 import ..ExecutionRecord
 import ..Common
+import Oscar
 
 const INVARIANT_NAME = "domino_u02_type"
 const EXPECTED_SOURCE = :notes
@@ -28,6 +29,17 @@ function expected(example::ExampleCase, record::ExecutionRecord)
         variable_count = 4,
     )
     p = Common.resolve_prime(example, record)
+    p > 2 && DeRham.is_prime(p) || error(
+        "example $(repr(example.id)): domino_u02_type requires an odd prime field, got p=$p",
+    )
+    f = Common.build_input(example, record)
+    d = Oscar.total_degree(f)
+    d >= 2 && Oscar.is_homogeneous(f) || error(
+        "example $(repr(example.id)): domino_u02_type requires a homogeneous polynomial of degree at least two",
+    )
+    iszero(rem(d, p)) && error(
+        "example $(repr(example.id)): domino_u02_type requires degree prime to p=$p, got d=$d",
+    )
     coeffs = Common.stored_lpoly_descending(example, record)
     all(isone, DeRham.newton_polygon(coeffs, p).slopes) ||
         error("example $(repr(example.id)) must have pure slope-one H²")

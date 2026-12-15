@@ -2020,6 +2020,84 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         )
     end
 
+    @testset "domino_u02_type catalogue domain" begin
+        function validate_domino_model(p, monomials, coeffs, lpoly)
+            variety = Dict{String,Any}(
+                "coeff_domain" => Dict("kind" => "integer"),
+                "dim" => 2,
+                "non_middle_factors" => Dict(
+                    "kind" => "projective_lefschetz",
+                    "middle_factor_content" => "primitive",
+                ),
+                "model" => Dict(
+                    "kind" => "projective_hypersurface",
+                    "vars" => ["x", "y", "z", "w"],
+                    "monomials" => monomials,
+                    "coeffs" => coeffs,
+                ),
+            )
+            example = E2E.ExampleCase(
+                "domino_model",
+                "synthetic.json",
+                variety,
+                Any[Dict("p" => p, "Lpoly" => Dict("coeffs_asc" => lpoly))],
+                "derham-invariants: {\"$p\": {\"domino_u02_type\": []}}",
+            )
+            record = E2E.ExecutionRecord(
+                "domino_model",
+                "domino_u02_type",
+                String[],
+                1.0,
+                example.id,
+                nothing,
+                Dict{String,Any}(),
+                "synthetic.toml",
+            )
+            catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
+            config = E2E.CatalogueConfig(0.1, 0.25, Set{String}(), String[])
+            return E2E.validate_catalogue(catalogue, [record], config)[record.name]
+        end
+
+        split_quadric = [[1, 1, 0, 0], [0, 0, 1, 1]]
+        @test validate_domino_model(3, split_quadric, [1, 1], [1, -3]) == Int[]
+        @test_throws r"requires an odd prime field" validate_domino_model(
+            2,
+            split_quadric,
+            [1, 1],
+            [1, -2],
+        )
+        @test_throws r"requires a homogeneous polynomial of degree at least two" validate_domino_model(
+            3,
+            [[1, 0, 0, 0]],
+            [1],
+            [1],
+        )
+        @test_throws r"requires degree prime to p=3" validate_domino_model(
+            3,
+            [[3, 0, 0, 0]],
+            [1],
+            [1, -3],
+        )
+        @test_throws r"requires a homogeneous polynomial of degree at least two" validate_domino_model(
+            3,
+            [[1, 1, 0, 0], [0, 0, 1, 0]],
+            [1, 1],
+            [1, -3],
+        )
+        @test_throws r"requires a homogeneous polynomial of degree at least two" validate_domino_model(
+            3,
+            split_quadric,
+            [3, 3],
+            [1, -3],
+        )
+        @test_throws r"must have pure slope-one" validate_domino_model(
+            3,
+            split_quadric,
+            [1, 1],
+            [1, -1],
+        )
+    end
+
     @testset "loader — example documents" begin
         good_variety = Dict{String,Any}(
             "coeff_domain" => Dict("kind" => "integer"),

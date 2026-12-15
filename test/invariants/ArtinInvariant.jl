@@ -13,6 +13,10 @@
         F_array = [F[row, column] for row in axes(F, 1), column in axes(F, 2)]
         @test DeRham.artin_invariant(F_array) == 1
 
+        basis = DeRham.get_basis_of_cohomology(fermat)
+        @test DeRham.domino_u02_type(fermat; basis = Tuple(basis)) == [1]
+        @test DeRham.domino_u02_type(fermat; basis = view(basis, :)) == [1]
+
         @test_throws AssertionError DeRham.artin_invariant(
             matrix(parent(F[1, 1]), zeros(Int, 20, 21)),
         )
