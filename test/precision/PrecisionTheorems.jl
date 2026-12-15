@@ -244,6 +244,22 @@ end
     end
 end
 
+@testset "Matrix-only precision on a double quadric" begin
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    cover = DeRham.DoubleCover(x^2 + y^2 + z^2)
+    computed = frobenius_matrix_with_precision(
+        cover,
+        [1, 0, 1];
+        precision_theorem = AKRToricPrecision(),
+        S = [2],
+        algorithm = :depthfirst,
+        changef = false,
+    )
+    @test size(computed) == (1, 1)
+    @test iszero(rem(modulus(base_ring(computed)), 7))
+    @test iszero(mod(lift(ZZ, computed[1, 1]), 7))
+end
+
 @testset "Toric precision with empty primitive cohomology" begin
     conic = DeRham.fermat_hypersurface(3, 2, 5)
     fm, coefficients = zeta_coefficients(

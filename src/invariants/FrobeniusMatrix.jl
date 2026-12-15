@@ -159,15 +159,12 @@ function frobenius_matrix_with_precision(
     )
     result = if precision_theorem === :auto && fe isa ProjectiveHypersurface
         precision_info = precision_information_user_r_m(fe, r_m; basis, verbose)
-        zeta_coefficients(fe; precision_info, options...)
+        _zeta_frobenius(fe, nothing; precision_info, options...)
     else
         request = _RequestedRelativePrecision(r_m, basis, false)
-        _zeta_coefficients(fe, request; precision_theorem, options...)
+        _zeta_frobenius(fe, request; precision_theorem, options...)
     end
-    if result == false
-        return false
-    end
-    return result[1]
+    return result === false ? false : result.FM
 end
 
 frobenius_matrix_with_precision(f, r::Union{Integer,AbstractVector}; kwargs...) =

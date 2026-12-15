@@ -212,6 +212,24 @@ end
 function _zeta_coefficients(
     fe::ZetaFrontend,
     relative_request;
+    verbose = 0,
+    givefrobmat = false,
+    kwargs...,
+)
+    result = _zeta_frobenius(fe, relative_request; verbose, givefrobmat, kwargs...)
+    result === false && return false
+    (; FM, cohomology_weight, q, hodge_polygon, r_m) = result
+    coefficients = if iszero(size(FM, 1))
+        ZZRingElem[ZZ(1)]
+    else
+        zeta_coefficients_from_frobenius(FM, cohomology_weight, q, hodge_polygon, r_m, verbose)
+    end
+    return givefrobmat ? (FM, coefficients) : coefficients
+end
+
+function _zeta_frobenius(
+    fe::ZetaFrontend,
+    relative_request;
     S = [-1],
     verbose = 0,
     changef = true,
@@ -558,12 +576,10 @@ function _zeta_coefficients(
         (9 < verbose) && println("New basis of cohomology is $Basis")
     end
 
+    cohomology_weight = weight(fe)
     if isempty(Basis)
-        coefficients = ZZRingElem[ZZ(1)]
-        if givefrobmat
-            return (matrix_space(precisionring, 0, 0)(), coefficients)
-        end
-        return coefficients
+        FM = matrix_space(precisionring, 0, 0)()
+        return (; FM, cohomology_weight, q, hodge_polygon, r_m)
     end
 
     for i = 1:length(Basis)
@@ -599,22 +615,7 @@ function _zeta_coefficients(
 
     FM = compute_frobenius_matrix(fe, p, N_m, Reductions, Basis, basis, M, params, cache)
     (9 < verbose) && println("The Frobenius matrix is $FM")
-
-    if givefrobmat
-        (
-            FM,
-            zeta_coefficients_from_frobenius(
-                FM,
-                weight(fe),
-                q,
-                hodge_polygon,
-                r_m,
-                verbose,
-            ),
-        )
-    else
-        zeta_coefficients_from_frobenius(FM, weight(fe), q, hodge_polygon, r_m, verbose)
-    end
+    return (; FM, cohomology_weight, q, hodge_polygon, r_m)
 end
 
 """
