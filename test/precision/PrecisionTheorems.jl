@@ -406,3 +406,27 @@ end
         precision_theorem,
     )
 end
+
+@testset "Inapplicable precision theorem requests" begin
+    _, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+    precision_theorem = AKRPrecision()
+    for f in (x^3, x^3 + y^3)
+        @test_throws ArgumentError zeta_coefficients(
+            f;
+            precision_theorem,
+            controlled_reduction_method = :Ssmooth,
+            changef = false,
+        )
+    end
+    f = x^3 + y^3 + z^3
+    @test_throws ArgumentError zeta_coefficients_with_precision(
+        f,
+        [1.5, 1];
+        precision_theorem,
+    )
+    @test_throws ArgumentError frobenius_matrix_with_precision(
+        f,
+        [1.5, 1];
+        precision_theorem,
+    )
+end

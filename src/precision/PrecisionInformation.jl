@@ -173,7 +173,7 @@ function precision_information_user_r_m(
     p = Int(characteristic(parent(polynomial(fe))))
     Basis = basis === nothing ? get_basis_of_cohomology(fe) : basis
     polygon = _hodge_polygon(Basis, cohomology_quotient(fe))
-    requested = _relative_precision_request(p, polygon, r_m)
+    requested = _relative_precision_request(p, length(polygon.slopelengths), r_m)
     N_m, M = _series_and_working_precision(
         fe,
         p,
@@ -186,9 +186,10 @@ function precision_information_user_r_m(
     return polygon, requested, N_m, M
 end
 
-function _relative_precision_request(p, polygon, r_m)
+function _relative_precision_request(p, n, r_m)
+    all(x -> x isa Integer && typemin(Int) <= x <= typemax(Int), r_m) ||
+        throw(ArgumentError("relative precisions must be integers representable as Int"))
     requested = [Int(x) for x in r_m]
-    n = length(polygon.slopelengths)
     length(requested) == n ||
         throw(ArgumentError("r_m must have length $n for this basis."))
     _validate_series_precision_request(p, n, requested)
@@ -212,7 +213,7 @@ function precision_information_max_auto_r_m(
     p = Int(characteristic(parent(polynomial(fe))))
     Basis = basis === nothing ? get_basis_of_cohomology(fe) : basis
     hodge_polygon, r_m_auto = _automatic_relative_precision(fe, Basis, p, verbose)
-    r_m_user = _relative_precision_request(p, hodge_polygon, r_m)
+    r_m_user = _relative_precision_request(p, length(hodge_polygon.slopelengths), r_m)
     r_m_max = max.(r_m_auto, r_m_user)
     N_m, M = _series_and_working_precision(
         fe,

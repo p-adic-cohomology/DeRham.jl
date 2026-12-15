@@ -109,8 +109,7 @@ function frobenius_matrix_with_precision(
     f = polynomial(fe)
     p = Int(characteristic(parent(f)))
     P = cohomology_quotient(fe)
-    r_m = [Int(x) for x in r]
-    _validate_series_precision_request(p, length(pole_orders(P)), r_m)
+    r_m = _relative_precision_request(p, length(pole_orders(P)), r)
     if all(iszero, r_m)
         (dense_reduction === nothing && handoff_pole_order === nothing) || throw(
             ArgumentError(

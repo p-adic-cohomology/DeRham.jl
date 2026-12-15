@@ -43,7 +43,7 @@ end
 function _resolve_controlled_selection(fe::ZetaFrontend, S)
     (; n, d) = cohomology_quotient(fe)
     if S == [-1]
-        S = collect(0:(fe isa DoubleCover ? min(n, d - 1) : n))
+        S = collect(0:(fe isa DoubleCover ? min(n, d-1) : n))
     end
     _validate_controlled_selection(n, S)
     length(S) <= d || error("Length of S must be <= $d")
@@ -346,6 +346,7 @@ function _zeta_frobenius(
     PR = parent(f)
     R = coefficient_ring(PR)
     p = Int64(characteristic(PR))
+    precision_theorem = _check_precision_theorem_model(fe, p, precision_theorem)
     q = p
     n = P.n
     d = P.d
@@ -379,8 +380,9 @@ function _zeta_frobenius(
     if handoff_order === nothing
         basis_S = configuration.S
         cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
-        basis, Basis =
-            get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+        bases = get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+        bases === false && return false
+        basis, Basis = bases
     else
         basis, Basis, cache = _dense_handoff_basis(f, P, basis_params)
         if basis === nothing
