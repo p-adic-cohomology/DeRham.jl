@@ -463,9 +463,11 @@ post-priming measurements passed in 151.804 seconds of wall time. The existing
 executors used relative precision 1 for matrix agreement and `[0, 1, 2]`
 for Artin invariants.
 
-The cyclic-cover declarations use harness `actual_runtime` on source tree
-`32a5e6a7379979421468e392391f443cc0be1fcd` in Julia 1.13.2 with the
-shared image on the development host. The fixed priming set completed in
-226.337 seconds before the combined cyclic-cover and double-cover selection.
-The two cyclic-cover primers were measured in a separate checked execution
-after isolated priming. Bead `dr-ikk4c.4` records the timings and commands.
+All 39 records tagged `cyclic_cover` use the harness's post-priming
+`actual_runtime` on source tree `516b1cc94bd29cf310d002b987af5c4310d3af47`
+(commit `0594c21`) with stock Julia 1.13.2 on the shared development host.
+The `--tag=cyclic_cover` run completed the fixed priming set in 197.233
+seconds, with two GPU primers skipped, and then checked 36 records.
+A separate run executed the three cyclic-cover primers in their configured
+order before measuring each once. Bead `dr-vq6kz` records the commands and
+timings.
