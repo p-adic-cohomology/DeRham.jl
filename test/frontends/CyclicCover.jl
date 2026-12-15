@@ -32,6 +32,12 @@ end
     @test exponents == [2, 0]
 end
 
+@testset "Default selection for a cubic cover of projective three-space" begin
+    branch = DeRham.fermat_hypersurface(4, 3, 13)
+    cover = DeRham.CyclicCover(branch, 3)
+    @test size(DeRham.frobenius_matrix_with_precision(cover, 1)) == (10, 10)
+end
+
 @testset "Cyclic cover input and character permutation" begin
     _, (x, z) = polynomial_ring(GF(11), [:x, :z])
     cover = DeRham.CyclicCover(x^3 + z^3, 3)
