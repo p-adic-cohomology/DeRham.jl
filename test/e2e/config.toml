@@ -60,6 +60,7 @@ records = [
     "a_number_p7_d5_a0_random_first",
     "cyclic_cover_cubic_p7_auto",
     "cyclic_cover_cubic_surface_p13_costa",
+    "cyclic_cover_quartic_p13_costa",
 ]
 
 [tags]

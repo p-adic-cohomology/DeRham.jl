@@ -144,7 +144,7 @@ function priming_configuration_key(
     model = get(example.variety, "model", nothing)
     frontend_option =
         model isa AbstractDict && get(model, "kind", nothing) == "cyclic_cover" ?
-        ("frontend" => :CyclicCover,) : ()
+        ("frontend" => :CyclicCover, "cover_degree" => Int(model["m"])) : ()
     return (
         Int(example.variety["dim"]),
         (

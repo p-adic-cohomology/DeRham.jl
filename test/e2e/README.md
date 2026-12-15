@@ -288,7 +288,8 @@ timed run. The key uses the controlled reduction method for the input model
 and execution options. Automatic cases that would search for a nondegenerate
 model have their own key because selection can succeed or fall back to S-smooth.
 The selection `S` contributes through the method and handoff route.
-The `cyclic_cover` model kind also contributes its frontend to the key.
+The `cyclic_cover` model contributes its frontend and cover degree `m` to the
+key.
 For a projective record with `S=[]` and a controlled policy, omitting both
 handoff options uses the level-by-level method and the intermediate route in
 the priming key. The `empty_selection` tag selects the corresponding regressions.

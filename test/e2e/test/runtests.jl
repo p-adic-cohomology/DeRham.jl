@@ -673,6 +673,13 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         actual_config = E2E.load_config(joinpath(e2e_root, "config.toml"))
         actual_catalogue = E2E.load_example_catalogue(e2e_root)
         actual_records = E2E.load_execution_records(e2e_root)
+        cubic_cover = actual_catalogue.examples["cyclic_cover_binary_cubic"]
+        quartic_cover = actual_catalogue.examples["cyclic_cover_binary_quartic"]
+        weighted_sextic = actual_catalogue.examples["cyclic_cover_binary_sextic"]
+        cubic_key = E2E.priming_configuration_key(primed, cubic_cover)
+        @test E2E.priming_configuration_key(primed, quartic_cover) != cubic_key
+        @test E2E.priming_configuration_key(primed, weighted_sextic) == cubic_key
+
         fermat = actual_catalogue.examples["dim_1_deg_3_fermat_1"]
         degenerate = actual_catalogue.examples["dim_1_deg_3_random_2"]
         fixed_model = Dict{String,Any}("algorithm" => "depthfirst", "changef" => false)
