@@ -93,7 +93,7 @@ include("ZetaFunctionParams.jl")
 include("quotients/CohomologyQuotient.jl")
 include("frontends/ZetaFrontend.jl")
 include("frontends/ProjectiveHypersurface.jl")
-include("frontends/DoubleCover.jl")
+include("frontends/CyclicCover.jl")
 include("graded_ring/GradedExpCache.jl")
 include("recurrence/backend/NemoDerivedWrappers.jl")
 include("recurrence/backend/LinearAlgebraWrappers.jl")
@@ -200,6 +200,7 @@ public fermat_hypersurface,
     precision_information_max_auto_r,
     precision_information_max_auto_r_m,
     sperber_voight_frobenius_matrix,
+    CyclicCover,
     DoubleCover,
     get_basis_of_cohomology,
     check_smoothness,

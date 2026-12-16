@@ -43,7 +43,8 @@ end
 function _resolve_controlled_selection(fe::ZetaFrontend, S)
     (; n, d) = cohomology_quotient(fe)
     if S == [-1]
-        S = collect(0:(fe isa DoubleCover ? min(n, d-1) : n))
+        last_index = fe isa CyclicCover ? min(n, d - 1) : n
+        S = collect(0:last_index)
     end
     _validate_controlled_selection(n, S)
     length(S) <= d || error("Length of S must be <= $d")
@@ -58,9 +59,10 @@ function _maximum_frobenius_source_order(fe, Basis, N_m, P)
             throw(ArgumentError("series precision is missing pole order $pole_order"))
         precision = Int(N_m[pole_order])
         precision > 0 || continue
+        source = _frobenius_source(fe, basis_entry)
         maximum_order = max(
             maximum_order,
-            Int(frobenius_term_pole_order(fe, pole_order, precision - 1)),
+            Int(_frobenius_pole_order(source, pole_order, precision - 1)),
         )
     end
     return maximum_order
@@ -93,7 +95,8 @@ end
     zeta_coefficients(fe::ZetaFrontend; ...)
 
 Computes the zeta coefficients for a supported ``ZetaFrontend`` over a finite
-field. Supported frontends are ``ProjectiveHypersurface`` and ``DoubleCover``.
+field. Supported frontends are ``ProjectiveHypersurface`` and ``CyclicCover``.
+The degree-two cyclic-cover frontend is also available as ``DoubleCover``.
 The returned vector contains the coefficients of the middle-cohomology
 L-polynomial in descending powers of ``T``, as `ZZRingElem`s, with constant
 coefficient `1` last. A nonsmooth frontend generally returns `false`. An
@@ -101,9 +104,9 @@ explicit dense handoff with `changef=false` raises `ArgumentError` when the
 defining model fails its smoothness check.
 
 Keyword arguments:
-- `S=[-1]`: controls the S-smooth model used by the reduction; the default
-  sentinel expands to all indices `0:n`, where `n` is the dimension of the
-  ambient projective space. For a double cover with branch degree `d`, it
+- `S=[-1]`: controls the S-smooth model used by the reduction. The default
+  selects all ambient projective variable indices `0:n`. For a cyclic cover,
+  including a double cover, with branch degree `d`, it
   selects `0:min(n, d - 1)`. On a projective hypersurface, `S=[]` with a
   controlled DepthFirst, PChunk, VarByVar, or SupportCone policy uses the
   [empty-selection dense handoff](@ref "Empty-selection dense handoff") for
@@ -119,7 +122,7 @@ Keyword arguments:
 - `algorithm=:default`: selects the controlled-reduction algorithm; `:default`
   chooses automatically. Projective hypersurfaces also accept the experimental
   selectors `:akr`, `:akr_naive`, and `:akr_levelbylevel` (see
-  [AKR pole reduction](@ref)). Double covers default to `:depthfirst` and also
+  [AKR pole reduction](@ref)). Cyclic covers default to `:depthfirst` and also
   support explicit CPU execution with `:varbyvar` and `S=[n]`, or `:pchunk`.
   Projective hypersurfaces also support the experimental CPU-only
   `:supportcone` policy.
@@ -140,10 +143,11 @@ Keyword arguments:
   request raises `ArgumentError` when its model or options are inapplicable.
 - `relative_precision`, `series_precision`, and `algorithm_precision`: precision
   inputs for non-hypersurface frontends. Hypersurface frontends reject these
-  keywords. ``DoubleCover`` selects precision automatically over the prime field
-  when `p > 2n + 1` and `p` does not divide the branch degree. Supply both
-  `series_precision` and `algorithm_precision` to use an explicit, uncertified
-  plan. Outside the automatic domain both values are required.
+  keywords. ``CyclicCover`` selects precision automatically over the prime
+  field when `p > r(n+1)-1` and `p` does not divide the branch degree, for
+  cover degree `r` and base dimension `n`. Supply both `series_precision` and
+  `algorithm_precision` for an explicit, uncertified plan. Double covers
+  over smaller odd primes require the explicit pair.
   `relative_precision` defaults to the Weil-bound formula and acts as a lower
   bound with the automatic plan. It accepts an integer for all pole orders
   or a vector with one entry for each pole order from `1` through `n+1`, in
@@ -231,9 +235,38 @@ function _zeta_coefficients(
     return givefrobmat ? (FM, coefficients) : coefficients
 end
 
-function _zeta_frobenius(
+function _validate_zeta_input(
     fe::ZetaFrontend,
-    relative_request;
+    precision_theorem;
+    precision_info = nothing,
+    series_precision = nothing,
+    algorithm_precision = nothing,
+)
+    _validate_precision_theorem_choice(
+        precision_theorem;
+        precision_info,
+        series_precision,
+        algorithm_precision,
+    )
+    if fe isa DoubleCover
+        check_input(fe)
+    elseif fe isa CyclicCover
+        return check_input(fe; throw_on_nonsmooth = precision_theorem !== :auto)
+    end
+    return nothing
+end
+
+"""
+    _validate_zeta_request(fe, relative_request = nothing; kwargs...)
+
+Check the input and options shared by the zeta and Frobenius pipelines. For a
+cyclic cover, resolve the precision theorem and reduction setup on the given
+model. Projective execution resolves its model before checking the
+model-dependent setup.
+"""
+function _validate_zeta_request(
+    fe::ZetaFrontend,
+    relative_request = nothing;
     S = [-1],
     verbose = 0,
     changef = true,
@@ -257,12 +290,13 @@ function _zeta_frobenius(
     algorithm_precision = nothing,
     precision_theorem = :auto,
 )
-    _validate_precision_theorem_choice(
+    _validate_zeta_input(
+        fe,
         precision_theorem;
         precision_info,
         series_precision,
         algorithm_precision,
-    )
+    ) === false && return false
     expected_source_order = nothing
     if handoff_pole_order isa _DenseHandoffRequest
         expected_source_order = handoff_pole_order.source_order
@@ -307,7 +341,7 @@ function _zeta_frobenius(
             algorithm_precision !== nothing ||
             (
                 precision_theorem === :auto && !(
-                    fe isa DoubleCover && _supports_sharp_pole_bound(
+                    fe isa CyclicCover && _supports_sharp_pole_bound(
                         fe,
                         Int(characteristic(parent(polynomial(fe)))),
                     )
@@ -321,7 +355,7 @@ function _zeta_frobenius(
         end
     end
 
-    check_input(fe)
+    fe isa CyclicCover || check_input(fe)
     reduction_options = (;
         use_gpu,
         use_threads,
@@ -331,6 +365,42 @@ function _zeta_frobenius(
         dense_reduction,
         handoff_pole_order,
     )
+    request = (;
+        S,
+        verbose,
+        changef,
+        givefrobmat,
+        algorithm,
+        termorder,
+        vars_reversed,
+        controlled_reduction_method,
+        linear_recurrence_algorithm,
+        sqrt_linear_recurrence_min_length,
+        reduction_options,
+        precision_info,
+        relative_precision,
+        series_precision,
+        algorithm_precision,
+        precision_theorem,
+        use_explicit_precision,
+        expected_source_order,
+    )
+    setup = fe isa CyclicCover ? _zeta_reduction_setup(fe, request) : nothing
+    return (; request..., setup)
+end
+
+function _zeta_reduction_setup(fe, request)
+    (;
+        S,
+        algorithm,
+        controlled_reduction_method,
+        changef,
+        verbose,
+        linear_recurrence_algorithm,
+        reduction_options,
+        precision_theorem,
+    ) = request
+    (; dense_reduction, handoff_pole_order, context) = reduction_options
     fe, controlled_reduction_method = _select_controlled_reduction_method(
         fe,
         controlled_reduction_method,
@@ -341,16 +411,8 @@ function _zeta_frobenius(
         linear_recurrence_algorithm,
         reduction_options,
     )
-    f = polynomial(fe)
-    P = cohomology_quotient(fe)
-    PR = parent(f)
-    R = coefficient_ring(PR)
-    p = Int64(characteristic(PR))
+    p = Int64(characteristic(parent(polynomial(fe))))
     precision_theorem = _check_precision_theorem_model(fe, p, precision_theorem)
-    q = p
-    n = P.n
-    d = P.d
-    basis_params = (; termorder, verbose)
     if handoff_pole_order === nothing
         S =
             controlled_reduction_method === :nondegenerate ? Int[] :
@@ -364,25 +426,88 @@ function _zeta_frobenius(
         )
         handoff_order = configuration.handoff_pole_order
     else
+        configuration = nothing
         _, handoff_order = _resolve_dense_reduction_options(
             fe,
             algorithm,
             dense_reduction,
             handoff_pole_order,
-            P;
+            cohomology_quotient(fe);
             context,
         )
     end
+    return (;
+        fe,
+        p,
+        S,
+        precision_theorem,
+        controlled_reduction_method,
+        configuration,
+        handoff_order,
+    )
+end
+
+function _zeta_frobenius(fe::ZetaFrontend, relative_request; kwargs...)
+    request = _validate_zeta_request(fe, relative_request; kwargs...)
+    request === false && return false
+    (;
+        verbose,
+        changef,
+        givefrobmat,
+        algorithm,
+        termorder,
+        vars_reversed,
+        linear_recurrence_algorithm,
+        sqrt_linear_recurrence_min_length,
+        reduction_options,
+        precision_info,
+        relative_precision,
+        series_precision,
+        algorithm_precision,
+        use_explicit_precision,
+        expected_source_order,
+    ) = request
+    (;
+        use_gpu,
+        use_threads,
+        always_use_bigints,
+        fastevaluation,
+        context,
+        handoff_pole_order,
+    ) = reduction_options
+    setup = request.setup === nothing ? _zeta_reduction_setup(fe, request) : request.setup
+    (;
+        fe,
+        p,
+        S,
+        precision_theorem,
+        controlled_reduction_method,
+        configuration,
+        handoff_order,
+    ) = setup
+    f = polynomial(fe)
+    P = cohomology_quotient(fe)
+    PR = parent(f)
+    q = p
+    (; n, d) = P
+    basis_params = (; termorder, verbose)
 
     (0 < verbose) && println("p = $p")
     (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")
 
+    cyclic_layout = nothing
     if handoff_order === nothing
         basis_S = configuration.S
-        cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
-        bases = get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
-        bases === false && return false
-        basis, Basis = bases
+        if fe isa CyclicCover && !(fe isa DoubleCover)
+            cyclic_layout = _cyclic_cover_layout(fe, basis_S, basis_params)
+            cyclic_bases = _cyclic_cover_bases(f, cyclic_layout, basis_params)
+            Basis = _cyclic_cover_columns(cyclic_bases)
+        else
+            cache = controlled_reduction_cache(n, d, basis_S, basis_params, P)
+            bases = get_basis_of_cohomology_twoflavors(f, P, basis_S, basis_params, cache)
+            bases === false && return false
+            basis, Basis = bases
+        end
     else
         basis, Basis, cache = _dense_handoff_basis(f, P, basis_params)
         if basis === nothing
@@ -515,6 +640,23 @@ function _zeta_frobenius(
 
     precisionring, = residue_ring(ZZ, residue)
     precisionringpoly, pvars = polynomial_ring(precisionring, ["x$i" for i = 0:n])
+
+    if cyclic_layout !== nothing
+        FM = _cyclic_cover_frobenius_matrix(
+            f,
+            cyclic_layout,
+            cyclic_bases,
+            p,
+            M,
+            N_m,
+            changef,
+            params,
+            precisionringpoly,
+            configuration,
+        )
+        FM === false && return false
+        return (; FM, cohomology_weight = weight(fe), q, hodge_polygon, r_m)
+    end
 
     if configuration.controlled_reduction_method === :nondegenerate
         f_changed = false
@@ -709,7 +851,7 @@ end
 
 _frontend_with_polynomial(fe::ZetaFrontend, f) = typeof(fe)(f)
 _frontend_with_polynomial(::ProjectiveHypersurface, f) = ProjectiveHypersurface(f)
-_frontend_with_polynomial(::DoubleCover, f) = DoubleCover(f)
+_frontend_with_polynomial(fe::CyclicCover, f) = CyclicCover(f, _cover_degree(fe.P))
 
 """
 a wrapper to zeta_coefficients
@@ -858,7 +1000,8 @@ sets the working precision calculation. The resulting accuracy is uncertified.
 
 Returns the descending `ZZRingElem` coefficient vector, or `false` when no
 smooth model is found. An explicit dense handoff with `changef=false` raises
-`ArgumentError` when the defining model fails its smoothness check.
+`ArgumentError` when the defining model fails its smoothness check. An unmet
+hypothesis of an explicitly selected precision theorem raises `ArgumentError`.
 
 ### Examples
 

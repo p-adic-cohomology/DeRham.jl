@@ -417,6 +417,13 @@ function reduction_setup(
         )
     end
     P = cohomology_quotient(fe)
+    if fe isa CyclicCover && !(fe isa DoubleCover) && isempty(S)
+        throw(
+            ArgumentError(
+                "S=[] leaves too few exponents for the last controlled reduction step of a cyclic cover. Select at least one variable.",
+            ),
+        )
+    end
     terminal_order = terminal_pole_order(P)
     minimum_order =
         dense_only || nondegenerate ? terminal_order :

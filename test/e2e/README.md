@@ -45,10 +45,10 @@ execution semantics) containing one or more grouped cases in the
 ```
 
 The `zeta_coefficients` executor supports `model.kind` of `plane_curve` (3
-variables), `projective_hypersurface` (>= 2 variables), `hyperelliptic`, or
-`double_cover_P2`, with `coeff_domain.kind == "integer"`. The double-cover
-kinds are converted to homogeneous branch polynomials and are supported only
-by this executor; other invariant executors continue to reject them. DeRham
+variables), `projective_hypersurface` (>= 2 variables), `hyperelliptic`,
+`double_cover_P2`, or `cyclic_cover`, with `coeff_domain.kind == "integer"`.
+Cover models supply homogeneous branch polynomials. The
+`cubic_surface_frobenius` executor also supports cubic covers. DeRham
 returns the **primitive** middle factor. Set `middle_factor_content` to
 `"primitive"` for surfaces. Odd-dimensional varieties may use `"primitive"`
 or `"full"` because those factors coincide. `Lpoly.coeffs_asc` is
@@ -87,7 +87,9 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
   prime result, also set `p = <prime>` to disambiguate.
 - `tags` must be a subset of the `[tags]` allowed list in `config.toml`.
   Use `--tag=sqrt_linear_recurrence` for the square-root DepthFirst and PChunk
-  cases, and `--tag=sextic_k3` for the degree-2 K3 sextic records. A `gpu` tag
+  cases, `--tag=sextic_k3` for the degree-2 K3 sextic records, and
+  `--tag=double_cover` for the double-cover catalogue and `--tag=cyclic_cover`
+  for the cubic and quartic cover regressions. A `gpu` tag
   (or `parameters.use_gpu = true`) marks the record as requiring a functional
   CUDA device.
 - Use the record-specific parameters below. `point_counts` and `k3_picard_rank`
@@ -98,7 +100,8 @@ parameters = { algorithm = "depthfirst", fastevaluation = true }
 
 | `type` | Expected value and input | Record-specific parameters |
 | --- | --- | --- |
-| `zeta_coefficients` | Stored `Lpoly`; plane curves or projective hypersurfaces | None required |
+| `zeta_coefficients` | Stored `Lpoly`; hypersurfaces and supported cover models | None required |
+| `cubic_surface_frobenius` | Stored primitive `Lpoly` Tate-twisted and reduced modulo `p`; cubic surfaces | None required |
 | `akr_frobenius_matrix` | Frobenius matrix stored in `derham-invariants` notes; quartic K3 | `algorithm`, `relative_precision = 1`, `changef = false` |
 | `sperber_voight_frobenius` | Stored primitive `Lpoly` evaluated at `p*T`; integral plane curves or projective hypersurfaces | `algorithm = "sperber_voight"`, integer `algorithm_precision` ≥ 2 |
 | `newton_polygon` | Stored `Lpoly` and the example polynomial | None required |
@@ -148,9 +151,11 @@ The other `Lpoly`-derived record types share the DeRham computation options
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
 `akr_levelbylevel`, or `supportcone`. The two handoff options and `supportcone`
-apply to projective hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
-`akr_levelbylevel`. `handoff_pole_order` must be an integer between the quotient's
-terminal pole order and the maximum generated Frobenius source pole order.
+apply to projective hypersurfaces. For cyclic covers, `algorithm` accepts
+`default`, `depthfirst`, `pchunk`, or `varbyvar`. `dense_reduction` accepts
+`akr`, `akr_naive`, or `akr_levelbylevel`. `handoff_pole_order` must be an integer
+between the quotient's terminal pole order and the maximum generated Frobenius
+source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
 An explicit dense method must agree with the AKR preset.
 A controlled policy with an explicitly chosen dense method requires an
@@ -162,7 +167,8 @@ Frobenius source pole order at the executor's series precision. Catalogue
 validation checks that the handoff lies between the terminal and declared
 source orders. Execution checks the declaration against the generated bound
 before reduction.
-`S` must be an array and `termorder` must be a string.
+`S` must be an array and `termorder` must be a string. Cyclic covers of degree
+greater than two require a nonempty selection.
 `controlled_reduction_method` accepts `"auto"`, `"Ssmooth"`, or
 `"nondegenerate"`. Select explicit nondegenerate records with
 `--tag=nondegenerate`.
@@ -185,6 +191,10 @@ For a projective `zeta_coefficients` record with `akr`, `akr_naive`, or
 the executor computes the relative and series precisions automatically.
 A projective `zeta_coefficients` record with both `dense_reduction` and
 `handoff_pole_order` can specify `relative_precision` by itself.
+The `cubic_surface_frobenius` executor always uses relative precision 1.
+It accepts a precision theorem and computes the series and working precisions.
+Its parameters exclude `relative_precision`, `series_precision`,
+`algorithm_precision`, and `givefrobmat`.
 
 ## Reference an example from the pinned artifact
 
@@ -281,6 +291,8 @@ timed run. The key uses the controlled reduction method for the input model
 and execution options. Automatic cases that would search for a nondegenerate
 model have their own key because selection can succeed or fall back to S-smooth.
 The selection `S` contributes through the method and handoff route.
+The `cyclic_cover` model contributes its frontend and cover degree `m` to the
+key.
 For a projective record with `S=[]` and a controlled policy, omitting both
 handoff options uses the level-by-level method and the intermediate route in
 the priming key. The `empty_selection` tag selects the corresponding regressions.
@@ -472,3 +484,17 @@ uses its `f1a0705` declaration to preserve its workflow tier.
 `derived_artin_mazur_height_k3f3_full` and `zenodo_artin_mazur_height_p3_h10`
 run in CI with declarations of 10.276 and 9.869 seconds. Bead `dr-0fw7v` records
 the commands and timing log.
+
+The 39 cyclic-cover records from commit `0594c21` use the harness's post-priming
+`actual_runtime` on source tree `516b1cc94bd29cf310d002b987af5c4310d3af47`
+(commit `0594c21`) with stock Julia 1.13.2 on the shared development host.
+The `--tag=cyclic_cover` run completed the fixed priming set in 197.233
+seconds, with two GPU primers skipped, and then checked 36 records.
+A separate run executed the three cyclic-cover primers in their configured
+order before measuring each once. Bead `dr-vq6kz` records the commands and
+timings.
+
+The negative-sign cubic surface declares 1.478 seconds from the harness's
+post-priming `--name=cyclic_cover_cubic_surface_p11_negative_sign` run with
+Julia 1.13.2 on the shared host and source tree
+`10996857c92c52475b455c153d3107e8b2b2a3af`.

@@ -8,8 +8,13 @@ import ..ExampleCase
 import ..ExecutionRecord
 import ..Common
 
-const SUPPORTED_MODEL_KINDS =
-    Set(["plane_curve", "projective_hypersurface", "hyperelliptic", "double_cover_P2"])
+const SUPPORTED_MODEL_KINDS = Set([
+    "plane_curve",
+    "projective_hypersurface",
+    "hyperelliptic",
+    "double_cover_P2",
+    "cyclic_cover",
+])
 const INVARIANT_NAME = "zeta_coefficients"
 const EXPECTED_SOURCE = :lpoly
 
@@ -54,7 +59,8 @@ end
 
 function expected(example::ExampleCase, record::ExecutionRecord)
     variety = example.variety
-    kind = variety["model"]["kind"]
+    model = variety["model"]
+    kind = model["kind"]
     kind in SUPPORTED_MODEL_KINDS || error(
         "example $(repr(example.id)): zeta_coefficients does not support model.kind $(repr(kind))",
     )
@@ -72,16 +78,21 @@ function expected(example::ExampleCase, record::ExecutionRecord)
     supported_content || error(
         "example $(repr(example.id)): DeRham.zeta_coefficients returns the primitive middle factor; got middle_factor_content=$(repr(middle_factor_content)) for dim=$(repr(dimension))",
     )
+    kwargs = Common.parse_kwargs(record.parameters)
     if kind in ("plane_curve", "projective_hypersurface")
-        _projective_precision_override(Common.parse_kwargs(record.parameters))
+        precision_override = _projective_precision_override(kwargs)
+        precision_override === nothing || pop!(kwargs, precision_override)
     end
-
-    return Common.stored_lpoly_descending(example, record)
+    coeffs = Common.stored_lpoly_descending(example, record)
+    fe = DeRham._precision_frontend(Common.build_input(example, record))
+    DeRham._validate_zeta_request(fe; kwargs...) === false &&
+        throw(ArgumentError("the branch hypersurface must be smooth"))
+    return coeffs
 end
 
 function execute(F, params::AbstractDict)
     kwargs = Common.parse_kwargs(params)
-    F isa DeRham.DoubleCover && return DeRham.zeta_coefficients(F; kwargs...)
+    F isa DeRham.CyclicCover && return DeRham.zeta_coefficients(F; kwargs...)
 
     precision_override = _projective_precision_override(kwargs)
     if precision_override === nothing

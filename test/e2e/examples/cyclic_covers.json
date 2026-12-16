@@ -1,0 +1,385 @@
+{
+  "schema_version": "3",
+  "cases": [
+    {
+      "id": "cyclic_cover_binary_cubic",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^3 + z^3",
+          "m": 3,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [3, 0],
+            [0, 3]
+          ],
+          "branch_coeffs": [1, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": {
+            "coeffs_asc": [1, 1, 7]
+          }
+        },
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 11]
+          }
+        }
+      ],
+      "notes": "p=7 gave 9 points over consecutive extension degrees beginning at one. p=11 gave 12 points over consecutive extension degrees beginning at one."
+    },
+    {
+      "id": "cyclic_cover_binary_quartic",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^4 = x^4 + z^4",
+          "m": 4,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [4, 0],
+            [0, 4]
+          ],
+          "branch_coeffs": [1, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 33, 0, 363, 0, 1331]
+          }
+        },
+        {
+          "p": 13,
+          "Lpoly": {
+            "coeffs_asc": [1, -6, 3, 60, 39, -1014, 2197]
+          }
+        }
+      ],
+      "notes": "p=11 gave 12, 188, 1332 points over consecutive extension degrees beginning at one. p=13 gave 8, 140, 2216 points over consecutive extension degrees beginning at one."
+    },
+    {
+      "id": "cyclic_cover_binary_sextic",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^6 + z^6",
+          "m": 3,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [6, 0],
+            [0, 6]
+          ],
+          "branch_coeffs": [1, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": {
+            "coeffs_asc": [1, -2, 1, 14, -4, 98, 49, -686, 2401]
+          }
+        },
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 44, 0, 726, 0, 5324, 0, 14641]
+          }
+        }
+      ],
+      "notes": "p=7 gave 6, 48, 384, 2496 points over consecutive extension degrees beginning at one. p=11 gave 12, 210, 1332, 13674 points over consecutive extension degrees beginning at one. The points were counted over the affine chart and the fiber at infinity. Newton identities and the functional equation give the stored factors."
+    },
+    {
+      "id": "cyclic_cover_ternary_cubic",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 2,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^3 + y^3 + z^3",
+          "m": 3,
+          "base_vars": ["x", "y", "z"],
+          "branch_monomials": [
+            [3, 0, 0],
+            [0, 3, 0],
+            [0, 0, 3]
+          ],
+          "branch_coeffs": [1, 1, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 13,
+          "Lpoly": {
+            "coeffs_asc": [1, -78, 2535, -43940, 428415, -2227758, 4826809]
+          }
+        }
+      ],
+      "notes": "This is isomorphic to the Fermat cubic surface dim_2_deg_3_fermat_1. The primitive factor is (1 - 13 T)^6."
+    },
+    {
+      "id": "cyclic_cover_ternary_cubic_negative_sign",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 2,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^3 + y^3 + z^3 + x^2*y + 3*x*y*z",
+          "m": 3,
+          "base_vars": ["x", "y", "z"],
+          "branch_monomials": [
+            [3, 0, 0],
+            [0, 3, 0],
+            [0, 0, 3],
+            [2, 1, 0],
+            [1, 1, 1]
+          ],
+          "branch_coeffs": [1, 1, 1, 1, 3]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 0, 0, 0, 0, -1771561]
+          }
+        }
+      ],
+      "notes": "Independent enumeration gives 133, 14763, and 1772893 points over F_11, F_121, and F_1331. These counts and the functional equation force the five intermediate primitive coefficients to vanish. The Frobenius determinant is -11^6 modulo 11^7."
+    },
+    {
+      "id": "cyclic_cover_projective_cubic",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "plane_curve",
+          "pretty": "u^3 - x^3 - z^3 = 0",
+          "vars": ["u", "x", "z"],
+          "monomials": [
+            [3, 0, 0],
+            [0, 3, 0],
+            [0, 0, 3]
+          ],
+          "coeffs": [1, -1, -1]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 11]
+          }
+        }
+      ],
+      "notes": "The plane model of cyclic_cover_binary_cubic at p=11 uses its point-count reference."
+    },
+    {
+      "id": "cyclic_cover_projective_quartic",
+      "variety": {
+        "coeff_domain": {
+          "kind": "integer"
+        },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "plane_curve",
+          "pretty": "u^4 - x^4 - z^4 = 0",
+          "vars": ["u", "x", "z"],
+          "monomials": [
+            [4, 0, 0],
+            [0, 4, 0],
+            [0, 0, 4]
+          ],
+          "coeffs": [1, -1, -1]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 33, 0, 363, 0, 1331]
+          }
+        },
+        {
+          "p": 13,
+          "Lpoly": {
+            "coeffs_asc": [1, -6, 3, 60, 39, -1014, 2197]
+          }
+        }
+      ],
+      "notes": "The plane model of cyclic_cover_binary_quartic uses the same point-count references."
+    },
+    {
+      "id": "cyclic_cover_non_diagonal_binary_cubic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^3 + 2*x^2*z + 3*x*z^2 + z^3",
+          "m": 3,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [3, 0],
+            [2, 1],
+            [1, 2],
+            [0, 3]
+          ],
+          "branch_coeffs": [1, 2, 3, 1]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": {
+            "coeffs_asc": [1, 5, 7]
+          }
+        },
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 11]
+          }
+        }
+      ],
+      "notes": "p=7 gave 13 points over consecutive extension degrees beginning at one. p=11 gave 12 points over consecutive extension degrees beginning at one. A Python program independent of DeRham enumerated the fibers over the affine chart and the fiber at infinity using polynomial arithmetic over each finite field. The branch is squarefree at both primes. Newton identities and the functional equation give the stored factors."
+    },
+    {
+      "id": "cyclic_cover_non_diagonal_binary_quartic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^4 = x^4 + x^3*z + 2*x^2*z^2 + 3*x*z^3 + 2*z^4",
+          "m": 4,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [4, 0],
+            [3, 1],
+            [2, 2],
+            [1, 3],
+            [0, 4]
+          ],
+          "branch_coeffs": [1, 1, 2, 3, 2]
+        }
+      },
+      "results": [
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 6, 33, 132, 363, 726, 1331]
+          }
+        },
+        {
+          "p": 13,
+          "Lpoly": {
+            "coeffs_asc": [1, 3, 12, 101, 156, 507, 2197]
+          }
+        }
+      ],
+      "notes": "p=11 gave 18, 152, 1350 points over consecutive extension degrees beginning at one. p=13 gave 17, 185, 2420 points over consecutive extension degrees beginning at one. A Python program independent of DeRham enumerated the fibers over the affine chart and the fiber at infinity using polynomial arithmetic over each finite field. The branch is squarefree at both primes. Newton identities and the functional equation give the stored factors."
+    },
+    {
+      "id": "cyclic_cover_non_diagonal_binary_sextic",
+      "variety": {
+        "coeff_domain": { "kind": "integer" },
+        "dim": 1,
+        "non_middle_factors": {
+          "kind": "projective_lefschetz",
+          "middle_factor_content": "primitive"
+        },
+        "model": {
+          "kind": "cyclic_cover",
+          "pretty": "u^3 = x^6 + 2*x^5*z + x^4*z^2 + 3*x^3*z^3 + 2*x^2*z^4 + x*z^5 + 3*z^6",
+          "m": 3,
+          "base_vars": ["x", "z"],
+          "branch_monomials": [
+            [6, 0],
+            [5, 1],
+            [4, 2],
+            [3, 3],
+            [2, 4],
+            [1, 5],
+            [0, 6]
+          ],
+          "branch_coeffs": [1, 2, 1, 3, 2, 1, 3]
+        }
+      },
+      "results": [
+        {
+          "p": 7,
+          "Lpoly": {
+            "coeffs_asc": [1, 10, 52, 200, 605, 1400, 2548, 3430, 2401]
+          }
+        },
+        {
+          "p": 11,
+          "Lpoly": {
+            "coeffs_asc": [1, 0, 15, 0, 187, 0, 1815, 0, 14641]
+          }
+        }
+      ],
+      "notes": "p=7 gave 18, 54, 384, 2214 points over consecutive extension degrees beginning at one. p=11 gave 12, 152, 1332, 14940 points over consecutive extension degrees beginning at one. A Python program independent of DeRham enumerated the fibers over the affine chart and the fiber at infinity using polynomial arithmetic over each finite field. The branch is squarefree at both primes. Newton identities and the functional equation give the stored factors."
+    }
+  ]
+}

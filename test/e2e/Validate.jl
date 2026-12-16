@@ -141,10 +141,15 @@ function priming_configuration_key(
         DeRham._normalize_dense_reduction_method(Symbol(dense_option))
     end
     method = _priming_controlled_method(record, example, nondegenerate_models)
+    model = get(example.variety, "model", nothing)
+    frontend_option =
+        model isa AbstractDict && get(model, "kind", nothing) == "cyclic_cover" ?
+        ("frontend" => :CyclicCover, "cover_degree" => Int(model["m"])) : ()
     return (
         Int(example.variety["dim"]),
         (
             options...,
+            frontend_option...,
             "controlled_reduction_method" => method,
             "dense_reduction" => dense_method,
             "handoff_route" => route,

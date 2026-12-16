@@ -19,8 +19,9 @@ struct AKRPrecision <: PrecisionTheorem end
     AKRToricPrecision()
 
 Use the Costa–Harvey–Kedlaya precision formulas for nondegenerate projective
-hypersurfaces over a prime field and double covers with branch degree prime to
-`p` and `p > 2n+1` for base dimension `n`. Both cases require
+hypersurfaces and cyclic covers over a prime field. Cyclic covers require smooth
+branch degree prime to `p` and `p > r(n+1)-1` for base dimension `n` and
+cover degree `r`. Both cases require
 `p ≥ 2(w+1) + maximum(r_m)`, where `w` is the weight and `r_m` is the vector
 of relative precisions in pole order.
 
@@ -28,7 +29,8 @@ At pole order `m` the column needs `r_m[m] + w - m + 1` absolute digits.
 The final scale contributes `w - v_p(prescale)` digits, so the working
 precision must supply `r_m[m] + v_p(prescale) - (m - 1)`. At the last
 source pole `P`, the prescale has the valuation of `(P-1)!` for a projective
-hypersurface and of `(2(P-1))!/(P-1)!` for a double cover.
+hypersurface. For a cyclic cover it is the valuation of the product of
+`(r*t+j)/r` over `0 <= t < P-1` in the target character `j`.
 
 A zero series length contributes zero to the precision bound. DeRham then
 replaces zero lengths with one for its Frobenius pipeline.
@@ -43,10 +45,10 @@ struct AKRToricPrecision <: PrecisionTheorem end
     CostaPrecision()
 
 Use the certified pole-denominator bound. It applies to smooth homogeneous
-projective hypersurfaces of degree greater than one and to double covers of
+projective hypersurfaces of degree greater than one and to cyclic covers of
 positive base dimension `n` with smooth homogeneous branch hypersurface and
-`p > 2n+1`. The defining degree must be prime to the characteristic and the
-coefficient field must be prime.
+`p > r(n+1)-1` for cover degree `r`. The defining degree must be prime to
+the characteristic and the coefficient field must be prime.
 """
 struct CostaPrecision <: PrecisionTheorem end
 
@@ -138,11 +140,23 @@ function _costa_domain_refusal(fe::DoubleCover, p)
     return nothing
 end
 
+function _costa_domain_refusal(fe::CyclicCover, p)
+    P = cohomology_quotient(fe)
+    P.n >= 1 && p > _cover_basis_prime_bound(P) ||
+        return "requires positive base dimension n and p > r(n+1)-1"
+    r = _cover_degree(P)
+    P.d >= r && iszero(rem(P.d, r)) && !iszero(rem(P.d, p)) ||
+        return "requires branch degree divisible by r and prime to p"
+    _is_prime_field_equation(polynomial(fe), p) ||
+        return "requires a branch equation over the prime field"
+    return nothing
+end
+
 function _precision_theorem_refusal(::CostaPrecision, fe::ZetaFrontend, p)
     refusal = _costa_domain_refusal(fe, p)
     refusal === nothing || return refusal
     f = polynomial(fe)
-    if fe isa DoubleCover && !is_homogeneous(f)
+    if fe isa CyclicCover && !is_homogeneous(f)
         return "requires a homogeneous branch equation"
     end
     check_smoothness(f) || return "requires a smooth defining hypersurface"
@@ -151,13 +165,15 @@ end
 
 function _precision_theorem_refusal(
     ::AKRToricPrecision,
-    fe::Union{ProjectiveHypersurface,DoubleCover},
+    fe::Union{ProjectiveHypersurface,CyclicCover},
     p,
 )
     _is_prime_field_equation(polynomial(fe), p) || return "requires a prime field"
     weight(fe) >= 0 || return "requires nonnegative weight"
-    if fe isa DoubleCover && !(p > 2 * fe.P.n + 1 && isodd(p))
-        return "requires odd characteristic p > 2n+1 for a double cover of base dimension n"
+    if fe isa CyclicCover && !(p > _cover_basis_prime_bound(fe.P) && isodd(p))
+        fe isa DoubleCover &&
+            return "requires odd characteristic p > 2n+1 for a double cover of base dimension n"
+        return "requires p > r(n+1)-1 for a cyclic cover of base dimension n"
     end
     return _toric_precision_model_refusal(fe, p)
 end
@@ -186,6 +202,15 @@ function _toric_precision_model_refusal(fe::DoubleCover, p)
     d = cohomology_quotient(fe).d
     iseven(d) && d >= 2 && !iszero(rem(d, p)) && is_homogeneous(f) ||
         return "requires a homogeneous branch equation of positive even degree prime to p"
+    check_smoothness(f) || return "requires a smooth branch hypersurface"
+    return nothing
+end
+
+function _toric_precision_model_refusal(fe::CyclicCover, p)
+    refusal = _costa_domain_refusal(fe, p)
+    refusal === nothing || return refusal
+    f = polynomial(fe)
+    is_homogeneous(f) || return "requires a homogeneous branch equation"
     check_smoothness(f) || return "requires a smooth branch hypersurface"
     return nothing
 end
@@ -220,8 +245,10 @@ end
 
 function _automatic_precision_theorem(fe, p)
     _supports_sharp_pole_bound(fe, p) && return CostaPrecision()
-    fe isa DoubleCover &&
-        throw(ArgumentError("automatic precision is unavailable for this double cover"))
+    if fe isa CyclicCover
+        description = fe isa DoubleCover ? "double cover" : "cyclic cover"
+        throw(ArgumentError("automatic precision is unavailable for this $description"))
+    end
     return AKRPrecision()
 end
 
@@ -273,9 +300,20 @@ function _precision_plan(
 )
     a = weight(fe) + 1
     N_m = [iszero(r) ? 0 : a + r - m for (m, r) in enumerate(r_m)]
-    M = maximum(eachindex(r_m)) do m
-        iszero(N_m[m]) && return 0
-        return _prescaled_column_working_precision(fe, p, m, r_m[m], N_m[m])
+    use_occupied_columns = fe isa CyclicCover && !(fe isa DoubleCover)
+    M = maximum(eachindex(r_m); init = use_occupied_columns ? 1 : 0) do m
+        if use_occupied_columns
+            iszero(polygon.slopelengths[a-m+1]) && return 0
+        elseif iszero(N_m[m])
+            return 0
+        end
+        series_length = max(1, N_m[m])
+        return maximum(
+            (
+                _prescaled_column_working_precision(source, p, m, r_m[m], series_length) for source in _precision_sources(fe, m)
+            );
+            init = 0,
+        )
     end
     replace!(N_m, 0 => 1)
     return N_m, Int(M)

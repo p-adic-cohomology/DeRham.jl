@@ -1,7 +1,7 @@
 [[test]]
 name = "double_cover_hyperelliptic_g1_p5"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.906
 example = "g1_d3_b"
 p = 5
@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [1, 2], series_pre
 [[test]]
 name = "double_cover_hyperelliptic_g1_p5_automatic"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 1.503
 example = "g1_d3_b"
 p = 5
@@ -19,7 +19,7 @@ parameters = { algorithm = "depthfirst" }
 [[test]]
 name = "double_cover_hyperelliptic_g2_p7"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 1.237
 example = "g2_d5_a"
 p = 7
@@ -28,7 +28,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 2] }
 [[test]]
 name = "double_cover_hyperelliptic_g2_p11"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.703
 example = "g2_d5_b"
 p = 11
@@ -37,7 +37,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [1, 2] }
 [[test]]
 name = "double_cover_hyperelliptic_g3_p3"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 6.544
 example = "g3_d7_a"
 p = 3
@@ -46,7 +46,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3], series_pre
 [[test]]
 name = "double_cover_hyperelliptic_g3_p13"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.666
 example = "g3_d8_a"
 p = 13
@@ -55,7 +55,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3] }
 [[test]]
 name = "double_cover_hyperelliptic_g4_p7"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.442
 example = "g4_d10_a"
 p = 7
@@ -64,7 +64,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [3, 3] }
 [[test]]
 name = "double_cover_hyperelliptic_g4_p13"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.512
 example = "g4_d10_b"
 p = 13
@@ -73,7 +73,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [2, 3] }
 [[test]]
 name = "double_cover_hyperelliptic_g1_p53"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.612
 example = "g1_d3_a"
 p = 53
@@ -82,7 +82,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [1, 1] }
 [[test]]
 name = "double_cover_hyperelliptic_g2_p97"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.551
 example = "g2_d5_a"
 p = 97
@@ -91,7 +91,7 @@ parameters = { algorithm = "depthfirst", relative_precision = [1, 2] }
 [[test]]
 name = "double_cover_hyperelliptic_g5_p5"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.743
 example = "p5_d11_001"
 p = 5

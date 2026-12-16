@@ -673,6 +673,13 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         actual_config = E2E.load_config(joinpath(e2e_root, "config.toml"))
         actual_catalogue = E2E.load_example_catalogue(e2e_root)
         actual_records = E2E.load_execution_records(e2e_root)
+        cubic_cover = actual_catalogue.examples["cyclic_cover_binary_cubic"]
+        quartic_cover = actual_catalogue.examples["cyclic_cover_binary_quartic"]
+        weighted_sextic = actual_catalogue.examples["cyclic_cover_binary_sextic"]
+        cubic_key = E2E.priming_configuration_key(primed, cubic_cover)
+        @test E2E.priming_configuration_key(primed, quartic_cover) != cubic_key
+        @test E2E.priming_configuration_key(primed, weighted_sextic) == cubic_key
+
         fermat = actual_catalogue.examples["dim_1_deg_3_fermat_1"]
         degenerate = actual_catalogue.examples["dim_1_deg_3_random_2"]
         fixed_model = Dict{String,Any}("algorithm" => "depthfirst", "changef" => false)
@@ -1051,6 +1058,130 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         @test !exec.compare(expected, (; rows, column_moduli))
     end
 
+    @testset "Cubic-surface Frobenius executor validation" begin
+        exec = E2E.CubicSurfaceFrobeniusExecutor
+        @test isnothing(
+            exec.validate_parameters(
+                "cubic",
+                Dict("precision_theorem" => "CostaPrecision"),
+            ),
+        )
+        for (key, value) in (
+            "relative_precision" => 1,
+            "series_precision" => 2,
+            "algorithm_precision" => 3,
+            "givefrobmat" => true,
+        )
+            @test_throws r"parameter .* is unsupported" exec.validate_parameters(
+                "cubic",
+                Dict(key => value),
+            )
+        end
+
+        path = joinpath(@__DIR__, "..", "examples", "cyclic_covers.json")
+        cases = E2E._read_example_document(path)
+        case = only(filter(case -> case["id"] == "cyclic_cover_ternary_cubic", cases))
+        example = E2E._parse_example_case(case, path, 1)
+        catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
+        config = E2E.CatalogueConfig(0.05, 0.2, Set{String}(), ["cubic"])
+        record(theorem, parameters = Dict{String,Any}()) = E2E.ExecutionRecord(
+            "cubic",
+            "cubic_surface_frobenius",
+            String[],
+            0.1,
+            example.id,
+            13,
+            merge(Dict("precision_theorem" => theorem), parameters),
+            "synthetic.toml",
+        )
+        @test_throws r"AKRPrecision requires a smooth projective hypersurface" E2E.validate_catalogue(
+            catalogue,
+            [record("AKRPrecision")],
+            config,
+        )
+        @test_throws r"S=\[\] leaves too few exponents" E2E.validate_catalogue(
+            catalogue,
+            [record("CostaPrecision", Dict("S" => []))],
+            config,
+        )
+        @test_throws r"algorithm supportcone is not yet supported" E2E.validate_catalogue(
+            catalogue,
+            [record("auto", Dict("algorithm" => "supportcone"))],
+            config,
+        )
+        for theorem in ("auto", "CostaPrecision", "AKRToricPrecision")
+            @test haskey(
+                E2E.validate_catalogue(catalogue, [record(theorem)], config),
+                "cubic",
+            )
+        end
+    end
+
+    @testset "cyclic-cover zeta catalogue validation" begin
+        path = joinpath(@__DIR__, "..", "examples", "cyclic_covers.json")
+        cases = E2E._read_example_document(path)
+        case = only(filter(case -> case["id"] == "cyclic_cover_binary_cubic", cases))
+        example = E2E._parse_example_case(case, path, 1)
+        catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
+        auto_record = only(
+            record for record in E2E.load_execution_records(dirname(@__DIR__)) if
+            record.name == "cyclic_cover_cubic_p7_auto"
+        )
+        config = E2E.CatalogueConfig(0.05, 0.2, Set(auto_record.tags), [auto_record.name])
+        record(parameters) = E2E.ExecutionRecord(
+            auto_record.name,
+            auto_record.type,
+            auto_record.tags,
+            auto_record.runtime,
+            auto_record.example,
+            auto_record.p,
+            parameters,
+            auto_record.source_path,
+        )
+        @test_throws r"record .*cyclic_cover_cubic_p7_auto.*AKRPrecision requires a smooth projective hypersurface" E2E.validate_catalogue(
+            catalogue,
+            [
+                record(
+                    merge(
+                        auto_record.parameters,
+                        Dict("precision_theorem" => "AKRPrecision"),
+                    ),
+                ),
+            ],
+            config,
+        )
+        varbyvar = Dict("algorithm" => "varbyvar")
+        for parameters in (varbyvar, merge(varbyvar, Dict("S" => [0])))
+            @test_throws r"record .*cyclic_cover_cubic_p7_auto.*S must be \[1\] for varbyvar" E2E.validate_catalogue(
+                catalogue,
+                [record(parameters)],
+                config,
+            )
+        end
+        @test_throws r"S=\[\] leaves too few exponents" E2E.validate_catalogue(
+            catalogue,
+            [record(Dict("S" => []))],
+            config,
+        )
+        for algorithm in ("supportcone", "akr", "akr_naive", "akr_levelbylevel")
+            @test_throws r"algorithm .* is not yet supported" E2E.validate_catalogue(
+                catalogue,
+                [record(Dict("algorithm" => algorithm))],
+                config,
+            )
+        end
+        for algorithm in ("default", "depthfirst", "pchunk", "varbyvar")
+            @test haskey(
+                E2E.validate_catalogue(
+                    catalogue,
+                    [record(Dict("S" => [1], "algorithm" => algorithm))],
+                    config,
+                ),
+                auto_record.name,
+            )
+        end
+    end
+
     @testset "zeta_coefficients executor validation" begin
         exec = E2E.ZetaCoefficientsExecutor
 
@@ -1069,8 +1200,10 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             "model" => Dict(
                 "kind" => kind,
                 "vars" => vars,
-                "monomials" => [[3, 0, 0], [0, 3, 0], [0, 0, 3]],
-                "coeffs" => [1, 1, 1],
+                "monomials" => [
+                    [i == j ? 3 : 0 for j in eachindex(vars)] for i in eachindex(vars)
+                ],
+                "coeffs" => ones(Int, length(vars)),
             ),
         )
         example(variety, results) =
@@ -1144,23 +1277,22 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         )
         @test exec.expected(primitive_curve, record()) == BigInt[7, 1, 1]
 
+        curve_variety = good_variety("hyperelliptic", ["x", "z"])
+        curve_variety["genus"] = 1
+        curve_variety["model"]["f_coeffs_asc"] = [1, 1, 0, 1]
+        curve_variety["model"]["h_coeffs_asc"] = Int[]
         hyperelliptic_curve = example(
-            good_variety(
-                "hyperelliptic",
-                ["x", "z"];
-                dim = 1,
-                middle_factor_content = "full",
-            ),
+            curve_variety,
             [Dict("p" => 7, "Lpoly" => Dict("coeffs_asc" => [1, 1, 7]))],
         )
         @test exec.expected(hyperelliptic_curve, record()) == BigInt[7, 1, 1]
+        surface_variety =
+            good_variety("double_cover_P2"; dim = 2, middle_factor_content = "primitive")
+        surface_variety["model"]["branch_vars"] = ["x", "y", "z"]
+        surface_variety["model"]["branch_monomials"] = [[4, 0, 0], [0, 4, 0], [0, 0, 4]]
+        surface_variety["model"]["branch_coeffs"] = [1, 1, 1]
         double_cover_surface = example(
-            good_variety(
-                "double_cover_P2",
-                ["x", "y", "z"];
-                dim = 2,
-                middle_factor_content = "primitive",
-            ),
+            surface_variety,
             [Dict("p" => 7, "Lpoly" => Dict("coeffs_asc" => [1, 0, 0, 0, 0, 0, 7]))],
         )
         @test length(exec.expected(double_cover_surface, record())) == 7

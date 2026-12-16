@@ -314,6 +314,10 @@ function build_input(example::ExampleCase, record::ExecutionRecord)
         double_cover_models = getproperty(parentmodule(@__MODULE__), :DoubleCoverModels)
         branch_polynomial = double_cover_models.build_input(example, p)
         return DeRham.DoubleCover(branch_polynomial)
+    elseif kind == "cyclic_cover"
+        R, _ = Oscar.polynomial_ring(Oscar.GF(Int(p)), Symbol.(model["base_vars"]))
+        branch = _multivariable_poly(model["branch_monomials"], model["branch_coeffs"], R)
+        return DeRham.CyclicCover(branch, model["m"])
     end
     R, _ = Oscar.polynomial_ring(Oscar.GF(Int(p)), Symbol.(model["vars"]))
     return _multivariable_poly(model["monomials"], model["coeffs"], R)

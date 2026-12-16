@@ -25,14 +25,14 @@ function _generalized_binomial(a::QQFieldElem, i::Integer)
 end
 
 """
-    computeD_half_integral(N, k)
+    computeD(N, k, r)
 
 Return the length-`N` Frobenius series coefficients for the pole exponent `k`.
 The coefficients are exact rationals and use the generalized binomial
-coefficient with exponent `-k/2`.
+coefficient with exponent `-k/r`.
 """
-function computeD_half_integral(N, k::Integer)
-    a = QQ(-BigInt(k), BigInt(2))
+function computeD(N, k::Integer, r::Integer)
+    a = QQ(-BigInt(k), BigInt(r))
     D = Vector{QQFieldElem}(undef, N)
     generalized_binomial_coefficients = [_generalized_binomial(a, i) for i = 0:(N-1)]
     for j = 0:(N-1)
@@ -44,6 +44,8 @@ function computeD_half_integral(N, k::Integer)
     end
     return D
 end
+
+computeD_half_integral(N, k::Integer) = computeD(N, k, 2)
 
 """
     applyFrobeniusToMon(n,d,f,N,p,beta,m,R,PR)
@@ -123,20 +125,21 @@ end
 
 function _frobenius_prescale_factors(fe::ZetaFrontend, m, N)
     N == 0 && return QQFieldElem[]
-    terminal_index = BigInt(frobenius_term_pole_order(fe, m, N - 1))
+    terminal_index = BigInt(_frobenius_pole_order(fe, m, N - 1))
     terminal_prescale = reduction_prescale(fe, terminal_index)
     factors = Vector{QQFieldElem}(undef, N)
     for j = 0:(N-1)
-        pole_order = BigInt(frobenius_term_pole_order(fe, m, j))
+        pole_order = BigInt(_frobenius_pole_order(fe, m, j))
         factors[j+1] = terminal_prescale / reduction_prescale(fe, pole_order)
     end
     return factors
 end
 
-function _frobenius_prescale_factors(fe::DoubleCover, m, N)
+function _frobenius_prescale_factors(fe::CyclicCover, m, N)
     N == 0 && return QQFieldElem[]
-    P = cohomology_quotient(fe)
-    pole_orders = BigInt[frobenius_term_pole_order(fe, m, j) for j = 0:(N-1)]
+    p = Int(characteristic(parent(polynomial(fe))))
+    P = cohomology_quotient(_frobenius_target(fe, p))
+    pole_orders = BigInt[_frobenius_pole_order(fe, m, j) for j = 0:(N-1)]
     factors = Vector{QQFieldElem}(undef, N)
     scale = QQ(1)
     for i = N:-1:1
@@ -172,7 +175,7 @@ function applyFrobeniusToMon(
     if N == 0
         return []
     end
-    terminal_index = frobenius_term_pole_order(fe, m, N - 1)
+    terminal_index = _frobenius_pole_order(fe, m, N - 1)
     (9 < verbose) && println("Scaling by prescale at pole order: $terminal_index")
     rescaling =
         prescale_factors === nothing ? _frobenius_prescale_factors(fe, m, N) :
@@ -184,8 +187,7 @@ function applyFrobeniusToMon(
     D = series === nothing ? frobenius_series(fe, N, m) : series
     result = []
     for j = 0:(N-1)
-        e = j + m
-        pole_order = frobenius_term_pole_order(fe, m, j)
+        pole_order = _frobenius_pole_order(fe, m, j)
         factorial_e = _residue_ring_rational(R, rescaling[j+1])
         series_coefficient = _residue_ring_rational(R, D[j+1])
         ev = gen_exp_vec(n + 1, d * j, termorder)
@@ -264,31 +266,36 @@ function applyFrobeniusToBasis(Basis, fe::ZetaFrontend, N_m, p, params)
     R = coefficient_ring(PR)
     fLift = liftCoefficients(R, PR, f)
     result = []
-    series_cache = Dict{Int,Any}()
-    prescale_cache = Dict{Int,Vector{QQFieldElem}}()
-    if fe isa DoubleCover
+    key_type = fe isa CyclicCover && !(fe isa DoubleCover) ? Tuple{Int,Int} : Int
+    series_cache = Dict{key_type,Any}()
+    prescale_cache = Dict{key_type,Vector{QQFieldElem}}()
+    if fe isa CyclicCover
         for b in Basis
             m = b[2]
             N = N_m[m]
-            if N != 0 && !haskey(series_cache, m)
-                series_cache[m] = frobenius_series(fe, N, m)
+            key = _frobenius_cache_key(fe, b)
+            if N != 0 && !haskey(series_cache, key)
+                series_cache[key] = frobenius_series(_frobenius_source(fe, b), N, m)
             end
         end
     end
     for b in Basis
         m = b[2]
         N = N_m[m]
-        if N != 0 && !haskey(prescale_cache, m)
-            prescale_cache[m] = _frobenius_prescale_factors(fe, m, N)
+        key = _frobenius_cache_key(fe, b)
+        if N != 0 && !haskey(prescale_cache, key)
+            prescale_cache[key] =
+                _frobenius_prescale_factors(_frobenius_source(fe, b), m, N)
         end
     end
     for b in Basis
         m = b[2]
+        key = _frobenius_cache_key(fe, b)
         Fmon = applyFrobeniusToMon(
             n,
             d,
             fLift,
-            fe,
+            _frobenius_source(fe, b),
             N_m[b[2]],
             p,
             exponent_vector(b[1], 1),
@@ -298,8 +305,8 @@ function applyFrobeniusToBasis(Basis, fe::ZetaFrontend, N_m, p, params)
             termorder,
             vars_reversed,
             verbose = verbose,
-            series = get(series_cache, m, nothing),
-            prescale_factors = get(prescale_cache, m, nothing),
+            series = get(series_cache, key, nothing),
+            prescale_factors = get(prescale_cache, key, nothing),
         )
         (9 < verbose) && println("Applying Frobenius to $b gives $Fmon")
         push!(result, Fmon)

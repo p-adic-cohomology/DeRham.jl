@@ -12,27 +12,26 @@ function chooseV(I, d, S)
     v = zeros(Int, length(I))
     n = length(I)
 
-    sum = 0
+    chosen_degree = 0
 
     for i in S
         if I[n-i] > 0
             v[n-i] = v[n-i] + 1
-            sum = sum + 1
-            if sum >= d
+            chosen_degree += 1
+            if chosen_degree >= d
                 break
             end
         end
     end
 
-    while sum < d
-        for i = 0:(n-1)
-            if I[n-i] > v[n-i]
-                v[n-i] = v[n-i] + 1
-                sum = sum + 1
-                break
-            end
-        end
+    for i = n:-1:1
+        chosen_degree >= d && break
+        increment = min(max(I[i] - v[i], 0), d - chosen_degree)
+        v[i] += increment
+        chosen_degree += increment
     end
+    chosen_degree >= d ||
+        throw(ArgumentError("cannot choose a reduction direction of degree $d from $I"))
     return v
 end
 
@@ -81,14 +80,12 @@ INPUTS:
 """
 function rev_chooseV(I, d, S)
     reverse!(I)
-
-    V = chooseV(I, d, S)
-
-    reverse!(I)
-
-    reverse!(V)
-
-    return V
+    V = try
+        chooseV(I, d, S)
+    finally
+        reverse!(I)
+    end
+    return reverse!(V)
 end
 
 """

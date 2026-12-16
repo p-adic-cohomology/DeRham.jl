@@ -58,7 +58,10 @@ records = [
     "bigints__dim_1_deg_3_many_5",
     "pchunk__dim_1_deg_3_random_3",
     "a_number_p7_d5_a0_random_first",
+    "cyclic_cover_cubic_p7_auto",
+    "cyclic_cover_cubic_surface_p13_costa",
+    "cyclic_cover_quartic_p13_costa",
 ]
 
 [tags]
-allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection", "nondegenerate", "sperber_voight", "precision_theorem"]
+allowed = ["gpu", "multithreading", "uint", "bigint", "karatsuba", "sextic_k3", "sqrt_linear_recurrence", "empty_selection", "nondegenerate", "sperber_voight", "precision_theorem", "double_cover", "cyclic_cover"]

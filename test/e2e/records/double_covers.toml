@@ -1,7 +1,7 @@
 [[test]]
 name = "double_cover_hyperelliptic_g1_p3"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 7.007
 example = "g1_d4_a"
 p = 3
@@ -10,7 +10,7 @@ parameters = { algorithm = "depthfirst", series_precision = 2, algorithm_precisi
 [[test]]
 name = "double_cover_hyperelliptic_g1_p3_varbyvar"
 type = "zeta_coefficients"
-tags = []
+tags = ["double_cover"]
 runtime = 0.927
 example = "g1_d4_a"
 p = 3
@@ -19,7 +19,7 @@ parameters = { algorithm = "varbyvar", changef = false, S = [1], series_precisio
 [[test]]
 name = "double_cover_P2_sextic_sparse_p5"
 type = "zeta_coefficients"
-tags = ["sextic_k3"]
+tags = ["double_cover", "sextic_k3"]
 runtime = 1.602
 example = "p5_dc_sextic_sparse_fk_001"
 p = 5

@@ -35,6 +35,7 @@ end
     P = DeRham.cohomology_quotient(curve)
     @test DeRham.polynomial(curve) === quartic
     @test P == DeRham.DoubleCoverQuotient(1, 4)
+    @test DeRham.DoubleCover(quartic, DeRham.DoubleCoverQuotient(1, 4)) === curve
     @test DeRham.weight(curve) == 1
     @test DeRham.check_input(curve) === nothing
     @test typeof(DeRham.frobenius_term_pole_order(curve, 1, 0)) == Int
