@@ -47,11 +47,21 @@ end
     @test DeRham.CyclicCover(quartic, 2) === DeRham.DoubleCover(quartic)
     singular = DeRham.CyclicCover(x^2*z, 3)
     @test_throws r"smooth" DeRham.check_input(singular)
-    @test DeRham.frobenius_matrix_with_precision(singular, 1) === false
-    @test DeRham.frobenius_matrix_with_precision(singular, [0, 0]) === false
-    @test DeRham.zeta_coefficients(singular) === false
-    @test DeRham.zeta_coefficients_with_precision(singular, 1) === false
-    @test DeRham.zeta_coefficients_with_precision(singular, [1, 1]) === false
+    for (compute, args) in (
+        (DeRham.zeta_coefficients, ()),
+        (DeRham.zeta_coefficients_with_precision, (1,)),
+        (DeRham.zeta_coefficients_with_precision, ([1, 1],)),
+        (DeRham.frobenius_matrix_with_precision, (1,)),
+        (DeRham.frobenius_matrix_with_precision, ([1, 1],)),
+        (DeRham.frobenius_matrix_with_precision, ([0, 0],)),
+    )
+        @test compute(singular, args...; precision_theorem = :auto) === false
+        @test_throws ArgumentError compute(
+            singular,
+            args...;
+            precision_theorem = DeRham.CostaPrecision(),
+        )
+    end
 
     _, (s, t) = polynomial_ring(GF(5), [:s, :t])
     boundary = DeRham.CyclicCover(s^3 + t^3, 3)

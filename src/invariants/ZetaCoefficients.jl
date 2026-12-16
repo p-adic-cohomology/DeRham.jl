@@ -270,7 +270,8 @@ function _zeta_frobenius(
     if fe isa DoubleCover
         check_input(fe)
     elseif fe isa CyclicCover
-        check_input(fe; throw_on_nonsmooth = false) === false && return false
+        check_input(fe; throw_on_nonsmooth = precision_theorem !== :auto) === false &&
+            return false
     end
     expected_source_order = nothing
     if handoff_pole_order isa _DenseHandoffRequest
@@ -891,7 +892,8 @@ sets the working precision calculation. The resulting accuracy is uncertified.
 
 Returns the descending `ZZRingElem` coefficient vector, or `false` when no
 smooth model is found. An explicit dense handoff with `changef=false` raises
-`ArgumentError` when the defining model fails its smoothness check.
+`ArgumentError` when the defining model fails its smoothness check. An unmet
+hypothesis of an explicitly selected precision theorem raises `ArgumentError`.
 
 ### Examples
 

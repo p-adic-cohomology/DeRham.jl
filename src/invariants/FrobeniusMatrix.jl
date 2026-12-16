@@ -31,7 +31,8 @@ meet the automatic precision theorem's requirements.
   when `r > 0`.
 
 Returns the Frobenius matrix, or `false` if the input does not meet the
-required smoothness condition.
+required smoothness condition when using automatic precision. An unmet
+hypothesis of an explicitly selected precision theorem raises `ArgumentError`.
 
 ### Examples
 
@@ -106,7 +107,8 @@ function frobenius_matrix_with_precision(
         algorithm_precision = get(kwargs, :algorithm_precision, nothing),
     )
     if fe isa CyclicCover && !(fe isa DoubleCover)
-        check_input(fe; throw_on_nonsmooth = false) === false && return false
+        check_input(fe; throw_on_nonsmooth = precision_theorem !== :auto) === false &&
+            return false
     else
         check_input(fe)
     end
