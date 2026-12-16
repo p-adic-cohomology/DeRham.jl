@@ -235,9 +235,38 @@ function _zeta_coefficients(
     return givefrobmat ? (FM, coefficients) : coefficients
 end
 
-function _zeta_frobenius(
+function _validate_zeta_input(
     fe::ZetaFrontend,
-    relative_request;
+    precision_theorem;
+    precision_info = nothing,
+    series_precision = nothing,
+    algorithm_precision = nothing,
+)
+    _validate_precision_theorem_choice(
+        precision_theorem;
+        precision_info,
+        series_precision,
+        algorithm_precision,
+    )
+    if fe isa DoubleCover
+        check_input(fe)
+    elseif fe isa CyclicCover
+        return check_input(fe; throw_on_nonsmooth = precision_theorem !== :auto)
+    end
+    return nothing
+end
+
+"""
+    _validate_zeta_request(fe, relative_request = nothing; kwargs...)
+
+Check the input and options shared by the zeta and Frobenius pipelines. For a
+cyclic cover, resolve the precision theorem and reduction setup on the given
+model. Projective execution resolves its model before checking the
+model-dependent setup.
+"""
+function _validate_zeta_request(
+    fe::ZetaFrontend,
+    relative_request = nothing;
     S = [-1],
     verbose = 0,
     changef = true,
@@ -261,18 +290,13 @@ function _zeta_frobenius(
     algorithm_precision = nothing,
     precision_theorem = :auto,
 )
-    _validate_precision_theorem_choice(
+    _validate_zeta_input(
+        fe,
         precision_theorem;
         precision_info,
         series_precision,
         algorithm_precision,
-    )
-    if fe isa DoubleCover
-        check_input(fe)
-    elseif fe isa CyclicCover
-        check_input(fe; throw_on_nonsmooth = precision_theorem !== :auto) === false &&
-            return false
-    end
+    ) === false && return false
     expected_source_order = nothing
     if handoff_pole_order isa _DenseHandoffRequest
         expected_source_order = handoff_pole_order.source_order
@@ -341,6 +365,42 @@ function _zeta_frobenius(
         dense_reduction,
         handoff_pole_order,
     )
+    request = (;
+        S,
+        verbose,
+        changef,
+        givefrobmat,
+        algorithm,
+        termorder,
+        vars_reversed,
+        controlled_reduction_method,
+        linear_recurrence_algorithm,
+        sqrt_linear_recurrence_min_length,
+        reduction_options,
+        precision_info,
+        relative_precision,
+        series_precision,
+        algorithm_precision,
+        precision_theorem,
+        use_explicit_precision,
+        expected_source_order,
+    )
+    setup = fe isa CyclicCover ? _zeta_reduction_setup(fe, request) : nothing
+    return (; request..., setup)
+end
+
+function _zeta_reduction_setup(fe, request)
+    (;
+        S,
+        algorithm,
+        controlled_reduction_method,
+        changef,
+        verbose,
+        linear_recurrence_algorithm,
+        reduction_options,
+        precision_theorem,
+    ) = request
+    (; dense_reduction, handoff_pole_order, context) = reduction_options
     fe, controlled_reduction_method = _select_controlled_reduction_method(
         fe,
         controlled_reduction_method,
@@ -351,16 +411,8 @@ function _zeta_frobenius(
         linear_recurrence_algorithm,
         reduction_options,
     )
-    f = polynomial(fe)
-    P = cohomology_quotient(fe)
-    PR = parent(f)
-    R = coefficient_ring(PR)
-    p = Int64(characteristic(PR))
+    p = Int64(characteristic(parent(polynomial(fe))))
     precision_theorem = _check_precision_theorem_model(fe, p, precision_theorem)
-    q = p
-    n = P.n
-    d = P.d
-    basis_params = (; termorder, verbose)
     if handoff_pole_order === nothing
         S =
             controlled_reduction_method === :nondegenerate ? Int[] :
@@ -374,15 +426,71 @@ function _zeta_frobenius(
         )
         handoff_order = configuration.handoff_pole_order
     else
+        configuration = nothing
         _, handoff_order = _resolve_dense_reduction_options(
             fe,
             algorithm,
             dense_reduction,
             handoff_pole_order,
-            P;
+            cohomology_quotient(fe);
             context,
         )
     end
+    return (;
+        fe,
+        p,
+        S,
+        precision_theorem,
+        controlled_reduction_method,
+        configuration,
+        handoff_order,
+    )
+end
+
+function _zeta_frobenius(fe::ZetaFrontend, relative_request; kwargs...)
+    request = _validate_zeta_request(fe, relative_request; kwargs...)
+    request === false && return false
+    (;
+        verbose,
+        changef,
+        givefrobmat,
+        algorithm,
+        termorder,
+        vars_reversed,
+        linear_recurrence_algorithm,
+        sqrt_linear_recurrence_min_length,
+        reduction_options,
+        precision_info,
+        relative_precision,
+        series_precision,
+        algorithm_precision,
+        use_explicit_precision,
+        expected_source_order,
+    ) = request
+    (;
+        use_gpu,
+        use_threads,
+        always_use_bigints,
+        fastevaluation,
+        context,
+        handoff_pole_order,
+    ) = reduction_options
+    setup = request.setup === nothing ? _zeta_reduction_setup(fe, request) : request.setup
+    (;
+        fe,
+        p,
+        S,
+        precision_theorem,
+        controlled_reduction_method,
+        configuration,
+        handoff_order,
+    ) = setup
+    f = polynomial(fe)
+    P = cohomology_quotient(fe)
+    PR = parent(f)
+    q = p
+    (; n, d) = P
+    basis_params = (; termorder, verbose)
 
     (0 < verbose) && println("p = $p")
     (9 < verbose) && println("Working with a degree $d hypersurface in P^$n")

@@ -100,18 +100,14 @@ function frobenius_matrix_with_precision(
     precision_theorem = :auto,
     kwargs...,
 )
-    _validate_precision_theorem_choice(
+    _validate_zeta_input(
+        fe,
         precision_theorem;
         precision_info = get(kwargs, :precision_info, nothing),
         series_precision = get(kwargs, :series_precision, nothing),
         algorithm_precision = get(kwargs, :algorithm_precision, nothing),
-    )
-    if fe isa CyclicCover && !(fe isa DoubleCover)
-        check_input(fe; throw_on_nonsmooth = precision_theorem !== :auto) === false &&
-            return false
-    else
-        check_input(fe)
-    end
+    ) === false && return false
+    fe isa CyclicCover || check_input(fe)
     f = polynomial(fe)
     p = Int(characteristic(parent(f)))
     P = cohomology_quotient(fe)
