@@ -1099,7 +1099,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             [record("AKRPrecision")],
             config,
         )
-        @test_throws r"S=\[\] is unsupported for cyclic cubic surfaces" E2E.validate_catalogue(
+        @test_throws r"S=\[\] is unsupported for cyclic covers" E2E.validate_catalogue(
             catalogue,
             [record("CostaPrecision", Dict("S" => []))],
             config,
@@ -1110,6 +1110,34 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
                 "cubic",
             )
         end
+    end
+
+    @testset "cyclic-cover zeta catalogue validation" begin
+        path = joinpath(@__DIR__, "..", "examples", "cyclic_covers.json")
+        cases = E2E._read_example_document(path)
+        case = only(filter(case -> case["id"] == "cyclic_cover_binary_cubic", cases))
+        example = E2E._parse_example_case(case, path, 1)
+        catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
+        config = E2E.CatalogueConfig(0.05, 0.2, Set{String}(), ["cyclic"])
+        record(parameters) = E2E.ExecutionRecord(
+            "cyclic",
+            "zeta_coefficients",
+            String[],
+            0.1,
+            example.id,
+            7,
+            parameters,
+            "synthetic.toml",
+        )
+        @test_throws r"S=\[\] is unsupported for cyclic covers" E2E.validate_catalogue(
+            catalogue,
+            [record(Dict("S" => []))],
+            config,
+        )
+        @test haskey(
+            E2E.validate_catalogue(catalogue, [record(Dict("S" => [0, 1]))], config),
+            "cyclic",
+        )
     end
 
     @testset "zeta_coefficients executor validation" begin

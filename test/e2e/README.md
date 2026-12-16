@@ -165,7 +165,8 @@ Frobenius source pole order at the executor's series precision. Catalogue
 validation checks that the handoff lies between the terminal and declared
 source orders. Execution checks the declaration against the generated bound
 before reduction.
-`S` must be an array and `termorder` must be a string.
+`S` must be an array and `termorder` must be a string. Cyclic covers of degree
+greater than two require a nonempty selection.
 `controlled_reduction_method` accepts `"auto"`, `"Ssmooth"`, or
 `"nondegenerate"`. Select explicit nondegenerate records with
 `--tag=nondegenerate`.

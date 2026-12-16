@@ -59,7 +59,8 @@ end
 
 function expected(example::ExampleCase, record::ExecutionRecord)
     variety = example.variety
-    kind = variety["model"]["kind"]
+    model = variety["model"]
+    kind = model["kind"]
     kind in SUPPORTED_MODEL_KINDS || error(
         "example $(repr(example.id)): zeta_coefficients does not support model.kind $(repr(kind))",
     )
@@ -79,6 +80,15 @@ function expected(example::ExampleCase, record::ExecutionRecord)
     )
     if kind in ("plane_curve", "projective_hypersurface")
         _projective_precision_override(Common.parse_kwargs(record.parameters))
+    elseif kind == "cyclic_cover" && model["m"] > 2
+        S = get(record.parameters, "S", nothing)
+        if S isa AbstractVector && isempty(S)
+            throw(
+                ArgumentError(
+                    "S=[] is unsupported for cyclic covers of degree greater than 2. Select at least one variable.",
+                ),
+            )
+        end
     end
 
     return Common.stored_lpoly_descending(example, record)
