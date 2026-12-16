@@ -151,9 +151,11 @@ The other `Lpoly`-derived record types share the DeRham computation options
 `linear_recurrence_algorithm`, and `sqrt_linear_recurrence_min_length`.
 `algorithm` accepts `default`, `depthfirst`, `varbyvar`, `pchunk`, `akr`, `akr_naive`,
 `akr_levelbylevel`, or `supportcone`. The two handoff options and `supportcone`
-apply to projective hypersurfaces. `dense_reduction` accepts `akr`, `akr_naive`, or
-`akr_levelbylevel`. `handoff_pole_order` must be an integer between the quotient's
-terminal pole order and the maximum generated Frobenius source pole order.
+apply to projective hypersurfaces. For cyclic covers, `algorithm` accepts
+`default`, `depthfirst`, `pchunk`, or `varbyvar`. `dense_reduction` accepts
+`akr`, `akr_naive`, or `akr_levelbylevel`. `handoff_pole_order` must be an integer
+between the quotient's terminal pole order and the maximum generated Frobenius
+source pole order.
 It requires a dense method, which an AKR preset can select implicitly.
 An explicit dense method must agree with the AKR preset.
 A controlled policy with an explicitly chosen dense method requires an

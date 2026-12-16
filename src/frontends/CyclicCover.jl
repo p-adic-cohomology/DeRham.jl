@@ -69,7 +69,8 @@ function check_input(fe::DoubleCover)
     return nothing
 end
 
-_reduction_allowed_policies(::CyclicCover) = (:depthfirst, :pchunk, :varbyvar)
+_reduction_allowed_policies(fe::CyclicCover) = _reduction_allowed_policies(typeof(fe))
+_reduction_allowed_policies(::Type{<:CyclicCover}) = (:depthfirst, :pchunk, :varbyvar)
 
 reduction_prescale(fe::CyclicCover, m::Integer) = reduction_prescale(fe.P, m)
 

@@ -1104,6 +1104,11 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             [record("CostaPrecision", Dict("S" => []))],
             config,
         )
+        @test_throws r"algorithm supportcone is unsupported for cyclic covers" E2E.validate_catalogue(
+            catalogue,
+            [record("auto", Dict("algorithm" => "supportcone"))],
+            config,
+        )
         for theorem in ("auto", "CostaPrecision", "AKRToricPrecision")
             @test haskey(
                 E2E.validate_catalogue(catalogue, [record(theorem)], config),
@@ -1134,10 +1139,23 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             [record(Dict("S" => []))],
             config,
         )
-        @test haskey(
-            E2E.validate_catalogue(catalogue, [record(Dict("S" => [0, 1]))], config),
-            "cyclic",
-        )
+        for algorithm in ("supportcone", "akr", "akr_naive", "akr_levelbylevel")
+            @test_throws r"algorithm .* is unsupported for cyclic covers" E2E.validate_catalogue(
+                catalogue,
+                [record(Dict("algorithm" => algorithm))],
+                config,
+            )
+        end
+        for algorithm in ("default", "depthfirst", "pchunk", "varbyvar")
+            @test haskey(
+                E2E.validate_catalogue(
+                    catalogue,
+                    [record(Dict("S" => [1], "algorithm" => algorithm))],
+                    config,
+                ),
+                "cyclic",
+            )
+        end
     end
 
     @testset "zeta_coefficients executor validation" begin

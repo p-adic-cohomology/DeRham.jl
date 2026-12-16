@@ -33,8 +33,8 @@ end
 
 _reduction_allowed_policies(::ZetaFrontend) = (:depthfirst,)
 
-_supports_reduction_algorithm(fe::ZetaFrontend, algorithm) =
-    algorithm in (:default, _reduction_allowed_policies(fe)...)
+_supports_reduction_algorithm(frontend, algorithm) =
+    algorithm in (:default, _reduction_allowed_policies(frontend)...)
 
 """
     reduction_ruv_function(fe, S, f, pseudoInverseMat, cache, params)

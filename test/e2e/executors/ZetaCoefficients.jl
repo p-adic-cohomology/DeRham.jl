@@ -80,9 +80,12 @@ function expected(example::ExampleCase, record::ExecutionRecord)
     )
     if kind in ("plane_curve", "projective_hypersurface")
         _projective_precision_override(Common.parse_kwargs(record.parameters))
-    elseif kind == "cyclic_cover" && model["m"] > 2
+    else
+        algorithm = get(record.parameters, "algorithm", "default")
+        DeRham._supports_reduction_algorithm(DeRham.CyclicCover, Symbol(algorithm)) ||
+            throw(ArgumentError("algorithm $algorithm is unsupported for cyclic covers"))
         S = get(record.parameters, "S", nothing)
-        if S isa AbstractVector && isempty(S)
+        if kind == "cyclic_cover" && model["m"] > 2 && S isa AbstractVector && isempty(S)
             throw(
                 ArgumentError(
                     "S=[] is unsupported for cyclic covers of degree greater than 2. Select at least one variable.",
