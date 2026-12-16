@@ -34,11 +34,6 @@ function expected(example::ExampleCase, record::ExecutionRecord)
                 "the cyclic model must be a cubic cover of P^2 branched over a cubic",
             ),
         )
-        get(record.parameters, "precision_theorem", "auto") == "AKRPrecision" && throw(
-            ArgumentError(
-                "precision_theorem AKRPrecision requires a smooth projective hypersurface",
-            ),
-        )
     else
         Common.validate_geometry(
             example,

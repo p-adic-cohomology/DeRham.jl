@@ -78,23 +78,16 @@ function expected(example::ExampleCase, record::ExecutionRecord)
     supported_content || error(
         "example $(repr(example.id)): DeRham.zeta_coefficients returns the primitive middle factor; got middle_factor_content=$(repr(middle_factor_content)) for dim=$(repr(dimension))",
     )
+    kwargs = Common.parse_kwargs(record.parameters)
     if kind in ("plane_curve", "projective_hypersurface")
-        _projective_precision_override(Common.parse_kwargs(record.parameters))
-    else
-        algorithm = get(record.parameters, "algorithm", "default")
-        DeRham._supports_reduction_algorithm(DeRham.CyclicCover, Symbol(algorithm)) ||
-            throw(ArgumentError("algorithm $algorithm is unsupported for cyclic covers"))
-        S = get(record.parameters, "S", nothing)
-        if kind == "cyclic_cover" && model["m"] > 2 && S isa AbstractVector && isempty(S)
-            throw(
-                ArgumentError(
-                    "S=[] is unsupported for cyclic covers of degree greater than 2. Select at least one variable.",
-                ),
-            )
-        end
+        precision_override = _projective_precision_override(kwargs)
+        precision_override === nothing || pop!(kwargs, precision_override)
     end
-
-    return Common.stored_lpoly_descending(example, record)
+    coeffs = Common.stored_lpoly_descending(example, record)
+    fe = DeRham._precision_frontend(Common.build_input(example, record))
+    DeRham._validate_zeta_request(fe; kwargs...) === false &&
+        throw(ArgumentError("the branch hypersurface must be smooth"))
+    return coeffs
 end
 
 function execute(F, params::AbstractDict)

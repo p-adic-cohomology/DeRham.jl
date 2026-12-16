@@ -1099,12 +1099,12 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             [record("AKRPrecision")],
             config,
         )
-        @test_throws r"S=\[\] is unsupported for cyclic covers" E2E.validate_catalogue(
+        @test_throws r"S=\[\] leaves too few exponents" E2E.validate_catalogue(
             catalogue,
             [record("CostaPrecision", Dict("S" => []))],
             config,
         )
-        @test_throws r"algorithm supportcone is unsupported for cyclic covers" E2E.validate_catalogue(
+        @test_throws r"algorithm supportcone is not yet supported" E2E.validate_catalogue(
             catalogue,
             [record("auto", Dict("algorithm" => "supportcone"))],
             config,
@@ -1123,24 +1123,48 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         case = only(filter(case -> case["id"] == "cyclic_cover_binary_cubic", cases))
         example = E2E._parse_example_case(case, path, 1)
         catalogue = E2E.ExampleCatalogue(Dict(example.id => example))
-        config = E2E.CatalogueConfig(0.05, 0.2, Set{String}(), ["cyclic"])
-        record(parameters) = E2E.ExecutionRecord(
-            "cyclic",
-            "zeta_coefficients",
-            String[],
-            0.1,
-            example.id,
-            7,
-            parameters,
-            "synthetic.toml",
+        auto_record = only(
+            record for record in E2E.load_execution_records(dirname(@__DIR__)) if
+            record.name == "cyclic_cover_cubic_p7_auto"
         )
-        @test_throws r"S=\[\] is unsupported for cyclic covers" E2E.validate_catalogue(
+        config = E2E.CatalogueConfig(0.05, 0.2, Set(auto_record.tags), [auto_record.name])
+        record(parameters) = E2E.ExecutionRecord(
+            auto_record.name,
+            auto_record.type,
+            auto_record.tags,
+            auto_record.runtime,
+            auto_record.example,
+            auto_record.p,
+            parameters,
+            auto_record.source_path,
+        )
+        @test_throws r"record .*cyclic_cover_cubic_p7_auto.*AKRPrecision requires a smooth projective hypersurface" E2E.validate_catalogue(
+            catalogue,
+            [
+                record(
+                    merge(
+                        auto_record.parameters,
+                        Dict("precision_theorem" => "AKRPrecision"),
+                    ),
+                ),
+            ],
+            config,
+        )
+        varbyvar = Dict("algorithm" => "varbyvar")
+        for parameters in (varbyvar, merge(varbyvar, Dict("S" => [0])))
+            @test_throws r"record .*cyclic_cover_cubic_p7_auto.*S must be \[1\] for varbyvar" E2E.validate_catalogue(
+                catalogue,
+                [record(parameters)],
+                config,
+            )
+        end
+        @test_throws r"S=\[\] leaves too few exponents" E2E.validate_catalogue(
             catalogue,
             [record(Dict("S" => []))],
             config,
         )
         for algorithm in ("supportcone", "akr", "akr_naive", "akr_levelbylevel")
-            @test_throws r"algorithm .* is unsupported for cyclic covers" E2E.validate_catalogue(
+            @test_throws r"algorithm .* is not yet supported" E2E.validate_catalogue(
                 catalogue,
                 [record(Dict("algorithm" => algorithm))],
                 config,
@@ -1153,7 +1177,7 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
                     [record(Dict("S" => [1], "algorithm" => algorithm))],
                     config,
                 ),
-                "cyclic",
+                auto_record.name,
             )
         end
     end
@@ -1176,8 +1200,10 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
             "model" => Dict(
                 "kind" => kind,
                 "vars" => vars,
-                "monomials" => [[3, 0, 0], [0, 3, 0], [0, 0, 3]],
-                "coeffs" => [1, 1, 1],
+                "monomials" => [
+                    [i == j ? 3 : 0 for j in eachindex(vars)] for i in eachindex(vars)
+                ],
+                "coeffs" => ones(Int, length(vars)),
             ),
         )
         example(variety, results) =
@@ -1251,23 +1277,22 @@ Test.finish(testset::IsolatedE2ETestSet) = testset
         )
         @test exec.expected(primitive_curve, record()) == BigInt[7, 1, 1]
 
+        curve_variety = good_variety("hyperelliptic", ["x", "z"])
+        curve_variety["genus"] = 1
+        curve_variety["model"]["f_coeffs_asc"] = [1, 1, 0, 1]
+        curve_variety["model"]["h_coeffs_asc"] = Int[]
         hyperelliptic_curve = example(
-            good_variety(
-                "hyperelliptic",
-                ["x", "z"];
-                dim = 1,
-                middle_factor_content = "full",
-            ),
+            curve_variety,
             [Dict("p" => 7, "Lpoly" => Dict("coeffs_asc" => [1, 1, 7]))],
         )
         @test exec.expected(hyperelliptic_curve, record()) == BigInt[7, 1, 1]
+        surface_variety =
+            good_variety("double_cover_P2"; dim = 2, middle_factor_content = "primitive")
+        surface_variety["model"]["branch_vars"] = ["x", "y", "z"]
+        surface_variety["model"]["branch_monomials"] = [[4, 0, 0], [0, 4, 0], [0, 0, 4]]
+        surface_variety["model"]["branch_coeffs"] = [1, 1, 1]
         double_cover_surface = example(
-            good_variety(
-                "double_cover_P2",
-                ["x", "y", "z"];
-                dim = 2,
-                middle_factor_content = "primitive",
-            ),
+            surface_variety,
             [Dict("p" => 7, "Lpoly" => Dict("coeffs_asc" => [1, 0, 0, 0, 0, 0, 7]))],
         )
         @test length(exec.expected(double_cover_surface, record())) == 7
