@@ -133,6 +133,7 @@ include("reduction/ControlledReduction.jl")
 
 include("frobenius/Frobenius.jl")
 include("frobenius/SperberVoight.jl")
+include("frobenius/PoweredFaces.jl")
 include("finalreduction/FinalReduction.jl")
 include("CharPolyFrob.jl")
 

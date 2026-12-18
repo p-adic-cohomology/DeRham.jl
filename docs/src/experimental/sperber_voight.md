@@ -130,3 +130,44 @@ for working modulus `p^M`. Integral reduction preserves this truncation bound.
 ```@docs
 DeRham.sperber_voight_frobenius_matrix
 ```
+
+## Experimental powered inputs
+
+Select `cartier_method = :powered_faces` explicitly. This option covers plane
+quartics, quartic K3s and cubic fourfolds at primes from 7 to 101, with 3 to 5
+working digits on 64-bit systems. It requires smooth coordinate sections
+(including nonzero pure powers), the automatic cutoff and a bounded polynomial
+power. A failed guard raises `ArgumentError`. Retry the default method when
+appropriate. The default selection is unchanged.
+
+Here “smooth coordinate sections” means that the partial derivatives of the
+restriction to every nonempty set of coordinate variables have no common
+nonzero zero over the algebraic closure. Smoothness of the full hypersurface
+alone does not ensure this condition. For example,
+`x^4 + y^4 + z^4 + 2x^2y^2 + x^3z` is smooth over `F_7`, but its `z = 0`
+section is `(x^2 + y^2)^2`; the powered method refuses it.
+
+For a positive basis exponent μ of pole h the input is replaced by pμ.
+After removing the positive shift once, its ordinary numerator is x^(pμ−1).
+The powered basis matrix T is reduced one variable at a time with the
+remaining monomial shift included in every derivative. The corresponding
+Cartier column is the reduction of x^(μ−1) times the common scalar series
+times (−p)^h. With s the minimum pole and M the requested digits, only
+layers 0 through M−s−1 are needed. Artin–Hasse integrality gives valuation
+at least k below k=p and at least p−2 thereafter. Every stripped factorial
+in these layers is inverted as a unit. The result A satisfies A T = B, where
+B contains the Cartier columns. Both the unit determinant of T and the
+residual are checked. This is a matrix computation with the same normalization
+as above. It does not certify exact polynomial recovery.
+
+A dense plane quartic example is:
+
+```julia
+using DeRham, Oscar
+R, (x, y, z) = polynomial_ring(GF(7), ["x", "y", "z"])
+f = sum(x^i * y^j * z^(4-i-j) for i in 0:4 for j in 0:(4-i))
+result = DeRham.sperber_voight_frobenius_matrix(
+    f; algorithm_precision = 5, cartier_method = :powered_faces
+)
+result.matrix, result.basis
+```

@@ -117,3 +117,35 @@ end
     @test lift(ZZ, -(A[1, 1] + A[2, 2])) == mod(-3*7, 7^4)
     @test lift(ZZ, A[1, 1]*A[2, 2] - A[1, 2]*A[2, 1]) == 7^3
 end
+
+@testset "Powered projective Cartier and coordinate restrictions" begin
+    _, (x, y, z)=polynomial_ring(GF(7), ["x", "y", "z"])
+    powered(g; kw...) = DeRham.sperber_voight_frobenius_matrix(
+        g;
+        cartier_method = :powered_faces,
+        algorithm_precision = 5,
+        kw...,
+    )
+    f=sum(x^i*y^j*z^(4-i-j) for i = 0:4 for j = 0:(4-i))
+    a=powered(f)
+    b=DeRham.sperber_voight_frobenius_matrix(
+        f;
+        algorithm_precision = 5,
+        cartier_method = :grouped,
+    )
+    @test a.basis==b.basis
+    @test a.matrix==b.matrix
+    @test_throws ArgumentError powered(f; series_precision = 3)
+    @test_throws ArgumentError powered((x+y+z)^4)
+    @test_throws ArgumentError powered((x+y)^4-(x-y)^4+z^4)
+    @test_throws ArgumentError powered(x^3+y^3+z^3)
+    # The curve is smooth, but its z=0 coordinate section is (x^2+y^2)^2.
+    bad_face = x^4 + y^4 + z^4 + 2*x^2*y^2 + x^3*z
+    grouped_bad_face = DeRham.sperber_voight_frobenius_matrix(
+        bad_face;
+        algorithm_precision = 5,
+        cartier_method = :grouped,
+    )
+    @test ncols(grouped_bad_face.matrix) == 6
+    @test_throws ArgumentError powered(bad_face)
+end
